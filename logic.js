@@ -13,6 +13,11 @@
   const MAX_TEAM = 9; // 3 principais + até 6 extras (Umas trocadas durante o PvP)
   const EXTRA_MIN_RACES = 20; // extra só conta nos rankings com 1 round inteiro (20 corridas)
   const SLOTS = 6; // pais/avós e cartas do deck
+  // cartas que mudaram de nome no Global: chave antiga → nova (decks salvos continuam valendo)
+  const CARD_RENAMES = {
+    "Ancestors and Guides\n[Chasing Eternal Glory]":
+      "Progenitors and Guides\n[Chasing Eternal Glory]",
+  };
   const ROUNDS = 4;
   const BORROWED_SLOT = 5; // último slot do deck = carta emprestada
   const WINS_TOTAL = 80; // "Wins" é mostrado como vitórias ÷ 80, como na planilha
@@ -451,7 +456,7 @@
           w: isNaN(w) ? null : w,
           r: rr > 0 ? rr : null,
           p: fit(t.p, SLOTS, null, str),
-          d: fit(t.d, SLOTS, null, str),
+          d: fit(t.d, SLOTS, null, str).map((k) => CARD_RENAMES[k] || k),
           lb: fit(t.lb, SLOTS, null, lbValue),
         };
       },

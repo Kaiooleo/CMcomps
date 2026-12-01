@@ -579,7 +579,7 @@
     <div class="panel"><div class="label">Not available in this race</div>
       <p class="note">Banned: ${TOUR.bans.map(esc).join(", ")}.</p>
       ${blockedList.length ? `<p class="note">${blockedList.map(([n, why]) => `${esc(n)} <small>(${esc(why)})</small>`).join(" · ")}</p>` : ""}
-      <p class="note">The picker only shows Umas and cards released on Global by ${esc(fmtDate(r.date))}. Upcoming banners use estimated dates.</p>
+      <p class="note">The picker only shows Umas released on Global by ${esc(fmtDate(new Date(Date.parse(r.date) - 864e5).toISOString().slice(0, 10)))} (at least a day to train) and cards released by ${esc(fmtDate(r.date))}. Upcoming banners use estimated dates.</p>
     </div>
   </section>`;
     const one = document.querySelector(".tourrun .runner");
@@ -1607,8 +1607,13 @@
   // se tem hoje); o Current e os seguintes usam o próprio limite
   const inPvp = (item) => {
     if (!pickerPvp) return true;
-    // campeonato: só o que já saiu no Global até o dia da corrida
-    if (pickerPvp.tour) return !!item.re && item.re <= pickerPvp.date;
+    // campeonato: cartas lançadas no Global até o dia da corrida;
+    // Umas só se saíram até a véspera (pelo menos 1 dia para treinar)
+    if (pickerPvp.tour)
+      return (
+        !!item.re &&
+        (item.ty ? item.re <= pickerPvp.date : item.re < pickerPvp.date)
+      );
     const cur = CM_BY_ID.get(CONF.cur);
     const ref = cur && pickerPvp.i < cur.i ? cur : pickerPvp;
     return L.releasedBy(item, ref, glEndOf(ref.id));

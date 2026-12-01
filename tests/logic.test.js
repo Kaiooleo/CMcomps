@@ -631,3 +631,13 @@ test("race bonus do deck: soma por LB, carta sem LB conta como MLB, cartas sem d
     null,
   );
 });
+
+test("carta renomeada: chave antiga no deck vira a nova", () => {
+  const r = L.normalizeRecord({
+    team: [{ n: "X", d: ["Ancestors and Guides\n[Chasing Eternal Glory]"] }],
+  });
+  assert.equal(
+    r.team[0].d[0],
+    "Progenitors and Guides\n[Chasing Eternal Glory]",
+  );
+});
