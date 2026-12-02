@@ -2457,6 +2457,11 @@ select[name="st"] option {
 }
 
 /* ---------- campeonato entre amigos (tourney.js) ---------- */
+/* a nota do campeonato é longa: quebra a linha em vez de alargar a página no celular */
+.tourhead .meta .chip {
+  white-space: normal;
+  max-width: 100%;
+}
 .tourhead h1 {
   font-size: clamp(28px, 5vw, 40px);
 }
