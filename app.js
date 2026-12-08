@@ -775,29 +775,6 @@
 
   let vetSkillQ = "";
   let vetSparkKind = "blue";
-  let vetLastId = null;
-  let vetSparkTarget = "self"; // "self" ou a posição do pai/avó (10, 11, 12, 20, 21, 22)
-  const PAR_LABEL = {
-    10: "Parent 1",
-    11: "GP 1.1",
-    12: "GP 1.2",
-    20: "Parent 2",
-    21: "GP 2.1",
-    22: "GP 2.2",
-  };
-  const G1_LIST = window.CM_G1_LIST || [];
-  /** Vitórias em G1 (para o bônus de affinity), marcadas à mão em botões. */
-  function g1Details(win, key) {
-    const groups = new Set(
-      (win || []).map((w) => G1_SADDLES.get(w)).filter(Boolean),
-    );
-    const n = groups.size;
-    return `<details class="g1d" ${vetOpenG1.has(key) ? "open" : ""} data-g1key="${key}"><summary>G1 wins${win ? ` (${n})` : " (unknown)"}</summary><div class="g1list">${G1_LIST.map(
-      ([sid, name]) =>
-        `<button type="button" class="tog" data-g1="${key}|${sid}" aria-pressed="${groups.has(G1_SADDLES.get(sid))}">${esc(name)}</button>`,
-    ).join("")}</div></details>`;
-  }
-  const vetOpenG1 = new Set(); // quais listas de G1 ficam abertas entre uma edição e outra
   function viewVet(id) {
     setNav("vets");
     pickerPvp = null;
@@ -815,11 +792,6 @@
     if (!v) {
       location.replace("#vets");
       return;
-    }
-    if (vetLastId !== id) {
-      vetLastId = id;
-      vetSparkTarget = "self";
-      vetOpenG1.clear();
     }
     const style = L.VET_STYLES[v.style];
     const aptSel = (i) =>
@@ -850,24 +822,24 @@
           `<span class="sparkw">${sparkChip(fid)}<button type="button" data-facrm="${fid}" aria-label="Remove spark">✕</button></span>`,
       )
       .join("");
-    // pais e avós: sempre os 6 lugares, para cadastrar à mão
-    const parOf = (pos) => v.par.find((p) => p.pos === pos) || null;
-    const parentCard = (pos) => {
-      const p = parOf(pos);
-      const isP = pos % 10 === 0;
-      const label = PAR_LABEL[pos];
-      return `<div class="vp ${isP ? "main" : ""} ${p && p.n ? "" : "vacant"}">
-        <button type="button" class="av" data-pchar="${pos}" title="${p && p.n ? `Change ${esc(label)}` : `Choose ${esc(label)}`}">${p && p.n ? charImg(p.n, true) : '<span class="plus">+</span>'}</button>
-        <div><b>${p && p.n ? esc(p.n) : `<span class="muted">${esc(label)}</span>`}</b><small class="muted">${p && p.n ? esc(label) : isP ? "Choose a character or one of your veterans" : "Choose a character"}</small>
-        ${isP ? `<button type="button" class="linkbtn" data-pvet="${pos}">Use one of my veterans</button>` : ""}
-        ${p && p.n ? `<div class="sparks">${p.fac.map((f) => `<span class="sparkw">${sparkChip(f)}<button type="button" data-pfrm="${pos}|${f}" aria-label="Remove spark">✕</button></span>`).join("")}</div>${g1Details(p.win, `p${pos}`)}<button type="button" class="linkbtn danger" data-pclr="${pos}">Clear</button>` : ""}</div></div>`;
-    };
-    const parents = [10, 20]
-      .map(
-        (root) =>
-          `<div class="vpar">${[root, root + 1, root + 2].map(parentCard).join("")}</div>`,
-      )
-      .join("");
+    const posName = { 10: "Parent 1", 20: "Parent 2" };
+    const parents = v.par.length
+      ? [10, 20]
+          .map((root) => {
+            const grp = v.par.filter(
+              (p) => Math.floor(p.pos / 10) === root / 10,
+            );
+            return `<div class="vpar">${grp
+              .map(
+                (p) => `<div class="vp ${p.pos === root ? "main" : ""}">
+                <span class="av">${charImg(p.n, true)}</span>
+                <div><b>${esc(p.n || "Unknown")}</b><small class="muted">${p.pos === root ? posName[root] : "Grandparent"}</small>
+                <div class="sparks">${p.fac.map(sparkChip).join("")}</div></div></div>`,
+              )
+              .join("")}</div>`;
+          })
+          .join("")
+      : '<p class="note">No parents saved. Importing from JSON fills them in; editing them by hand comes with the parents bank.</p>';
     const totals = sparkTotals(v);
     const deck = v.deck.length
       ? `<div class="deck vdeck">${v.deck
@@ -909,23 +881,7 @@
   <section class="panel">
     <div class="label">Sparks</div>
     <div class="sparks own">${ownSparks || '<span class="muted">No sparks yet.</span>'}</div>
-    ${g1Details(v.win, "self")}
     <div class="vadd">
-      <div class="sptarget"><span class="label">Add sparks to</span><select id="sp-target">${[
-        "self",
-        10,
-        11,
-        12,
-        20,
-        21,
-        22,
-      ]
-        .map((t) => {
-          const p = t === "self" ? null : parOf(t);
-          const dis = t !== "self" && !(p && p.n);
-          return `<option value="${t}" ${String(vetSparkTarget) === String(t) ? "selected" : ""} ${dis ? "disabled" : ""}>${t === "self" ? "This Uma" : `${PAR_LABEL[t]}${p && p.n ? ` · ${esc(p.n)}` : " (empty)"}`}</option>`;
-        })
-        .join("")}</select></div>
       <div class="seg">${sparkKinds.map(([k, t]) => `<button type="button" class="tog" data-spk="${k}" aria-pressed="${vetSparkKind === k}">${t}</button>`).join("")}</div>
       <div class="sugg spsugg" id="sp-sugg"></div>
     </div>
@@ -1017,140 +973,6 @@
         }, true),
       ),
     );
-    // pais e avós à mão
-    const setPar = (pos, data) => {
-      const i = v.par.findIndex((p) => p.pos === pos);
-      const p = { pos, card: null, n: null, fac: [], win: null, ...data };
-      if (i >= 0) v.par[i] = p;
-      else v.par.push(p);
-      v.par.sort((a, b) => a.pos - b.pos);
-    };
-    const offFor = (pos) => {
-      const isP = pos % 10 === 0;
-      const root = Math.floor(pos / 10) * 10;
-      const other = isP
-        ? [
-            [parOf(pos === 10 ? 20 : 10), "Already used as the other parent"],
-            [{ n: v.n }, "Same character as the Uma"],
-          ]
-        : [
-            [parOf(root), "Same character as its parent"],
-            [
-              parOf(pos % 10 === 1 ? pos + 1 : pos - 1),
-              "Already used as the other grandparent",
-            ],
-          ];
-      return new Map(
-        other
-          .filter(([p]) => p && p.n)
-          .map(([p, why]) => [L.baseName(p.n), why]),
-      );
-    };
-    const useVet = (pos, w) =>
-      keep(() => {
-        setPar(pos, {
-          card: w.card,
-          n: vetTitle(w),
-          fac: w.fac.slice(),
-          win: w.win ? w.win.slice() : null,
-        });
-        for (const gp of w.par) {
-          if (gp.pos !== 10 && gp.pos !== 20) continue;
-          setPar(pos + (gp.pos === 10 ? 1 : 2), {
-            card: gp.card,
-            n: gp.n,
-            fac: gp.fac.slice(),
-            win: gp.win ? gp.win.slice() : null,
-          });
-        }
-      }, true);
-    document.querySelectorAll("[data-pchar]").forEach((b) =>
-      b.addEventListener("click", () => {
-        const pos = +b.dataset.pchar;
-        const cur = parOf(pos);
-        openPicker(
-          "char",
-          cur && cur.n,
-          `${PAR_LABEL[pos]} · ${vetTitle(v)}`,
-          (n) =>
-            keep(() => {
-              if (!n) {
-                v.par = v.par.filter((p) => p.pos !== pos);
-                return;
-              }
-              // trocar a personagem limpa os sparks e as vitórias desse lugar
-              if (cur && cur.n === n) return;
-              setPar(pos, { card: CARD_OF_NAME.get(n) || null, n });
-            }, true),
-          null,
-          offFor(pos),
-          pos % 10 === 0 ? { onPick: (w) => useVet(pos, w) } : null,
-        );
-      }),
-    );
-    document.querySelectorAll("[data-pvet]").forEach((b) =>
-      b.addEventListener("click", () => {
-        const pos = +b.dataset.pvet;
-        openPicker(
-          "vet",
-          null,
-          `${PAR_LABEL[pos]} · ${vetTitle(v)}`,
-          null,
-          null,
-          offFor(pos),
-          {
-            onPick: (w) => {
-              if (w.id === v.id)
-                return status("A veteran can't be its own parent.", true);
-              useVet(pos, w);
-            },
-          },
-        );
-      }),
-    );
-    document.querySelectorAll("[data-pfrm]").forEach((b) =>
-      b.addEventListener("click", () =>
-        keep(() => {
-          const [pos, f] = b.dataset.pfrm.split("|").map(Number);
-          const p = parOf(pos);
-          const i = p ? p.fac.indexOf(f) : -1;
-          if (i >= 0) p.fac.splice(i, 1);
-        }, true),
-      ),
-    );
-    document.querySelectorAll("[data-pclr]").forEach((b) =>
-      b.addEventListener("click", () => {
-        const pos = +b.dataset.pclr;
-        if (!confirm(`Clear ${PAR_LABEL[pos]}?`)) return;
-        keep(() => (v.par = v.par.filter((p) => p.pos !== pos)), true);
-      }),
-    );
-    document.querySelectorAll("details.g1d").forEach((d) =>
-      d.addEventListener("toggle", () => {
-        if (d.open) vetOpenG1.add(d.dataset.g1key);
-        else vetOpenG1.delete(d.dataset.g1key);
-      }),
-    );
-    document.querySelectorAll("[data-g1]").forEach((b) =>
-      b.addEventListener("click", () =>
-        keep(() => {
-          const [key, sid] = b.dataset.g1.split("|");
-          const target = key === "self" ? v : parOf(+key.slice(1));
-          if (!target) return;
-          const g = G1_SADDLES.get(+sid);
-          const win = target.win || [];
-          const has = win.some((w) => G1_SADDLES.get(w) === g);
-          target.win = has
-            ? win.filter((w) => G1_SADDLES.get(w) !== g)
-            : [...win, +sid];
-        }, true),
-      ),
-    );
-    $("#sp-target").addEventListener("change", (e) => {
-      vetSparkTarget = e.target.value === "self" ? "self" : +e.target.value;
-      renderSparkSugg();
-    });
-
     $("#vet-del").addEventListener("click", () => {
       if (!confirm(`Delete this veteran (${vetTitle(v)})?`)) return;
       VETS = VETS.filter((x) => x.id !== v.id);
@@ -1205,10 +1027,8 @@
     const renderSparkSugg = () => {
       const box = $("#sp-sugg");
       let keys;
-      const tgt = vetSparkTarget === "self" ? v : parOf(vetSparkTarget);
       if (vetSparkKind === "green") {
-        const card = tgt && (tgt.card || CARD_OF_NAME.get(tgt.n));
-        keys = card ? [card] : [];
+        keys = v.card ? [v.card] : [];
       } else {
         keys = Object.keys(FACTORS)
           .map(Number)
@@ -1242,11 +1062,7 @@
           .querySelectorAll("[data-spadd]")
           .forEach((b) =>
             b.addEventListener("click", () =>
-              keep(() => {
-                const t2 =
-                  vetSparkTarget === "self" ? v : parOf(vetSparkTarget);
-                if (t2) t2.fac.push(+b.dataset.spadd);
-              }, true),
+              keep(() => v.fac.push(+b.dataset.spadd), true),
             ),
           );
       };
