@@ -4101,3 +4101,14 @@ button.skill {
   width: 18px;
   height: 18px;
 }
+.sharebuild {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 0 auto;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sharebuild[hidden] {
+  display: none;
+}

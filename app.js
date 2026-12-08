@@ -831,11 +831,16 @@
     "SS",
     "SS+",
   ];
+  /** Posição do ícone de um rank (G … US9) em img/ranks.webp (grade 10×10); -1 se não tiver. */
+  function rankIdx(r) {
+    if (!r) return -1;
+    if (r[0] === "U")
+      return 18 + "GFEDCBAS".indexOf(r[1]) * 10 + (+r.slice(2) || 0);
+    return BASE_RANKS.indexOf(r);
+  }
   function rankIcon(r) {
-    let i = BASE_RANKS.indexOf(r);
-    if (r && r[0] === "U")
-      i = 18 + "GFEDCBAS".indexOf(r[1]) * 10 + (+r.slice(2) || 0);
-    if (!r || i < 0) return "";
+    const i = rankIdx(r);
+    if (i < 0) return "";
     return `<i class="rkimg" style="background-position:${((i % 10) * 100) / 9}% ${(Math.floor(i / 10) * 100) / 9}%" role="img" aria-label="${r}" title="${r}"></i>`;
   }
   /** Rank do status (ícone do jogo). */
@@ -3024,7 +3029,15 @@
     const cm = CM_BY_ID.get(id);
     const d = record(id);
     const W = 1600;
-    const H = d.team.slice(L.TEAM_SIZE).some((t) => t.n) ? 932 : 840;
+    const anyBuild =
+      shareOpts.build &&
+      d.team.slice(0, 3).some((t) => {
+        const b = (t.vet && vetById(t.vet)) || t.plan;
+        return b && (b.st.some(Boolean) || b.sk.length);
+      });
+    const H =
+      (d.team.slice(L.TEAM_SIZE).some((t) => t.n) ? 932 : 840) +
+      (anyBuild ? 176 : 0);
     const cv = document.createElement("canvas");
     cv.width = W;
     cv.height = H;
@@ -3111,7 +3124,31 @@
     const gap = 24;
     const cw = (W - 2 * P - 2 * gap) / 3;
     const cy = 216;
-    const chh = 530;
+    // builds (veteran ligada ou planejada): ganham um bloco no card, se o usuário quiser
+    const buildOf = (t) => {
+      const v = t.vet && vetById(t.vet);
+      const b = v || t.plan;
+      return b && (b.st.some(Boolean) || b.sk.length) ? b : null;
+    };
+    const withBuild = shareOpts.build && d.team.slice(0, 3).some(buildOf);
+    const BH = withBuild ? 176 : 0;
+    const chh = 530 + BH;
+    const sprite = withBuild ? await loadImg("img/ranks.webp") : null;
+    const drawRank = (r, x, y, size) => {
+      const i = rankIdx(r);
+      if (!sprite || i < 0) return;
+      ctx.drawImage(
+        sprite,
+        (i % 10) * 50,
+        Math.floor(i / 10) * 50,
+        50,
+        50,
+        x,
+        y,
+        size,
+        size,
+      );
+    };
     // destaque: Uma que venceu a final (CM) ou que ganhou o título (LoH)
     const star = isLoh(id)
       ? d.ti && d.team.find((t) => t.n === d.ti)
@@ -3173,8 +3210,71 @@
         ctx.fillText(`${t.w} / ${t.r || total}`, tx + 34, cy + 172);
       }
 
-      // parents: P grande com os dois avós ao lado
+      // build: status com rank, aptidões da pista e as skills principais
       let py = cy + 200;
+      const b = withBuild && buildOf(t);
+      if (b) {
+        ctx.fillStyle = SH.muted;
+        ctx.font = SH.font(700, 14);
+        ctx.fillText("BUILD", ix, py);
+        const sw = (cw - 44) / 5;
+        b.st.forEach((x, i) => {
+          const sx = ix + i * sw;
+          drawRank(L.statRank(x), sx, py + 12, 26);
+          ctx.fillStyle = SH.fg;
+          ctx.font = SH.font(800, 19);
+          ctx.fillText(x ? String(x) : "–", sx + 28, py + 32);
+        });
+        // aptidões que contam nesta pista: terreno, distância e estilo
+        const ai = [];
+        const su = ["Turf", "Dirt"].indexOf(cm.su);
+        const di = ["Sprint", "Mile", "Medium", "Long"].indexOf(distOf(cm));
+        if (su >= 0) ai.push(su);
+        if (di >= 0) ai.push(di + 2);
+        if (STYLE_APT[t.st] != null) ai.push(STYLE_APT[t.st]);
+        let ax = ix;
+        for (const i of ai) {
+          ctx.fillStyle = SH.muted;
+          ctx.font = SH.font(600, 16);
+          ctx.fillText(APT_NAMES[i], ax, py + 72);
+          ax += ctx.measureText(APT_NAMES[i]).width + 4;
+          drawRank(L.APT_LETTERS[b.apt[i]], ax, py + 52, 26);
+          ax += 40;
+        }
+        ctx.fillStyle = SH.muted;
+        ctx.font = SH.font(600, 16);
+        ctx.fillText(`${b.sk.length} skills`, ax + 4, py + 72);
+        // skills: única, evoluídas e douradas (até caber em 3 linhas)
+        const order = (id) => {
+          const r = skillRarity(id);
+          return r >= 3 && r <= 5 ? 0 : r === 6 ? 1 : r === 2 ? 2 : 9;
+        };
+        const evoMap = evoOf(t);
+        const ids = b.sk
+          .map(([id, , , ev]) => (ev && evoMap.get(id)) || id)
+          .filter((id) => order(id) < 9)
+          .sort((a, z) => order(a) - order(z));
+        const col = (id) => {
+          const o = order(id);
+          return o === 0 ? "#c9a7f5" : o === 1 ? SH.pink : SH.tier.Gold;
+        };
+        let kx = ix;
+        let ky = py + 88;
+        let lines = 1;
+        for (const id of ids) {
+          ctx.font = SH.font(700, 14);
+          const w = ctx.measureText(skillName(id)).width + 20;
+          if (kx + w > ix + cw - 44) {
+            if (++lines > 3) break;
+            kx = ix;
+            ky += 32;
+          }
+          chip(ctx, skillName(id), kx, ky, col(id), false, 14);
+          kx += w + 6;
+        }
+        py += BH;
+      } else if (withBuild) py += BH;
+      // parents: P grande com os dois avós ao lado
       ctx.fillStyle = SH.muted;
       ctx.font = SH.font(700, 14);
       ctx.fillText("PARENTS", ix, py);
@@ -3229,6 +3329,8 @@
         charaIdOf(t.n),
         t.p.map(charaIdOf),
         window.CM_AFFINITY,
+        t.pw,
+        G1_SADDLES,
       );
       const anyAff = aff.parts.some((p) => p.value !== null);
       py += 92;
@@ -3372,12 +3474,24 @@
     return cv;
   }
 
+  const shareOpts = { build: true }; // o que entra na imagem
   async function openShare(id) {
     const dlg = $("#share-dlg");
     const img = $("#share-img");
     img.removeAttribute("src");
     $("#share-msg").textContent = "Making the image…";
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
+    // opção de incluir as builds (só quando alguma Uma tem veteran ou build planejada)
+    const hasBuild = record(id)
+      .team.slice(0, 3)
+      .some((t) => (t.vet && vetById(t.vet)) || t.plan);
+    $("#share-build-wrap").hidden = !hasBuild;
+    const cb = $("#share-build");
+    cb.checked = shareOpts.build;
+    cb.onchange = () => {
+      shareOpts.build = cb.checked;
+      openShare(id);
+    };
     const cv = await renderShare(id);
     const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
     img.src = URL.createObjectURL(blob);
