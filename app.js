@@ -2316,40 +2316,30 @@
           `<polyline class="${s.cls}" points="${s.pts.map(([m, v]) => `${X(m)},${vy(v)}`).join(" ")}" fill="none"/>`,
       )
       .join("");
-    // HP: valor de verdade (eixo de 0 ao HP máximo), área preenchida da build principal,
-    // a conta do spurt no início da fase final, onde zera e quanto sobra na chegada
-    const HH = 100;
-    const hpMax = Math.max(1, ...(opt.hp || []).map((x) => x.max));
-    const hy = (v) => (HH - (Math.max(0, v) / hpMax) * (HH - 4)).toFixed(1);
+    // HP no mesmo gráfico da velocidade (eixo da direita, em % do HP máximo), tracejado;
+    // marca da conta do spurt no início da fase final e onde o HP zera
+    const hy = (f) => (CH - Math.max(0, Math.min(1, f)) * (CH - 4)).toFixed(1);
     const hpLines = (opt.hp || [])
-      .map((x, i, all) => {
-        const pts = x.pts.map(([m, v]) => `${X(m)},${hy(v)}`).join(" ");
-        const main = i === all.length - 1;
-        return `${main ? `<polygon class="cc-hfill" points="0,${HH} ${pts} 100,${HH}"/>` : ""}<polyline class="${x.cls}" points="${pts}" fill="none"/>`;
-      })
+      .map(
+        (x) =>
+          `<polyline class="${x.cls}" points="${x.pts.map(([m, v]) => `${X(m)},${hy(v / x.max)}`).join(" ")}" fill="none"/>`,
+      )
       .join("");
     const hm = opt.hpMarks || {};
-    const hpStep = hpMax > 2500 ? 1000 : 500;
-    const hpTicks = Array.from(
-      { length: Math.floor(hpMax / hpStep) + 1 },
-      (_, i) => i * hpStep,
-    )
+    const hpTicks = [0, 50, 100]
       .map(
         (v) =>
-          `<span style="top:${((hy(v) / HH) * 100).toFixed(1)}%">${v.toLocaleString("en")}</span>`,
+          `<span style="top:${((hy(v / 100) / CH) * 100).toFixed(1)}%">${v}%</span>`,
       )
       .join("");
     const sign = (v) =>
       `${v >= 0 ? "+" : ""}${Math.round(v).toLocaleString("en")}`;
     const hpNotes = [
       hm.check
-        ? `<i class="cc-hmark" style="left:${X(hm.check[0])}%"></i><span class="cc-hnote ${hm.check[1] >= 0 ? "ok" : "bad"}" style="left:${X(hm.check[0])}%" title="HP left for the full spurt, checked when the final leg starts">Spurt ${sign(hm.check[1])}</span>`
+        ? `<i class="cc-hmark" style="left:${X(hm.check[0])}%"></i><span class="cc-hnote ${hm.check[1] >= 0 ? "ok" : "bad"}" style="left:${X(hm.check[0])}%" title="HP left for the full spurt, checked when the final leg starts">Spurt ${sign(hm.check[1])} HP</span>`
         : "",
       hm.zero != null
         ? `<i class="cc-hzero" style="left:${X(hm.zero)}%" title="Out of HP at ${Math.round(hm.zero)}m"></i>`
-        : "",
-      hm.end != null
-        ? `<span class="cc-hend ${hm.end > 0 ? "" : "bad"}" title="HP at the finish">${Math.round(hm.end).toLocaleString("en")}</span>`
         : "",
     ].join("");
     const yStep = VMAX - VMIN > 10 ? 4 : VMAX - VMIN > 5 ? 2 : 1;
@@ -2431,12 +2421,14 @@
     return `<div class="cc ${hasV ? "" : "cc-plain"}">
       <div class="cc-row cc-top">
         ${hasV ? `<div class="cc-y">${yTicks}</div>` : '<span class="cc-lab">Elev.</span>'}
-        <svg viewBox="0 0 100 ${CH}" preserveAspectRatio="none" aria-label="Elevation and speed">
+        ${opt.hp ? `<div class="cc-y2">${hpTicks}</div>` : ""}
+        <svg viewBox="0 0 100 ${CH}" preserveAspectRatio="none" aria-label="Elevation, speed and HP">
           <path d="${elevPath}" class="cc-elev"/>
+          ${hpLines}
           ${lines}
         </svg>
+        ${opt.hp ? hpNotes : ""}
       </div>
-      ${opt.hp ? `<div class="cc-row cc-hp"><div class="cc-y">${hpTicks}</div><svg viewBox="0 0 100 ${HH}" preserveAspectRatio="none" aria-label="HP">${hpLines}</svg>${hpNotes}</div>` : ""}
       <div class="cc-row cc-band">${slopes}</div>
       <div class="cc-row cc-band">${segs}</div>
       <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>
@@ -2799,7 +2791,6 @@
     const hpMarks = {
       check: [(2 * cm.m) / 3, vr0.check],
       zero: zeroAt ?? null,
-      end: Math.max(0, vr0.curve[vr0.curve.length - 1][1]),
     };
     const ids = inp.skills.map(Number);
     // onde ativou na corrida do gráfico; se não ativou nela, o ponto mais comum

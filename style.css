@@ -4797,20 +4797,25 @@ button.skill {
 }
 .cc-h1 {
   stroke: #2f9e57;
+  stroke-dasharray: 5 3;
 }
 .cc-h2 {
   stroke: #d64545;
   stroke-dasharray: 4 3;
 }
-.cc-hp {
-  height: 90px;
-  margin-top: 6px;
-  border-top: 1px dashed var(--line);
-  border-bottom: 1px solid var(--line);
+.cc-y2 {
+  position: absolute;
+  right: -34px;
+  top: 0;
+  bottom: 0;
+  width: 30px;
 }
-.cc-hfill {
-  fill: #2f9e57;
-  opacity: 0.14;
+.cc-y2 span {
+  position: absolute;
+  left: 0;
+  transform: translateY(-50%);
+  color: #2f9e57;
+  font-size: 10px;
 }
 .cc-hmark,
 .cc-hzero {
@@ -4822,8 +4827,7 @@ button.skill {
 .cc-hzero {
   border-left: 2px solid #d64545;
 }
-.cc-hnote,
-.cc-hend {
+.cc-hnote {
   position: absolute;
   top: 2px;
   padding: 0 5px;
@@ -4839,15 +4843,8 @@ button.skill {
 .cc-hnote.ok {
   color: #2f9e57;
 }
-.cc-hnote.bad,
-.cc-hend.bad {
+.cc-hnote.bad {
   color: #d64545;
-}
-.cc-hend {
-  top: auto;
-  right: 0;
-  bottom: 2px;
-  color: var(--muted);
 }
 .cc-lab {
   position: absolute;
@@ -5232,4 +5229,24 @@ button.cc-sk {
 }
 .rsktab b.ok {
   color: var(--ok, #2f9e57);
+}
+.cc:has(.cc-y2) {
+  padding-right: 38px;
+}
+.cc:has(.cc-y2) .cc-top {
+  height: 180px;
+}
+.racetab {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 560px) {
+  .rsktab td,
+  .rsktab th {
+    padding: 3px 4px;
+    white-space: normal;
+  }
+  .rsktab button.skill {
+    white-space: normal;
+    text-align: left;
+  }
 }
