@@ -5,7 +5,7 @@ const path = require("path");
 
 const BASE =
   process.env.ENGINE_DATA_URL ||
-  "https://raw.githubusercontent.com/alpha123/uma-tools/main/umalator-global/";
+  "https://raw.githubusercontent.com/alpha123/uma-tools/master/umalator-global/";
 const FILES = ["skill_data.json", "course_data.json"];
 const dir = path.join(__dirname, "..", "engine", "data");
 
