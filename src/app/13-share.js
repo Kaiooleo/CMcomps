@@ -197,12 +197,6 @@ async function renderShare(id) {
   const cm = CM_BY_ID.get(id);
   const d = record(id);
   const W = 1600;
-  const anyBuild =
-    shareOpts.build &&
-    d.team.slice(0, 3).some((t) => {
-      const b = (t.vet && vetById(t.vet)) || t.plan;
-      return b && (b.st.some(Boolean) || b.sk.length);
-    });
   // só entram as partes que alguma das 3 Umas preencheu (pais, affinity, deck)
   const three = d.team.slice(0, 3);
   const affOf = (t) =>
@@ -213,17 +207,28 @@ async function renderShare(id) {
       t.pw,
       G1_SADDLES,
     );
-  const hasPar = three.some((t) => t.n && t.p.some(Boolean));
-  const hasAff = three.some(
-    (t) => t.n && affOf(t).parts.some((x) => x.value !== null),
-  );
-  const hasDeck = three.some((t) => t.n && t.d.some(Boolean));
-  const chh =
-    200 +
-    (anyBuild ? 100 : 0) +
-    (hasPar ? 106 : 0) +
-    (hasAff ? 78 : 0) +
-    (hasDeck ? 146 : 0);
+  // cada Uma empilha só as partes que tem, sem buracos; os 3 cards têm a altura do maior
+  const buildOfT = (t) => {
+    const b = (t.vet && vetById(t.vet)) || t.plan;
+    return b && (b.st.some(Boolean) || b.sk.length) ? b : null;
+  };
+  const partsOf = (t) => ({
+    build: !!(t.n && shareOpts.build && buildOfT(t)),
+    par: !!(t.n && t.p.some(Boolean)),
+    aff: !!(t.n && affOf(t).parts.some((x) => x.value !== null)),
+    deck: !!(t.n && t.d.some(Boolean)),
+  });
+  const heightOf = (t) => {
+    const q = partsOf(t);
+    return (
+      200 +
+      (q.build ? 114 : 0) +
+      (q.par ? 106 : 0) +
+      (q.aff ? 78 : 0) +
+      (q.deck ? 146 : 0)
+    );
+  };
+  const chh = Math.max(...three.map(heightOf));
   const H =
     216 +
     Math.max(chh, 230) +
@@ -322,7 +327,7 @@ async function renderShare(id) {
     return b && (b.st.some(Boolean) || b.sk.length) ? b : null;
   };
   const withBuild = shareOpts.build && d.team.slice(0, 3).some(buildOf);
-  const BH = withBuild ? 100 : 0;
+  const BH = withBuild ? 114 : 0;
   const sprite = withBuild ? await loadImg("img/ranks.webp") : null;
   const drawRank = (r, x, y, size) => {
     const i = rankIdx(r);
@@ -430,10 +435,9 @@ async function renderShare(id) {
       ctx.font = SH.font(600, 16);
       ctx.fillText(`${b.sk.length} skills`, ax + 4, py + 72);
       py += BH;
-    } else if (withBuild) py += BH;
+    }
     // parents: P grande com os dois avós ao lado
-    if (hasPar && !t.p.some(Boolean)) py += 106;
-    else if (hasPar) {
+    if (t.p.some(Boolean)) {
       ctx.fillStyle = SH.muted;
       ctx.font = SH.font(700, 14);
       ctx.fillText("PARENTS", ix, py);
@@ -488,7 +492,7 @@ async function renderShare(id) {
     // affinity
     const aff = affOf(t);
     const anyAff = aff.parts.some((p) => p.value !== null);
-    if (hasAff && anyAff) {
+    if (anyAff) {
       rrect(ctx, ix, py, cw - 44, 54, 14);
       ctx.fillStyle = SH.panel2;
       ctx.fill();
@@ -505,10 +509,10 @@ async function renderShare(id) {
       );
       ctx.textAlign = "left";
     }
-    if (hasAff) py += 78;
+    if (anyAff) py += 78;
 
     // deck com o limit break (só as cartas escolhidas)
-    if (!hasDeck || !t.d.some(Boolean)) continue;
+    if (!t.d.some(Boolean)) continue;
     ctx.fillStyle = SH.muted;
     ctx.font = SH.font(700, 14);
     ctx.fillText("DECK", ix, py);
