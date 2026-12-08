@@ -1,0 +1,368 @@
+/* ---------- Campeonato entre amigos (tourney.js) ---------- */
+const TOUR = window.CM_TOURNEY || null;
+const RACE_BY_ID = new Map(
+  TOUR ? TOUR.races.map((r) => [r.id, { ...r, tour: true }]) : [],
+);
+let runnerBlocked = null; // personagens bloqueadas na corrida aberta
+if (TOUR) {
+  const nav = $("#nav-cms");
+  if (nav && !$("#nav-tour"))
+    nav.insertAdjacentHTML(
+      "afterend",
+      `<a href="#${TOUR.id}" id="nav-tour" class="tournav">${esc(TOUR.name)}</a>`,
+    );
+}
+const ordinal = (n) =>
+  n +
+  (n % 10 === 1 && n !== 11
+    ? "st"
+    : n % 10 === 2 && n !== 12
+      ? "nd"
+      : n % 10 === 3 && n !== 13
+        ? "rd"
+        : "th");
+const raceLine = (r) =>
+  [r.tr, `${r.m}m`, r.su, distOf(r), r.dir].filter(Boolean).join(" · ");
+const raceCond = (r) => [r.se, r.we, r.gr, "Great"].join(" · ");
+
+/** O que a colocação significa em cada fase. */
+function raceOutcome(r, pos) {
+  if (!pos) return "";
+  if (r.ph === "qual") return `${L.tourneyPoints(TOUR, pos)} pts`;
+  if (r.id.endsWith("-SF"))
+    return pos <= TOUR.advance.semi ? "Advanced to the final" : "Out";
+  return pos === 1 ? "Champion" : `${ordinal(pos)} place`;
+}
+
+function viewTour() {
+  setNav("tour");
+  const s = L.tourneySummary(TOUR, DATA);
+  const today = new Date().toISOString().slice(0, 10);
+  const next = TOUR.races.find((r) => r.date >= today);
+  const rows = TOUR.races
+    .map((r) => {
+      const d = DATA[r.id];
+      const t = d && d.team[0];
+      const pos = d && d.pos;
+      return `<a class="trace ${r.ph} ${next && next.id === r.id ? "next" : ""}" href="#race-${esc(r.id)}">
+      <span class="tdate"><b class="num">${esc(r.date.slice(8))}</b><small>${esc(fmtShort(r.date).split(" ")[0])}</small></span>
+      <span class="tinfo"><small class="label">${esc(r.label)}</small><b>${esc(r.nm)}</b><small>${esc(raceLine(r))}</small><small class="tcond">${esc(raceCond(r))}</small></span>
+      <span class="tuma">${t && t.n ? `<span class="av">${charImg(t.n, true)}</span><span class="tname"><span>${esc(t.n)}</span>${t.st ? `<small class="${stClass(t.st)}">${esc(t.st)}</small>` : '<small class="muted">No style</small>'}${optsMini(d)}</span>` : '<span class="pick">Choose Uma</span>'}</span>
+      <span class="tres">${pos ? `<b class="num">${ordinal(pos)}</b><small>${esc(raceOutcome(r, pos))}</small>` : '<small class="muted">No result</small>'}</span>
+    </a>`;
+    })
+    .join("");
+  const bans = TOUR.bans
+    .map((b) => {
+      const c = CAT.chars.find((x) => x.n === b);
+      return `<span class="tban"><span class="av">${c ? charImg(c.n, true) : ""}</span>${esc(b)}</span>`;
+    })
+    .join("");
+  $("#app").innerHTML = `
+<section class="cmhead tourhead">
+  <div class="ttl"><div class="label">Friends tournament</div><h1>${esc(TOUR.name)}</h1></div>
+  <div class="meta"><span class="chip">${esc(fmtDate(TOUR.races[0].date))} – ${esc(fmtDate(TOUR.races.at(-1).date))}</span><span class="chip">${esc(TOUR.note)}</span></div>
+</section>
+<section class="row2">
+  <div class="panel tsum">
+    <div class="label">Qualifiers</div>
+    <div class="wr"><b class="num">${s.pts}</b><span>points · ${s.done} / ${s.quals} races</span></div>
+    <p class="note">Top ${TOUR.advance.qual} of each group of 10 go to the semifinal. Points per place: ${TOUR.points.map((p, i) => `${ordinal(i + 1)} ${p}`).join(" · ")}.</p>
+  </div>
+  <div class="panel">
+    <div class="label">Ban list</div>
+    <div class="tbans">${bans}</div>
+  </div>
+</section>
+<section class="panel">
+  <div class="label">Races</div>
+  <div class="traces">${rows}</div>
+</section>
+${plannerHtml()}
+<section class="panel">
+  <div class="label">Characters used (${s.used.length})</div>
+  <p class="tused">${s.used.length ? s.used.map(esc).join(" · ") : "None yet."}</p>
+</section>`;
+}
+
+/* ---------- Campeonato: opções por corrida ---------- */
+// opções = Umas guardadas depois da escolhida (team[1..]); só a escolhida (team[0]) conta como usada
+const raceOpts = (d) =>
+  d ? d.team.map((o, k) => ({ o, k })).filter(({ o, k }) => k > 0 && o.n) : [];
+// opções vazias no meio não ficam: as de depois sobem (o time tem sempre 3 posições)
+function compactOpts(d) {
+  const rest = d.team.slice(1).filter((x) => !L.isEmptyUma(x));
+  d.team = [d.team[0], ...rest];
+  while (d.team.length < L.TEAM_SIZE) d.team.push(L.blankUma());
+}
+function optsMini(d) {
+  const opts = raceOpts(d);
+  if (!opts.length) return "";
+  return `<span class="topts" title="Other options: ${esc(opts.map(({ o }) => o.n).join(", "))}"><span class="avs">${opts
+    .slice(0, 3)
+    .map(({ o }) => `<span class="av">${charImg(o.n, true)}</span>`)
+    .join(
+      "",
+    )}</span><small>${opts.length} option${opts.length > 1 ? "s" : ""}</small></span>`;
+}
+// quadro: em quais corridas cada personagem foi escolhida (●) ou é opção (○)
+function plannerHtml() {
+  const rows = new Map();
+  TOUR.races.forEach((r, ri) => {
+    const d = DATA[r.id];
+    if (!d) return;
+    d.team.forEach((o, k) => {
+      if (!o.n) return;
+      const b = L.baseName(o.n);
+      if (!rows.has(b)) rows.set(b, { n: o.n, cells: [] });
+      const row = rows.get(b);
+      row.cells[ri] = k === 0 ? "pick" : row.cells[ri] || "opt";
+    });
+  });
+  if (![...rows.values()].some((r) => r.cells.includes("opt"))) return "";
+  const list = [...rows.entries()].sort(
+    (a, b) =>
+      a[1].cells.findIndex(Boolean) - b[1].cells.findIndex(Boolean) ||
+      a[0].localeCompare(b[0]),
+  );
+  const head = TOUR.races
+    .map(
+      (r) =>
+        `<th title="${esc(r.nm)}">${esc(r.label.replace("Qualifier ", "Q").replace("Semifinal", "SF").replace("Grand Final", "F"))}</th>`,
+    )
+    .join("");
+  const body = list
+    .map(([b, row]) => {
+      const picks = TOUR.races.filter((r, i) => row.cells[i] === "pick");
+      // conflito: cogitada numa corrida, mas já escolhida em outra (semifinal e final podem repetir)
+      const clashAt = (r) =>
+        picks.some(
+          (p) => p.id !== r.id && !(p.ph === "final" && r.ph === "final"),
+        );
+      const clash = TOUR.races.some(
+        (r, i) => row.cells[i] === "opt" && clashAt(r),
+      );
+      const cells = TOUR.races
+        .map((r, i) => {
+          const c = row.cells[i];
+          return `<td>${c === "pick" ? '<span class="pp" title="Chosen">●</span>' : c === "opt" ? `<span class="po ${clashAt(r) ? "bad" : ""}" title="Option">○</span>` : ""}</td>`;
+        })
+        .join("");
+      return `<tr class="${clash ? "clash" : ""}"><th><span class="av">${charImg(row.n, true)}</span>${esc(b)}${clash ? ' <small title="Chosen in one race and still an option in another">conflict</small>' : ""}</th>${cells}</tr>`;
+    })
+    .join("");
+  return `<section class="panel">
+  <div class="label">Planner</div>
+  <div class="tplanwrap"><table class="tplan"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+  <p class="note">● chosen · ○ option. A character chosen in one race can't run in another, so an option there is a conflict (the semifinal and the final can share).</p>
+</section>`;
+}
+
+/** Cabeçalho da página de uma corrida do campeonato (pista, condições, navegação). */
+function raceHead(r, sub = "") {
+  const i = TOUR.races.findIndex((x) => x.id === r.id);
+  const prev = TOUR.races[i - 1];
+  const nextR = TOUR.races[i + 1];
+  const meta = [
+    r.tr,
+    `${r.m}m`,
+    r.su,
+    distOf(r),
+    r.dir,
+    r.se,
+    r.we,
+    r.gr,
+    "Mood: Great",
+  ]
+    .map((x) => `<span class="chip">${esc(x)}</span>`)
+    .join("");
+  return `<section class="cmhead">
+  <div class="ttl"><div class="label">${esc(TOUR.name)} · ${esc(r.label)} · ${esc(fmtDate(r.date))}, 20:00</div><h1>${esc(r.nm)}${sub}</h1>${r.sub ? `<div class="label">${esc(r.sub)}</div>` : ""}</div>
+  <div class="meta">${meta}</div>
+  <div class="nav2">${prev ? `<a class="btn" href="#race-${esc(prev.id)}">← ${esc(prev.label)}</a>` : ""}<a class="btn" href="#${esc(TOUR.id)}">All races</a>${nextR ? `<a class="btn" href="#race-${esc(nextR.id)}">${esc(nextR.label)} →</a>` : ""}</div>
+</section>`;
+}
+
+/** Personagens escolhidas em outras corridas (nome base → "Chosen in …"). */
+const chosenElsewhere = (id) =>
+  new Map(
+    [...L.tourneyBlocked(TOUR, DATA, id)]
+      .filter(([, why]) => why !== "Banned")
+      .map(([n, why]) => [n, why.replace("Used in", "Chosen in")]),
+  );
+
+/**
+ * Linha "build" do card resumido (veteran ligada ou build planejada): status com rank,
+ * as aptidões que contam na pista (terreno, distância, estilo) e o número de skills.
+ */
+const STYLE_APT = {
+  Runaway: 6,
+  "Front Runner": 6,
+  "Pace Chaser": 7,
+  "Late Surger": 8,
+  "End Closer": 9,
+};
+const APT_NAMES = "Turf Dirt Sprint Mile Medium Long Front Pace Late End".split(
+  " ",
+);
+function miniBuildHtml(t, course) {
+  const v = t.vet && vetById(t.vet);
+  const b = v ? v : t.plan;
+  if (!b || !(b.st.some(Boolean) || b.apt.some(Boolean) || b.sk.length))
+    return "";
+  const ai = [];
+  if (course) {
+    const su = ["Turf", "Dirt"].indexOf(course.su);
+    const di = ["Sprint", "Mile", "Medium", "Long"].indexOf(distOf(course));
+    if (su >= 0) ai.push(su);
+    if (di >= 0) ai.push(di + 2);
+  }
+  if (STYLE_APT[t.st] != null) ai.push(STYLE_APT[t.st]);
+  const apts = ai
+    .map(
+      (i) =>
+        `<span class="mapt"><small>${APT_NAMES[i]}</small>${aptIcon(b.apt[i]) || "–"}</span>`,
+    )
+    .join("");
+  return `<span class="label">Build</span><span class="mbuild"><span class="mstats">${b.st.map((x) => `<span>${rankHtml(x)}<b class="num">${x || "–"}</b></span>`).join("")}</span><span class="mapts">${apts}<small class="muted">${b.sk.length} skills</small></span></span>`;
+}
+
+/** Card resumido de uma opção, no estilo da página do CM; clicar abre a build. */
+function tourCardHtml(id, t, k, clashes) {
+  const href = `#opt-${esc(id)}-${k}`;
+  if (!t.n)
+    return `<a class="panel umacard empty" href="${href}"><span class="plus">+</span><span>Choose Uma</span></a>`;
+  const mini = (items, img, borrowedAt = -1) =>
+    items
+      .map(
+        (x, j) =>
+          `<span class="m ${j === borrowedAt ? "borrow" : ""} ${x ? "" : "off"}">${x ? img(x) : ""}</span>`,
+      )
+      .join("");
+  const clash = clashes.get(L.baseName(t.n));
+  const rb = deckRb(t);
+  return `<a class="panel umacard tcard ${k === 0 ? "chosen" : ""}" href="${href}" title="Open ${esc(t.n)}">
+  <span class="art">${charImg(t.n, true)}</span>
+  <span class="info">
+    <b class="nm">${esc(t.n)}</b>
+    <span class="tags"><span class="chip ${k === 0 ? "tpick" : "topt"}">${k === 0 ? "Chosen" : "Option"}</span>${t.st ? `<span class="chip ${stClass(t.st)}">${esc(t.st)}</span>` : ""}${clash ? `<span class="chip tclash">${esc(clash)}</span>` : ""}</span>
+    <span class="wrbox"><span class="label">Race Bonus</span><b class="num">${rb ? rb.total + "%" : "–"}</b></span>
+  </span>
+  <span class="minis">
+    ${miniBuildHtml(t, RACE_BY_ID.get(id))}<span class="label">Parents</span>${parentsSummary(t.p)}
+    <span class="label">Deck</span><span class="mrow deckrow">${mini(t.d, cardImg, L.BORROWED_SLOT)}</span>
+  </span>
+</a>`;
+}
+
+/** Página da build de uma opção (ou da escolhida), com abas entre elas. */
+function viewOpt(id, k) {
+  setNav("tour");
+  const r = RACE_BY_ID.get(id);
+  const d = record(id);
+  const t = d.team[k];
+  if (
+    !t ||
+    (k > 0 && !raceOpts(d).some((x) => x.k === k) && !L.isEmptyUma(t))
+  ) {
+    location.replace("#race-" + id);
+    return;
+  }
+  pickerPvpId = null;
+  pickerPvp = r;
+  runnerBlocked = L.tourneyBlocked(TOUR, DATA, id);
+  const clash = t.n && chosenElsewhere(id).get(L.baseName(t.n));
+  const tabs = d.team
+    .map((u, j) => ({ u, j }))
+    .filter(({ u, j }) => j === 0 || u.n || j === k)
+    .map(
+      ({ u, j }) =>
+        `<a class="tog ${j ? "" : "tpicktab"}" href="#opt-${esc(id)}-${j}" aria-pressed="${j === k}">${j ? "" : "★ "}${u.n ? esc(u.n) : j ? "New option" : "Choose Uma"}</a>`,
+    )
+    .join("");
+  $("#app").innerHTML = `
+${raceHead(r, ` <span class="sub">· ${k ? "Option" : "Chosen"}</span>`)}
+<nav class="seg umatabs" aria-label="Options for this race">${tabs}</nav>
+${
+  k
+    ? `<div class="toptbar"><button type="button" class="btn primary" id="use-opt" ${t.n && !clash ? "" : "disabled"}>Use this one</button><button type="button" class="btn danger" id="rm-opt">Remove option</button>${clash ? `<span class="chip tclash">${esc(clash)}</span>` : "<small>Makes this Uma the one for this race. The current one becomes an option.</small>"}</div>`
+    : ""
+}
+<section class="tourrun">${runnerHtml(t, k, true, 0)}</section>`;
+  bindRunner(document.querySelector(".runner"), t, k, () => viewOpt(id, k), 0);
+  const use = $("#use-opt");
+  if (use)
+    use.addEventListener("click", () => {
+      [d.team[0], d.team[k]] = [d.team[k], d.team[0]];
+      compactOpts(d);
+      save();
+      location.replace("#opt-" + id + "-0");
+    });
+  const rm = $("#rm-opt");
+  if (rm)
+    rm.addEventListener("click", () => {
+      if (t.n && !confirm(`Remove ${t.n} from the options?`)) return;
+      d.team[k] = L.blankUma();
+      compactOpts(d);
+      save();
+      location.replace("#race-" + id);
+    });
+  document.querySelectorAll(".umatabs a").forEach((tab) =>
+    tab.addEventListener("click", (e) => {
+      e.preventDefault();
+      location.replace(tab.getAttribute("href"));
+    }),
+  );
+}
+
+function viewRace(id) {
+  setNav("tour");
+  const r = RACE_BY_ID.get(id);
+  const d = record(id);
+  const t = d.team[0];
+  pickerPvpId = null;
+  pickerPvp = r;
+  runnerBlocked = L.tourneyBlocked(TOUR, DATA, id);
+  compactOpts(d);
+  const opts = raceOpts(d);
+  const clashes = chosenElsewhere(id);
+  const places = Array.from({ length: 10 }, (_, n) => n + 1);
+  const blockedList = [...runnerBlocked].filter(([, why]) => why !== "Banned");
+  $("#app").innerHTML = `
+${raceHead(r)}
+${
+  opts.length
+    ? `<section class="umacards tcards">${[{ o: t, k: 0 }, ...opts].map(({ o, k }) => tourCardHtml(id, o, k, clashes)).join("")}</section>
+<div class="toptbar"><button type="button" class="btn" id="add-opt" ${d.team.length >= L.MAX_TEAM ? "disabled" : ""}>+ Add option</button><small>Click an Uma to edit its build. Only the chosen one counts as used.</small></div>`
+    : `<section class="tourrun">${runnerHtml(t, 0, true, 0)}</section>
+<div class="toptbar"><button type="button" class="btn" id="add-opt">+ Add option</button><small>Undecided? Add other Umas you are considering for this race, each with its own build.</small></div>`
+}
+<section class="row2">
+  <div class="panel"><div class="label">Result</div>
+    <div class="places tplaces" role="group" aria-label="Place in this race">${places.map((n) => `<button type="button" data-pos="${n}" aria-pressed="${d.pos === n}">${ordinal(n)}</button>`).join("")}<button type="button" data-pos="" aria-pressed="${!d.pos}">No result</button></div>
+    <p class="note" id="tout">${d.pos ? esc(raceOutcome(r, d.pos)) : r.ph === "qual" ? "Points: " + TOUR.points.map((p, j) => `${ordinal(j + 1)} ${p}`).join(" · ") : r.id.endsWith("-SF") ? `Top ${TOUR.advance.semi} go to the Grand Final.` : "1st place is the champion."}</p>
+  </div>
+  <div class="panel"><div class="label">Not available in this race</div>
+    <p class="note">Banned: ${TOUR.bans.map(esc).join(", ")}.</p>
+    ${blockedList.length ? `<p class="note">${blockedList.map(([n, why]) => `${esc(n)} <small>(${esc(why)})</small>`).join(" · ")}</p>` : ""}
+  </div>
+</section>`;
+  const one = document.querySelector(".tourrun .runner");
+  if (one) bindRunner(one, t, 0, () => viewRace(id), 0);
+  $("#add-opt").addEventListener("click", () => {
+    let k = d.team.findIndex((o, i) => i > 0 && L.isEmptyUma(o));
+    if (k < 0) {
+      d.team.push(L.blankUma());
+      k = d.team.length - 1;
+    }
+    location.hash = `opt-${id}-${k}`;
+  });
+  document.querySelectorAll("[data-pos]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const v = parseInt(b.dataset.pos, 10);
+      d.pos = v || null;
+      save();
+      viewRace(id);
+    }),
+  );
+}

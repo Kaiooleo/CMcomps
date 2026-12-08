@@ -1,0 +1,534 @@
+/* ---------- página de uma Uma (dentro de um PvP) ---------- */
+function viewUma(id, k) {
+  setNav("cms");
+  runnerBlocked = null;
+  pickerPvpId = id;
+  const cm = CM_BY_ID.get(id);
+  const d = record(id);
+  const t = d.team[k];
+  if (!t) {
+    location.hash = "cm-" + id;
+    return;
+  }
+  const tabs = d.team
+    .map(
+      (u, j) =>
+        `<a class="tog ${j >= L.TEAM_SIZE ? "extra" : ""}" href="#uma-${esc(id)}-${j + 1}" aria-pressed="${j === k}">${u.n ? esc(u.n) : umaLabel(j)}</a>`,
+    )
+    .join("");
+  pickerPvp = cm;
+  $("#app").innerHTML = `
+${pvpHead(cm, ` <span class="sub">· ${umaLabel(k)}</span>`)}
+<nav class="seg umatabs" aria-label="Umas in this PvP">${tabs}</nav>
+<section>${runnerHtml(t, k, true, L.pvpRaces(d, id))}</section>`;
+  bindRunner(
+    document.querySelector(".runner"),
+    t,
+    k,
+    () => viewUma(id, k),
+    L.pvpRaces(d, id),
+  );
+  const rm = $("#rm-uma");
+  if (rm)
+    rm.addEventListener("click", () => {
+      if (t.n && !confirm(`Remove ${t.n} from this PvP?`)) return;
+      d.team.splice(k, 1);
+      save();
+      location.hash = "cm-" + id;
+    });
+  // abas: troca de Uma sem criar um passo a mais no "voltar" do navegador
+  document.querySelectorAll(".umatabs a").forEach((tab) =>
+    tab.addEventListener("click", (e) => {
+      e.preventDefault();
+      location.replace(tab.getAttribute("href"));
+    }),
+  );
+}
+
+/** Liga os botões e campos de um card de Uma editável. */
+function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
+  const change = (fn, redraw = true) => {
+    fn();
+    save();
+    if (redraw) rerender();
+  };
+  bindPlan(card, t, save);
+  card.addEventListener("change", (e) => {
+    const el = e.target;
+    if (el.matches("[data-mood]")) {
+      hpMood = +el.value;
+      try {
+        localStorage.setItem(MOOD_KEY, hpMood);
+      } catch {
+        /* sem localStorage */
+      }
+    } else if (el.matches("[data-ground]")) raceGround = el.value;
+    else if (el.matches("[data-cmp]")) raceCmp = el.value;
+    else if (el.matches("[data-rview]")) raceView = el.value;
+    else if (el.matches("[data-cst]") && raceCopy)
+      raceCopy.st[+el.dataset.cst] = Math.max(
+        1,
+        Math.min(2000, +el.value || 1),
+      );
+    else if (el.matches("[data-ulv]")) {
+      uniqueLv = t.ulv = +el.value;
+      save();
+      try {
+        localStorage.setItem("cmcomps:uniquelv", uniqueLv);
+      } catch {
+        /* sem localStorage */
+      }
+    } else return;
+    refreshHp(card, t);
+  });
+  if (cardTab === "race") refreshHp(card, t);
+  const spBox = card.querySelector(".lsparks");
+  if (spBox) {
+    spBox.querySelector(".spedit").addEventListener("click", () => {
+      sparkEdit = !sparkEdit;
+      rerender();
+    });
+    spBox.querySelectorAll("[data-skey]").forEach((sel) =>
+      sel.addEventListener("change", () =>
+        change(() => {
+          const j = +sel.dataset.skey,
+            kind = sel.dataset.kind;
+          const cur = sparkOf(t, j, kind);
+          setSpark(
+            t,
+            j,
+            kind,
+            +sel.value,
+            sel.value ? (cur ? cur.stars : 1) : 0,
+          );
+        }),
+      ),
+    );
+    spBox.querySelectorAll("[data-sst]").forEach((sel) =>
+      sel.addEventListener("change", () =>
+        change(() => {
+          const j = +sel.dataset.sst,
+            kind = sel.dataset.kind;
+          const key =
+            kind === "green"
+              ? greenKeyOf(t.p[j])
+              : (sparkOf(t, j, kind) || {}).key;
+          if (key) setSpark(t, j, kind, key, +sel.value);
+        }),
+      ),
+    );
+  }
+  const pickUma = () => {
+    // Umas mais usadas no top do JP (LoH) aparecem primeiro, com o uso em %
+    const m = META[pickerPvpId];
+    pickerUmas = new Map(
+      m
+        ? m.umas
+            .filter((u) => u.site && u.use >= META_UMA_MIN)
+            .map((u) => [u.n, u.use])
+        : [],
+    );
+    pickerBlocked = runnerBlocked;
+    openPicker("char", t.n, umaLabel(k), (v) => change(() => (t.n = v)));
+    pickerUmas = new Map();
+    pickerBlocked = null;
+  };
+  card.querySelector(".main").addEventListener("click", pickUma);
+  card.querySelector(".rname").addEventListener("click", pickUma);
+  card
+    .querySelector("[name=ro]")
+    .addEventListener("change", (e) => change(() => (t.ro = e.target.value)));
+  card.querySelector("[name=st]").addEventListener("change", (e) =>
+    change(() => {
+      t.st = e.target.value || null;
+      e.target.className = stClass(t.st);
+    }, false),
+  );
+  const wins = card.querySelector("[name=w]");
+  wins.addEventListener("input", () => {
+    const v = parseInt(wins.value, 10);
+    change(() => (t.w = isNaN(v) ? null : v), false);
+    card.querySelector(".wrp").textContent = umaWr(t, total);
+  });
+  const races = card.querySelector("[name=r]");
+  races.addEventListener("input", () => {
+    const v = parseInt(races.value, 10);
+    change(() => (t.r = v > 0 ? v : null), false);
+    wins.max = t.r || total || "";
+    card.querySelector(".wins .of").textContent = "/ " + (t.r || total || "?");
+    card.querySelector(".wrp").textContent = umaWr(t, total);
+  });
+  card.querySelectorAll("[data-p]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const j = +b.dataset.p;
+      // cada opção mostra a affinity que ela daria nesse lugar, da maior para
+      // a menor: parent → com a Uma; GP → com a Uma e o parent desse lado
+      const main = charaIdOf(t.n);
+      const isParent = j === 0 || j === 3;
+      const parent = isParent ? null : charaIdOf(t.p[j < 3 ? 0 : 3]);
+      const score =
+        main && (isParent || parent)
+          ? (name) =>
+              L.affinityOf(
+                [main, ...(parent ? [parent] : []), charaIdOf(name)],
+                window.CM_AFFINITY,
+              )
+          : null;
+      openPicker(
+        "char",
+        t.p[j],
+        `${PAR[j]} · ${t.n || umaLabel(k)}`,
+        (v) =>
+          change(() => {
+            t.p[j] = v;
+            t.pf[j] = []; // personagem escolhida à mão: sparks e vitórias desconhecidos
+            t.pw[j] = null;
+          }),
+        score,
+        // como no jogo (contando qualquer versão da personagem):
+        // parent ≠ Uma e ≠ outro parent; GP ≠ o parent dele e ≠ o outro GP do lado
+        new Map(
+          (isParent
+            ? [
+                [t.p[j === 0 ? 3 : 0], "Already used as the other parent"],
+                [t.n, "Same character as the Uma"],
+              ]
+            : [
+                [t.p[j < 3 ? 0 : 3], "Same character as its parent"],
+                [
+                  t.p[j % 3 === 1 ? j + 1 : j - 1],
+                  "Already used as the other grandparent",
+                ],
+              ]
+          )
+            .filter(([n]) => n)
+            .map(([n, why]) => [L.baseName(n), why]),
+        ),
+        // parent: também dá para escolher uma veteran sua (traz os avós e os sparks)
+        isParent
+          ? {
+              onPick: (v) =>
+                vetPreview(
+                  v,
+                  () => change(() => useVetAsParent(t, j, v)),
+                  "parent",
+                ),
+            }
+          : null,
+      );
+    }),
+  );
+  card.querySelectorAll("[data-vact]").forEach((b) =>
+    b.addEventListener("click", () => {
+      if (b.dataset.vact === "unlink") return change(() => (t.vet = null));
+      if (b.dataset.vact === "plan") return change(() => (t.plan = newPlan(t)));
+      if (b.dataset.vact === "noplan") {
+        if (t.plan.sk.length && !confirm("Discard this build plan?")) return;
+        return change(() => (t.plan = null));
+      }
+      openPicker(
+        "vet",
+        null,
+        `Veteran · ${t.n || umaLabel(k)}`,
+        null,
+        null,
+        null,
+        {
+          base: t.n,
+          onPick: (v) => {
+            const b2 = L.baseName(vetTitle(v));
+            if (runnerBlocked && runnerBlocked.has(b2))
+              return status(`${vetTitle(v)}: ${runnerBlocked.get(b2)}`, true);
+            vetPreview(v, (lineage) => change(() => linkVet(t, v, lineage)));
+          },
+        },
+      );
+    }),
+  );
+  card.querySelectorAll("[data-ctab]").forEach((b) =>
+    b.addEventListener("click", () => {
+      cardTab = b.dataset.ctab;
+      card
+        .querySelectorAll("[data-ctab]")
+        .forEach((x) => x.setAttribute("aria-selected", x === b));
+      card
+        .querySelectorAll(".ctab")
+        .forEach((x) => (x.hidden = x.dataset.tab !== cardTab));
+      if (cardTab === "race") refreshHp(card, t);
+    }),
+  );
+  card.addEventListener("click", (e) => {
+    const skb = e.target.closest("[data-skid]");
+    if (skb) {
+      const box = card.querySelector(".rskinfo");
+      if (box) {
+        const same = !box.hidden && box.dataset.id === skb.dataset.skid;
+        box.hidden = same;
+        box.dataset.id = skb.dataset.skid;
+        if (!same) box.innerHTML = skillDetailHtml(+skb.dataset.skid);
+      }
+      return;
+    }
+    if (raceCopy && e.target.closest("[data-crm]")) {
+      const id = +e.target.closest("[data-crm]").dataset.crm;
+      raceCopy.sk = raceCopy.sk.filter(([x]) => x !== id);
+      refreshHp(card, t);
+      return;
+    }
+    if (raceCopy && e.target.closest("[data-creset]")) {
+      raceCopy = null;
+      refreshHp(card, t);
+      return;
+    }
+    if (raceCopy && e.target.closest("[data-cadd]")) {
+      const c = raceCopy;
+      const blockedBy = (id) =>
+        c.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
+      openSkillPicker(t, {
+        add: (id, ev) => {
+          if (blockedBy(id)) return;
+          const had = c.sk.find(([x]) => x === id);
+          if (had) {
+            if (ev) had[3] = 1;
+            return;
+          }
+          const pre = L.skillPrereq(id, SKILLS);
+          c.sk = c.sk.filter(([x]) => x !== pre);
+          c.sk.push([id, 0, 0, ev ? 1 : 0]);
+        },
+        remove: (id) => (c.sk = c.sk.filter(([x]) => x !== id)),
+        blockedBy,
+        list: () => c.sk,
+        done: () => refreshHp(card, t),
+      });
+      return;
+    }
+    if (e.target.closest("[data-skclose]")) {
+      const box = card.querySelector(".rskinfo");
+      if (box) box.hidden = true;
+      return;
+    }
+    if (e.target.closest("[data-goplan]")) {
+      cardTab = "build";
+      change(() => (t.plan = t.plan || newPlan(t)));
+      return;
+    }
+    const btn = e.target.closest(".rb");
+    if (!btn) return;
+    rbOpen = !rbOpen;
+    btn.setAttribute("aria-expanded", rbOpen);
+    const list = card.querySelector(".rblist");
+    if (list) list.hidden = !rbOpen;
+  });
+  card.querySelectorAll("[data-lb]").forEach((sel) =>
+    sel.addEventListener("change", () =>
+      change(() => {
+        t.lb[+sel.dataset.lb] = L.lbValue(sel.value);
+        const rb = card.querySelector(".rb");
+        if (rb) rb.outerHTML = rbHtml(t);
+        const list = card.querySelector(".rblist");
+        if (list) list.outerHTML = rbListHtml(t);
+      }, false),
+    ),
+  );
+  card.querySelectorAll("[data-d]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const j = +b.dataset.d;
+      const title =
+        j === L.BORROWED_SLOT ? "Borrowed card" : `Support card ${j + 1}`;
+      pickerRecs = recCardIds(pickerPvpId, t.st);
+      openPicker("card", t.d[j], title, (v) =>
+        change(() => {
+          // carta nova entra como MLB; dá para trocar depois
+          if (v !== t.d[j]) t.lb[j] = v ? 4 : null;
+          t.d[j] = v;
+        }),
+      );
+    }),
+  );
+}
+
+/** Id do personagem (o mesmo em todas as versões dela) pelo nome no catálogo. */
+const charaIdOf = (name) =>
+  name && CHAR.has(name) ? L.charaId(CHAR.get(name).i) : null;
+
+/** Affinity base da Uma com os parents: total em destaque e cada segmento. */
+function affinityHtml(t) {
+  const a = L.affinity(
+    charaIdOf(t.n),
+    t.p.map(charaIdOf),
+    window.CM_AFFINITY,
+    t.pw,
+    G1_SADDLES,
+  );
+  const any = a.parts.some((p) => p.value !== null);
+  const rows = a.parts
+    .map(
+      (p) =>
+        `<li class="${p.value === null ? "off" : ""} ${p.race ? "race" : ""}"><span>${esc(p.label)}${p.race ? ` <small>(${p.shared} shared)</small>` : ""}</span><b class="num">${p.value ?? "—"}</b></li>`,
+    )
+    .join("");
+  return `<section class="affinity" aria-label="Affinity">
+    <div class="afftot ${any ? "" : "off"}"><span class="label">Affinity</span><b class="num">${any ? a.total : "—"}</b>${any ? `<span class="mark" title="${a.mark === "◎" ? "151 or more" : a.mark === "○" ? "51 to 150" : "up to 50"}">${a.mark}</span>` : ""}</div>
+    <ul class="affparts">${rows}</ul>
+  </section>`;
+}
+
+/* ---------- veteran ligada à Uma do PvP e sparks dos pais ---------- */
+const POS_SLOT = { 10: 0, 11: 1, 12: 2, 20: 3, 21: 4, 22: 5 };
+const G1_SADDLES = new Map(
+  Object.entries(window.CM_G1_SADDLES || {}).map(([k, g]) => [+k, g]),
+);
+/**
+ * Ficha da veteran antes de ligar: status, aptidões, skills, sparks, pais e deck.
+ * onLink(lineage): lineage = true também troca os pais e o deck pelos dela.
+ */
+function vetPreview(v, onLink, mode = "ace") {
+  let dlg = $("#vetpv");
+  if (!dlg) {
+    dlg = document.createElement("dialog");
+    dlg.id = "vetpv";
+    dlg.setAttribute("aria-labelledby", "vetpv-title");
+    document.body.append(dlg);
+    dlg.addEventListener("click", (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+  }
+  const style = L.VET_STYLES[v.style];
+  const isAce = mode === "ace";
+  // como ace: valem os sparks dos pais e avós; como parent: os dela e os dos pais dela (que viram avós)
+  const keyKinds = (fac) =>
+    fac.filter((id) =>
+      ["blue", "pink", "green"].includes(L.factorKind(L.splitFactor(id).key)),
+    );
+  const famRow = (p, label, all) => {
+    const fac = all ? p.fac : keyKinds(p.fac);
+    const whites = p.fac.length - keyKinds(p.fac).length;
+    return `<div class="vpvfam ${p.pos % 10 ? "gp" : ""}"><span class="av">${charImg(p.n, true)}</span><div><b>${esc(p.n || "Unknown")}</b> <small class="muted">${label}</small>
+      <div class="sparks">${fac.map(sparkChip).join("")}${!all && whites ? `<span class="spark sp-skill">+${whites} white</span>` : ""}</div></div></div>`;
+  };
+  const byPos = (pos) => v.par.find((p) => p.pos === pos);
+  const fam = isAce
+    ? [
+        [10, "Parent 1"],
+        [11, "GP 1.1"],
+        [12, "GP 1.2"],
+        [20, "Parent 2"],
+        [21, "GP 2.1"],
+        [22, "GP 2.2"],
+      ]
+        .filter(([pos]) => byPos(pos))
+        .map(([pos, l]) => famRow(byPos(pos), l, false))
+        .join("")
+    : [
+        [10, "becomes a grandparent"],
+        [20, "becomes a grandparent"],
+      ]
+        .filter(([pos]) => byPos(pos))
+        .map(([pos, l]) => famRow(byPos(pos), l, true))
+        .join("");
+  // soma dos azuis e rosas que essa linhagem traz
+  const pool = isAce
+    ? v.par.flatMap((p) => p.fac)
+    : [
+        v.fac,
+        ...v.par.filter((p) => p.pos === 10 || p.pos === 20).map((p) => p.fac),
+      ].flat();
+  const tot = new Map();
+  for (const id of pool) {
+    const { key, stars: st } = L.splitFactor(id);
+    const k = L.factorKind(key);
+    if (k === "blue" || k === "pink") tot.set(key, (tot.get(key) || 0) + st);
+  }
+  const totals = [...tot.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(
+      ([key, n]) =>
+        `<span class="spark sp-${L.factorKind(key)}">${esc(factorName(key))} <b>${n}★</b></span>`,
+    )
+    .join("");
+  const deck = v.deck
+    .map(([cid, lb]) => {
+      const c = CARD_BY_ID.get(String(cid));
+      return `<span class="vpvd">${c ? cardImg(c.k) : ""}<small>${L.LB_LABELS[lb]}</small></span>`;
+    })
+    .join("");
+  const wins = (v.win || []).length;
+  const lineage = v.par.length || v.deck.length;
+  const body = isAce
+    ? `${buildSummaryHtml(v.st, v.apt, v.sk)}
+      ${fam ? `<div class="label sub">Parents and grandparents</div>${totals ? `<div class="sparks">${totals}</div>` : ""}<div class="vpvfams">${fam}</div>` : ""}
+      ${deck ? `<div class="label sub">Deck</div><div class="vpvdeck">${deck}</div>` : ""}`
+    : `<div class="label sub">Sparks</div><div class="sparks own">${v.fac.map(sparkChip).join("") || '<span class="muted">No sparks.</span>'}</div>
+      ${totals ? `<div class="label sub">Blue and pink with its parents</div><div class="sparks">${totals}</div>` : ""}
+      ${fam ? `<div class="vpvfams">${fam}</div>` : ""}
+      ${wins ? `<p class="muted vpvwins">${wins} race wins (count for G1 affinity)</p>` : ""}`;
+  const acts = isAce
+    ? `${lineage ? '<button type="button" class="btn" data-pv="build">Link build only</button>' : ""}
+      <button type="button" class="btn primary" data-pv="all">${lineage ? "Link with parents and deck" : "Link"}</button>`
+    : '<button type="button" class="btn primary" data-pv="all">Use as parent</button>';
+  dlg.innerHTML = `<div class="vpvhead">
+      <span class="av">${charImg(vetTitle(v), true)}</span>
+      <div><h2 id="vetpv-title">${esc(vetTitle(v))}${v.nick ? ` <small class="muted">· ${esc(v.nick)}</small>` : ""}</h2>
+      <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}<span class="muted">${esc(vetDate(v))}</span>${v.score ? `<span class="muted">Score ${v.score.toLocaleString("en")}</span>` : ""}</div></div>
+      <button type="button" class="btn" data-pv="close" aria-label="Close">×</button>
+    </div>
+    <div class="rvet vpvbody vpvscroll">${body}</div>
+    <div class="vpvact"><button type="button" class="btn" data-pv="close">Cancel</button>${acts}</div>`;
+  dlg.querySelectorAll("[data-pv]").forEach((b) =>
+    b.addEventListener("click", () => {
+      dlg.close();
+      if (b.dataset.pv !== "close") onLink(b.dataset.pv === "all");
+    }),
+  );
+  dlg.showModal();
+}
+function linkVet(t, v, lineage = true) {
+  t.vet = v.id;
+  if (v.n) t.n = v.n;
+  if (v.style) t.st = L.VET_STYLES[v.style];
+  if (lineage && (v.par.length || v.deck.length)) {
+    if (v.par.length) {
+      t.p = Array(6).fill(null);
+      t.pf = Array.from({ length: 6 }, () => []);
+      t.pw = Array(6).fill(null);
+      for (const p of v.par) {
+        const j = POS_SLOT[p.pos];
+        if (j == null) continue;
+        t.p[j] = p.n;
+        t.pf[j] = p.fac.slice();
+        t.pw[j] = p.win ? p.win.slice() : null;
+      }
+    }
+    if (v.deck.length) {
+      v.deck.forEach(([cid, lb], j) => {
+        const c = CARD_BY_ID.get(String(cid));
+        t.d[j] = c ? c.k : null;
+        t.lb[j] = lb;
+      });
+    }
+  }
+}
+/** Usa uma veteran como parent: ela e os pais dela (os avós) entram com os sparks. */
+function useVetAsParent(t, j, v) {
+  t.p[j] = vetTitle(v);
+  t.pf[j] = v.fac.slice();
+  t.pw[j] = v.win ? v.win.slice() : null;
+  for (const p of v.par) {
+    if (p.pos !== 10 && p.pos !== 20) continue;
+    const g = j + (p.pos === 10 ? 1 : 2);
+    t.p[g] = p.n;
+    t.pf[g] = p.fac.slice();
+    t.pw[g] = p.win ? p.win.slice() : null;
+  }
+}
+function runnerVetHtml(t) {
+  const v = t.vet && vetById(t.vet);
+  if (!v && t.plan) return planHtml(t);
+  if (!v)
+    return `<div class="rvet empty">${t.vet ? '<span class="muted">The linked veteran was deleted.</span><button type="button" class="btn" data-vact="unlink">Unlink</button>' : ""}<button type="button" class="btn" data-vact="link">${t.vet ? "Link another" : "Link a veteran"}</button><button type="button" class="btn" data-vact="plan">Plan a build</button></div>`;
+  return `<div class="rvet">
+    <div class="label rvhead"><span>Veteran${v.nick ? ` · ${esc(v.nick)}` : ""}</span><span><a class="btn" href="#vet-${esc(v.id)}">Open</a><button type="button" class="btn" data-vact="link">Change</button><button type="button" class="btn" data-vact="unlink">Unlink</button></span></div>
+    ${buildSummaryHtml(v.st, v.apt, v.sk)}
+  </div>`;
+}

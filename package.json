@@ -9,7 +9,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "build:engine": "node tools/build-engine.js"
+    "build:engine": "node tools/build-engine.js",
+    "build:app": "node tools/build-app.js",
+    "build": "npm run build:app && npm run build:engine"
   },
   "devDependencies": {
     "eslint": "10.1.0",

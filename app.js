@@ -2348,6 +2348,7 @@
     }
     w.innerHTML = raceTabHtml(t);
   }
+
   /* ---------- gráfico da pista, no estilo do Umalator ---------- */
   // mapas das pistas (GameTora), guardados no site: img/courses/<id do curso>.webp
   const COURSE_IMG = (cd) => `img/courses/${cd[8]}.webp`;
@@ -3311,7 +3312,8 @@
       ),
     );
   /** Janela com as condições de uma evolução, como o "!" do jogo. */
-  function evoPopup(anchor, from, to) {
+  async function evoPopup(anchor, from, to) {
+    await loadSkillInfo(); // condições das evoluções ficam em skillinfo.js
     document.querySelector(".evopop")?.remove();
     const txt = window.CM_EVO_TXT || [];
     const groups = (window.CM_EVO_COND || {})[to] || [];

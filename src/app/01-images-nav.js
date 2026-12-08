@@ -1,0 +1,75 @@
+/* ---------- imagens (folhas em sp/) ---------- */
+/**
+ * Imagem de uma Uma ou carta. Artes e cartas são arquivos próprios em alta
+ * (carregados só quando aparecem na tela); ícones vêm de folhas em sp/.
+ */
+function spr(file, alt) {
+  const entry = ATLAS[file];
+  if (typeof entry === "string")
+    return `<img class="spr" src="${entry}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
+  const [url, c, r, C, R] = entry;
+  const x = C > 1 ? (c / (C - 1)) * 100 : 0;
+  const y = R > 1 ? (r / (R - 1)) * 100 : 0;
+  return `<span class="spr" role="img" aria-label="${esc(alt)}" style="background-image:url(${url});background-size:${C * 100}% ${R * 100}%;background-position:${x}% ${y}%"></span>`;
+}
+function initials(name) {
+  return esc(
+    String(name || "")
+      .replace(/\(.*?\)/g, "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join("")
+      .toUpperCase(),
+  );
+}
+/** Arte da Uma (`big`) ou ícone; cai para as iniciais se não houver imagem. */
+function charImg(name, big = false) {
+  if (!name) return "";
+  const c = CHAR.get(name);
+  const order = big ? [c && c.s, c && c.i] : [c && c.i, c && c.s];
+  const file = order.find((f) => f && ATLAS[f]);
+  return file
+    ? spr(file, name)
+    : `<span class="ph" title="${esc(name)}">${initials(name)}</span>`;
+}
+function cardImg(key) {
+  if (!key) return "";
+  const c = CARD.get(key);
+  if (c && ATLAS[c.im]) return spr(c.im, `${c.n} – ${c.t}`);
+  const name = c ? c.n : key.split("\n")[0];
+  return `<span class="ph" style="background:${c ? typeVar(c.ty) : "var(--surface-2)"};color:#fff" title="${esc(key)}">${esc(name)}</span>`;
+}
+
+/* ---------- navegação ---------- */
+function setNav(tab) {
+  $("#back").hidden = !/^#(cm|rank|uma|race|opt|vet)-/.test(location.hash);
+  // aba principal: Races (Summary, PvP e torneio como sub-abas) ou Veterans
+  const top = tab === "vets" ? "vets" : "comp";
+  for (const id of ["comp", "vets", "resumo", "cms", "tour"]) {
+    const a = $("#nav-" + id);
+    if (a) a.removeAttribute("aria-current");
+  }
+  $("#nav-" + top).setAttribute("aria-current", "page");
+  if (top === "comp") $("#nav-" + tab).setAttribute("aria-current", "page");
+  $("#subnav").hidden = top !== "comp";
+}
+function route() {
+  const h = location.hash.slice(1);
+  if (h.startsWith("cm-") && CM_BY_ID.has(h.slice(3)))
+    return viewCM(h.slice(3));
+  const uma = /^uma-(.+)-([1-9])$/.exec(h);
+  if (uma && CM_BY_ID.has(uma[1])) return viewUma(uma[1], uma[2] - 1);
+  if (h === "cms") return viewList();
+  if (h === "vets") return viewVets();
+  if (h.startsWith("vet-")) return viewVet(h.slice(4));
+  if (TOUR && h === TOUR.id) return viewTour();
+  if (TOUR && h.startsWith("race-") && RACE_BY_ID.has(h.slice(5)))
+    return viewRace(h.slice(5));
+  const opt = /^opt-(.+)-(\d)$/.exec(h);
+  if (TOUR && opt && RACE_BY_ID.has(opt[1])) return viewOpt(opt[1], +opt[2]);
+  const rk = /^(rank-[a-z]+)(~loh)?$/.exec(h);
+  if (rk && RANKINGS[rk[1]]) return viewRanking(rk[1], rk[2] ? "loh" : "cm");
+  return viewResumo();
+}

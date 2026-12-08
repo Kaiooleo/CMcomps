@@ -1,0 +1,437 @@
+/* ---------- aba Race: o que a build rende na pista do PvP ---------- */
+const COURSES = window.CM_COURSES || [];
+/** Dados da pista do PvP (curvas, retas, subidas), se o Umalator tiver. */
+function courseData(cm) {
+  if (!cm || !cm.tr || !cm.m) return null;
+  const su = cm.su === "Dirt" ? 2 : 1;
+  const m = COURSES.filter(
+    (c) => c[0] === cm.tr && c[1] === cm.m && c[2] === su,
+  );
+  // Kyoto 1600 tem dois traçados: o externo (3) é o das corridas grandes
+  return m.find((c) => c[3] === 3) || m[0] || null;
+}
+let raceGround = null; // condição escolhida na aba (null = a do PvP)
+let raceCmp = ""; // build com que comparar ("k:2" = Uma 3 do time, "v:id" = veteran, "p:plan", "c:copy")
+let raceCopy = null; // cópia editável da build ({ t, st, apt, sk }), só nesta sessão
+const buildOfT = (t) => {
+  const v = t && t.vet && vetById(t.vet);
+  const b = v || (t && t.plan);
+  return b && b.st.some(Boolean) ? b : null;
+};
+function raceInput(t, b, cm) {
+  const dIdx = ["Sprint", "Mile", "Medium", "Long"].indexOf(distOf(cm));
+  const sIdx = ["Turf", "Dirt"].indexOf(cm.su);
+  return {
+    dist: cm.m,
+    surface: cm.su,
+    ground: raceGround || cm.gr,
+    style: t.st,
+    st: b.st,
+    distApt: dIdx >= 0 ? b.apt[dIdx + 2] || 7 : 7,
+    surfApt: sIdx >= 0 ? b.apt[sIdx] || 7 : 7,
+    styleApt: b.apt[STYLE_APT[t.st] ?? 7] || 7,
+    mood: L.MOODS[hpMood][1],
+    slopes: (courseData(cm) || [])[7] || [],
+    speedBonusStats: (courseData(cm) || [])[10] || [],
+  };
+}
+
+/* motor de corrida do Umalator (raceengine.js, carregado só quando a aba abre) */
+let raceEngineP = null;
+const loadRaceEngine = () =>
+  (raceEngineP ||= new Promise((res) => {
+    if (window.CMRace) return res();
+    const sc = document.createElement("script");
+    sc.src = "raceengine.js";
+    sc.onload = sc.onerror = () => res();
+    document.head.append(sc);
+  }));
+const RACE_RUNS = 200;
+const raceCache = new Map(); // entrada (JSON) → resultado
+const raceQueue = new Map(); // entrada (JSON) → [abas esperando]
+// nível da única: guardado em cada Uma do time (t.ulv); sem escolha, o último usado
+let uniqueLv = 4;
+try {
+  uniqueLv = +localStorage.getItem("cmcomps:uniquelv") || 4;
+} catch {
+  /* sem localStorage */
+}
+const ulvOf = (t) => (t && t.ulv) || uniqueLv;
+/** A única da Uma (pelo nome da carta). */
+const uniqueOf = (t) => {
+  const card = CARD_OF_NAME.get(t.n);
+  return (
+    (card &&
+      ((window.CM_UNIQUE_SKILL || {})[card] ||
+        UNIQUE_ID.get(UNIQUE_BY_CARD[card]))) ||
+    null
+  );
+};
+/** Entrada do motor: status, aptidões, estilo, pista, terreno, mood e skills. */
+function engineInput(t, b, cm) {
+  const cd = courseData(cm);
+  if (!cd) return null;
+  const dIdx = ["Sprint", "Mile", "Medium", "Long"].indexOf(distOf(cm));
+  const sIdx = ["Turf", "Dirt"].indexOf(cm.su);
+  const L8 = (v) => L.APT_LETTERS[v || 7] || "A";
+  const evo = evoOf(t);
+  const ids = b.sk.map(([id0, , , ev]) =>
+    ev && evo.get(id0) ? evo.get(id0) : id0,
+  );
+  const u = uniqueOf(t);
+  if (u && !ids.includes(u)) ids.unshift(u);
+  return {
+    courseId: cd[8],
+    ground: Math.max(
+      0,
+      ["Firm", "Good", "Soft", "Heavy"].indexOf(raceGround || cm.gr),
+    ),
+    mood: Math.round((L.MOODS[hpMood][1] - 1) / 0.02),
+    style: t.st || "Pace Chaser",
+    st: b.st.map((x) => +x || 1),
+    distApt: L8(dIdx >= 0 ? b.apt[dIdx + 2] : 7),
+    surfApt: L8(sIdx >= 0 ? b.apt[sIdx] : 7),
+    styleApt: L8(b.apt[STYLE_APT[t.st] ?? 7]),
+    skills: ids.map(String),
+    uniqueLv: ulvOf(t),
+    samples: RACE_RUNS,
+  };
+}
+/** Resultado do motor para essa entrada; null enquanto calcula (redesenha a aba ao terminar). */
+function engineRun(inp, redraw) {
+  const key = JSON.stringify(inp);
+  if (raceCache.has(key)) return raceCache.get(key);
+  if (raceQueue.has(key)) {
+    raceQueue.get(key).push(redraw);
+    return null;
+  }
+  raceQueue.set(key, [redraw]);
+  loadRaceEngine().then(() =>
+    setTimeout(() => {
+      let r = { error: true };
+      try {
+        if (window.CMRace) r = window.CMRace.simulate(inp);
+      } catch (e) {
+        console.error(e);
+      }
+      raceCache.set(key, r);
+      const fns = raceQueue.get(key) || [];
+      raceQueue.delete(key);
+      fns.forEach((f) => f());
+    }, 20),
+  );
+  return null;
+}
+// nomes dos efeitos do jogo (tipo → [nome, valor formatado])
+const EFFECT_NAMES = {
+  1: ["Speed", (v) => `+${v}`],
+  2: ["Stamina", (v) => `+${v}`],
+  3: ["Power", (v) => `+${v}`],
+  4: ["Guts", (v) => `+${v}`],
+  5: ["Wit", (v) => `+${v}`],
+  9: ["Recovery", (v) => `${v >= 0 ? "+" : ""}${+(v * 100).toFixed(2)}% HP`],
+  10: ["Start delay", (v) => `×${v}`],
+  13: ["Rushed time", (v) => `${v}s`],
+  14: ["Start delay", (v) => `${v}s`],
+  21: ["Current speed", (v) => `${v >= 0 ? "+" : ""}${v}m/s`],
+  22: ["Current speed", (v) => `${v >= 0 ? "+" : ""}${v}m/s`],
+  27: ["Target speed", (v) => `${v >= 0 ? "+" : ""}${v}m/s`],
+  28: ["Lane change speed", (v) => `+${v}`],
+  29: ["Rushed chance", (v) => `${v}%`],
+  31: ["Acceleration", (v) => `${v >= 0 ? "+" : ""}${v}m/s²`],
+  37: ["Activates gold skills", (v) => `${v}`],
+  42: ["Evolved skill duration", (v) => `×${v}`],
+};
+/** Detalhes da skill (como no Umalator): condições, efeitos, duração e onde ativou. */
+function skillDetailHtml(id) {
+  const R = window.CMRace;
+  const def = R && (R.skill(String(id)) || R.skill(String(id - 800000)));
+  const cm = pickerPvp;
+  const d = (cm && cm.m) || 0;
+  const last = [...raceCache.values()].pop();
+  const st = last && last.skills && last.skills[id];
+  const cond = (c) =>
+    c
+      .split("@")
+      .map((alt) =>
+        alt
+          .split("&")
+          .map((x) => `<code>${esc(x)}</code>`)
+          .join('<span class="amp">&amp;</span>'),
+      )
+      .join('<div class="or">or</div>');
+  const alts = def
+    ? def.alternatives
+        .map((a) => {
+          const effs = a.effects
+            .map((e) => {
+              const [n, f] = EFFECT_NAMES[e.type] || [
+                `Effect ${e.type}`,
+                (v) => `${v}`,
+              ];
+              return `<li>${n} <b>${f(+(e.modifier / 10000).toFixed(4))}</b>${e.target !== 1 ? ' <small class="muted">(others)</small>' : ""}</li>`;
+            })
+            .join("");
+          const base = a.baseDuration > 0 ? a.baseDuration / 10000 : 0;
+          return `${a.precondition ? `<div class="sklab">Precondition</div><div class="skcond">${cond(a.precondition)}</div>` : ""}
+            <div class="sklab">Conditions</div><div class="skcond">${cond(a.condition)}</div>
+            <div class="sklab">Effects</div><ul class="skeff">${effs}</ul>
+            ${base ? `<div class="skdur">Duration <b>${base}s</b> · on ${d}m <b>${+((base * d) / 1000).toFixed(2)}s</b></div>` : ""}`;
+        })
+        .join('<hr class="skalt">')
+    : '<p class="muted">No race data for this skill.</p>';
+  const when = st
+    ? st.rate
+      ? `Activates in <b>${Math.round(st.rate * 100)}%</b> of races · usually at <b>${Math.round(st.at)}m</b>${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
+      : "Never activates on this course"
+    : "";
+  return `<div class="skhead"><span class="skill ${skillClass(id)}">${skillIcon(id)}${esc(skillName(id))}</span><small class="muted">ID ${id}</small><button type="button" class="x" data-skclose aria-label="Close">×</button></div>
+    ${when ? `<p class="skwhen">${when}</p>` : ""}
+    ${alts}`;
+}
+const gainCache = new Map(); // entrada + skill → ganho em corpos
+let gainBusy = false;
+/** Ganho de cada skill (corpos); calcula aos poucos, uma skill por vez, e redesenha. */
+function gainsOf(inp, redraw) {
+  const key = JSON.stringify(inp);
+  const out = {};
+  const todo = [];
+  for (const id of inp.skills) {
+    const k = key + "|" + id;
+    if (gainCache.has(k)) out[id] = gainCache.get(k);
+    else todo.push([k, id]);
+  }
+  if (todo.length && !gainBusy && window.CMRace) {
+    gainBusy = true;
+    const step = () => {
+      const [k, id] = todo.shift();
+      let g = null;
+      try {
+        g = window.CMRace.skillGain(inp, id, 100);
+      } catch (e) {
+        console.error(e);
+      }
+      gainCache.set(k, g);
+      if (todo.length) setTimeout(step, 0);
+      else {
+        gainBusy = false;
+        redraw();
+      }
+    };
+    setTimeout(step, 30);
+  }
+  return out;
+}
+let raceView = "typical"; // corrida mostrada no gráfico
+const fmtTime = (s, dec = 1) =>
+  `${Math.floor(s / 60)}:${(s % 60).toFixed(dec).padStart(3 + dec, "0")}`;
+let raceT = null; // Uma da aba Race aberta
+function raceTabHtml(t) {
+  const cm = pickerPvp;
+  const b = buildOfT(t);
+  if (!cm || !cm.m) return "";
+  if (!b)
+    return `<div class="racetab rempty"><p class="muted">Link a veteran or plan a build to test it on this course.</p><button type="button" class="btn primary" data-goplan>Plan a build</button></div>`;
+  raceT = t;
+  const cd = courseData(cm);
+  const redraw = () => {
+    const w = document.querySelector('.ctab[data-tab="race"]:not([hidden])');
+    if (w && raceT === t) w.innerHTML = raceTabHtml(t);
+  };
+  if (!window.CM_SKILL_INFO) loadSkillInfo().then(redraw);
+  // contas diretas das fórmulas (velocidade do spurt, aceleração, Guts, Wit)
+  const f = L.raceSim(raceInput(t, b, cm));
+  const inp = engineInput(t, b, cm);
+  const r = inp && engineRun(inp, redraw);
+  // build para comparar
+  const team = pickerPvpId ? record(pickerPvpId).team : [];
+  const planB = t.vet && t.plan && t.plan.st.some(Boolean) ? t.plan : null;
+  const opts = [
+    ["c:copy", "Edited copy of this build"],
+    ...(planB ? [["p:plan", "Build plan"]] : []),
+    ...VETS.filter(
+      (v) =>
+        L.baseName(vetTitle(v)) === L.baseName(t.n || "") && v.id !== t.vet,
+    )
+      .slice(0, 30)
+      .map((v) => [`v:${v.id}`, `Veteran · ${vetTitle(v)} · ${vetDate(v)}`]),
+    ...team
+      .map((x, k) => [x, k])
+      .filter(([x]) => x !== t && x.n && buildOfT(x))
+      .map(([x, k]) => [`k:${k}`, `${x.n} (Uma ${k + 1})`]),
+  ];
+  let o = null,
+    of = null;
+  const cmpOf = (x, ob) => {
+    of = L.raceSim(raceInput(x, ob, cm));
+    const ci = engineInput(x, ob, cm);
+    return ci && engineRun(ci, redraw);
+  };
+  if (raceCmp.startsWith("k:")) {
+    const x = team[+raceCmp.slice(2)];
+    const ob = buildOfT(x);
+    if (ob) o = cmpOf(x, ob);
+  } else if (raceCmp.startsWith("v:")) {
+    const v = vetById(raceCmp.slice(2));
+    if (v) o = cmpOf(t, v);
+  } else if (raceCmp === "p:plan" && planB) o = cmpOf(t, planB);
+  else if (raceCmp === "c:copy") {
+    if (!raceCopy || raceCopy.t !== t)
+      raceCopy = {
+        t,
+        st: b.st.slice(),
+        apt: b.apt.slice(),
+        sk: b.sk.map((x) => x.slice()),
+      };
+    o = cmpOf(t, raceCopy);
+  }
+  if (o && o.error) o = null;
+  const card = (stat, i, main, sub, extra = "") =>
+    `<div class="rstat"><div class="rsh"><b class="rk">${rankHtml(b.st[i])}</b><span>${stat}</span><b class="num">${b.st[i] || "–"}</b></div>
+      <div class="rsv">${main}</div><small class="muted">${sub}</small>${extra}</div>`;
+  const grounds = ["Firm", "Good", "Soft", "Heavy"];
+  const head = `<div class="rhead">
+      <label>Mood <select data-mood>${L.MOODS.map(([n], i) => `<option value="${i}" ${i === hpMood ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label>Ground <select data-ground>${grounds.map((g) => `<option ${(raceGround || cm.gr) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>
+      <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
+      <small class="muted">${esc(t.st || "Pace Chaser")} · ${esc(courseLine(cm))}</small>
+    </div>`;
+  if (!cd)
+    return `<div class="racetab">${head}<p class="muted">No course data for ${esc(cm.tr || "this track")} yet.</p></div>`;
+  if (!r || (raceCmp && !o && raceQueue.size))
+    return `<div class="racetab">${head}<p class="muted rwait">Running ${RACE_RUNS} races…</p></div>`;
+  if (r.error)
+    return `<div class="racetab">${head}<p class="muted">The race engine could not run this build.</p></div>`;
+  // comparação: quem chega na frente (em corpos, mesmas corridas sorteadas) e o resumo lado a lado
+  let cmpBox = "";
+  if (o && o.finish && r.finish) {
+    const n = Math.min(o.finish.length, r.finish.length);
+    let sum = 0;
+    for (let i = 0; i < n; i++)
+      sum += ((o.finish[i][0] - r.finish[i][0]) * r.finish[i][1]) / 2.5;
+    const len = sum / n;
+    const pctS = (x) => `${Math.round(x.fullSpurt * 100)}%`;
+    const row = (k, a, z) =>
+      `<tr><th>${k}</th><td class="num">${a}</td><td class="num">${z}</td></tr>`;
+    cmpBox = `<div class="rcmp">
+      <p class="rcmpL ${len >= 0.05 ? "up" : len <= -0.05 ? "down" : ""}">${Math.abs(len) < 0.05 ? "Same finish" : `${len > 0 ? "This build" : "Compared"} finishes <b>${Math.abs(len).toFixed(2)}</b> lengths ahead`}</p>
+      <table><thead><tr><th></th><th><span class="lg v1"></span>This build</th><th><span class="lg v2"></span>Compared</th></tr></thead><tbody>
+        ${row("Time", fmtTime(r.time.median, 2), fmtTime(o.time.median, 2))}
+        ${row("Full spurt", pctS(r), pctS(o))}
+        ${row("HP left", Math.round(r.balance.median), Math.round(o.balance.median))}
+        ${row("Spurt speed", `${f.spurt} m/s`, `${of.spurt} m/s`)}
+        ${row("To top speed", `${r.toTop.toFixed(1)}s`, `${o.toTop.toFixed(1)}s`)}
+        ${row("Skill activation", `${f.skillChance}%`, `${of.skillChance}%`)}
+        ${row("Rushed", `${Math.round(r.rushed * 100)}%`, `${Math.round(o.rushed * 100)}%`)}
+      </tbody></table></div>`;
+  }
+  // editor da cópia: status e skills
+  const copyEd =
+    raceCmp === "c:copy" && raceCopy
+      ? `<div class="rcopy"><div class="rcst">${STAT_NAMES.map((nm, i) => `<label><small>${nm}</small><input type="number" min="1" max="2000" step="10" inputmode="numeric" data-cst="${i}" value="${raceCopy.st[i] || ""}"></label>`).join("")}</div>
+        <div class="rcsk">${raceCopy.sk.map(([id]) => `<span class="skill ${skillClass(id)}">${skillIcon(id)}${esc(skillName(id))}<button type="button" class="x" data-crm="${id}" aria-label="Remove">×</button></span>`).join("")}<button type="button" class="btn" data-cadd>+ Add skill</button><button type="button" class="btn" data-creset>Reset</button></div></div>`
+      : "";
+  const bal = Math.round(r.balance.median);
+  const ok = bal >= 0;
+  const full = Math.round(r.fullSpurt * 100);
+  const stats = `<div class="rstats">
+    ${card("Speed", 0, `<b class="num">${f.spurt}</b> m/s`, `last spurt speed · ${fmtTime(r.time.median)}`)}
+    ${card("Stamina", 1, `<b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> HP`, `full spurt in ${full}% of races · needs ${r.staminaFor[90].toLocaleString("en")} for 90%`, `<div class="hpbar ${full >= 90 ? "" : "short"}"><span style="width:${full}%"></span></div>`)}
+    ${card("Power", 2, `<b class="num">${r.toTop > 0 ? r.toTop.toFixed(1) : "–"}</b> s`, `to top speed in the spurt (${f.accel} m/s²)${r.charged ? " · Fully Charged" : ""}`)}
+    ${card("Guts", 3, `<b class="num">×${f.gutsCoef}</b>`, "HP use in the final leg")}
+    ${card("Wit", 4, `<b class="num">${f.skillChance}%</b>`, `skill activation · ${Math.round(r.rushed * 100)}% rushed`)}
+  </div>`;
+  // gráfico: uma corrida típica (tempo mediano) e onde cada skill costuma ativar
+  const view = (x) => x.races[raceView] || x.races.typical;
+  const speedPts = (x) => view(x).curve.map(([m, , vv]) => [m, vv]);
+  const hpPts = (x) => view(x).curve.map(([m, hp]) => [m, hp]);
+  const vr0 = view(r);
+  const zeroAt = (vr0.curve.find(([m, hp]) => m > 10 && hp <= 0) || [])[0];
+  const hpMarks = {
+    check: [(2 * cm.m) / 3, vr0.check],
+    zero: zeroAt ?? null,
+  };
+  const ids = inp.skills.map(Number);
+  // onde ativou na corrida do gráfico; se não ativou nela, o ponto mais comum
+  const typ = new Map(view(r).acts.map(([id, a, z]) => [+id, [a, z]]));
+  const skills = ids
+    .map((id) => [id, r.skills[id]])
+    .filter(([, s]) => s && s.at >= 0)
+    .map(([id, s]) => {
+      const at = typ.get(id) || [s.at, s.end];
+      return {
+        id,
+        name: `${skillName(id)}${s.rate < 0.995 ? ` ${Math.round(s.rate * 100)}%` : ""}`,
+        a: at[0],
+        z: at[1],
+        cls: skillClass(id),
+        idle: !typ.has(id),
+      };
+    });
+  // tabela das skills: quanto cada uma vale (corpos), quanto ativa e onde
+  const gains = gainsOf(inp, redraw);
+  const rows = ids
+    .filter((id) => r.skills[id])
+    .map((id) => [id, r.skills[id], gains[String(id)]])
+    .sort(
+      (a, b) =>
+        (b[2] ? b[2].mean : -1) - (a[2] ? a[2].mean : -1) ||
+        b[1].rate - a[1].rate,
+    )
+    .map(([id, st, g]) => {
+      const where = st.rate
+        ? `${Math.round(st.at)}m${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
+        : "never";
+      const gv =
+        g === undefined
+          ? '<span class="muted">…</span>'
+          : g
+            ? `<b class="${g.mean > 0.005 ? "ok" : ""}">${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b>`
+            : "–";
+      return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td></tr>`;
+    })
+    .join("");
+  const skTable = rows
+    ? `<table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th></tr></thead><tbody>${rows}</tbody></table>`
+    : "";
+  const vr = view(r);
+  const tl = `<div class="label sub rchead"><span>Course</span><label>Race <select data-rview>${[
+    ["typical", "Typical"],
+    ["best", "Best"],
+    ["worst", "Worst"],
+  ]
+    .map(
+      ([v, n]) =>
+        `<option value="${v}" ${raceView === v ? "selected" : ""}>${n}</option>`,
+    )
+    .join(
+      "",
+    )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></div>${courseChartHtml(
+    cm,
+    cd,
+    {
+      speed: [
+        ...(o ? [{ pts: speedPts(o), cls: "cc-v2" }] : []),
+        { pts: speedPts(r), cls: "cc-v1" },
+      ],
+      hp: [
+        ...(o ? [{ pts: hpPts(o), cls: "cc-h2", max: o.maxHp }] : []),
+        { pts: hpPts(r), cls: "cc-h1", max: r.maxHp },
+      ],
+      hpMarks,
+      skills,
+    },
+  )}
+    <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""}</div>
+    <div class="rskinfo" hidden></div>
+    ${skTable}
+    <p class="rcredit muted">Race engine: <a href="https://alpha123.github.io/uma-tools/umalator-global/" target="_blank" rel="noopener">Umalator</a> (GPL-3.0)</p>`;
+  return `<div class="racetab">
+    ${head}
+    ${copyEd}
+    ${cmpBox}
+    ${stats}
+    ${tl}
+  </div>`;
+}

@@ -1,0 +1,4 @@
+/*
+ * CM Comps — telas e interação.
+ * As regras e os cálculos ficam em logic.js (window.CMLogic); os dados em data.js.
+ */

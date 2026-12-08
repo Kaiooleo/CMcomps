@@ -1,0 +1,207 @@
+/* ---------- gráfico da pista, no estilo do Umalator ---------- */
+// mapas das pistas (GameTora), guardados no site: img/courses/<id do curso>.webp
+const COURSE_IMG = (cd) => `img/courses/${cd[8]}.webp`;
+/** Números das curvas como no jogo: contando da chegada para trás, a última é a 4. */
+const cornerNums = (cd) =>
+  cd[5].map((_, i) => 4 - ((cd[5].length - 1 - i) % 4));
+/**
+ * Gráfico da pista: relevo, velocidade/HP (se houver build), subidas, retas e curvas,
+ * fases, as 24 seções e as skills.
+ * opt: { speed: [{ pts: [[m, v]], cls }], hp: [{ pts: [[m, frac]], cls }], skills: [[nome, m, classe]] }
+ */
+function courseChartHtml(cm, cd, opt = {}) {
+  const d = cm.m;
+  const P = (m) => Math.max(0, Math.min(100, (m / d) * 100));
+  const X = (m) => P(m).toFixed(2);
+  const W = (a, z) => (P(z) - P(a)).toFixed(2);
+  // relevo: altura relativa somando as subidas e descidas
+  let h = 0;
+  const elev = [[0, 0]];
+  for (const [s0, len, sl] of cd[7].slice().sort((a, b) => a[0] - b[0])) {
+    elev.push([s0, h]);
+    h += (len * sl) / 10000 / 100;
+    elev.push([s0 + len, h]);
+  }
+  elev.push([d, h]);
+  const hs = elev.map((e) => e[1]);
+  const hMin = Math.min(...hs),
+    hMax = Math.max(...hs, hMin + 4);
+  const CH = 100;
+  const ey = (v) =>
+    (CH - 6 - ((v - hMin) / (hMax - hMin)) * (opt.speed ? 22 : 70)).toFixed(1);
+  const elevPath =
+    `M0,${CH} ` +
+    elev.map(([m, v]) => `L${X(m)},${ey(v)}`).join(" ") +
+    ` L100,${CH} Z`;
+  // eixo da velocidade: só a faixa usada na corrida (fora a largada), para os
+  // efeitos das skills aparecerem na linha
+  const vs = (opt.speed || []).flatMap((x) =>
+    x.pts.filter(([m]) => m > d * 0.04).map(([, v]) => v),
+  );
+  const VMIN = vs.length ? Math.max(0, Math.floor(Math.min(...vs)) - 1) : 0;
+  const VMAX = vs.length ? Math.ceil(Math.max(...vs)) + 1 : 26;
+  const vy = (v) =>
+    Math.min(
+      CH + 2,
+      Math.max(-2, CH - ((v - VMIN) / (VMAX - VMIN)) * CH),
+    ).toFixed(1);
+  const lines = (opt.speed || [])
+    .map(
+      (s) =>
+        `<polyline class="${s.cls}" points="${s.pts.map(([m, v]) => `${X(m)},${vy(v)}`).join(" ")}" fill="none"/>`,
+    )
+    .join("");
+  // HP no mesmo gráfico da velocidade (eixo da direita, em % do HP máximo), tracejado;
+  // marca da conta do spurt no início da fase final e onde o HP zera
+  const hy = (f) => (CH - Math.max(0, Math.min(1, f)) * (CH - 4)).toFixed(1);
+  const hpLines = (opt.hp || [])
+    .map(
+      (x) =>
+        `<polyline class="${x.cls}" points="${x.pts.map(([m, v]) => `${X(m)},${hy(v / x.max)}`).join(" ")}" fill="none"/>`,
+    )
+    .join("");
+  const hm = opt.hpMarks || {};
+  const hpTicks = [0, 50, 100]
+    .map(
+      (v) =>
+        `<span style="top:${((hy(v / 100) / CH) * 100).toFixed(1)}%">${v}%</span>`,
+    )
+    .join("");
+  const sign = (v) =>
+    `${v >= 0 ? "+" : ""}${Math.round(v).toLocaleString("en")}`;
+  const hpNotes = [
+    hm.check
+      ? `<i class="cc-hmark" style="left:${X(hm.check[0])}%"></i><span class="cc-hnote ${hm.check[1] >= 0 ? "ok" : "bad"}" style="left:${X(hm.check[0])}%" title="HP left for the full spurt, checked when the final leg starts">Spurt ${sign(hm.check[1])} HP</span>`
+      : "",
+    hm.zero != null
+      ? `<i class="cc-hzero" style="left:${X(hm.zero)}%" title="Out of HP at ${Math.round(hm.zero)}m"></i>`
+      : "",
+  ].join("");
+  const yStep = VMAX - VMIN > 10 ? 4 : VMAX - VMIN > 5 ? 2 : 1;
+  const yTicks = Array.from(
+    { length: Math.floor((VMAX - VMIN) / yStep) + 1 },
+    (_, i) => VMIN + i * yStep,
+  )
+    .map(
+      (v) =>
+        `<span style="top:${((1 - (v - VMIN) / (VMAX - VMIN)) * 100).toFixed(1)}%">${v}</span>`,
+    )
+    .join("");
+  const slopes = cd[7]
+    .map(
+      ([s0, len, sl]) =>
+        `<span class="cc-sl ${sl > 0 ? "up" : "down"}" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="${sl > 0 ? "Uphill" : "Downhill"} ${sl / 10000}% · ${s0}–${s0 + len}m"><b>${sl > 0 ? "↗" : "↘"}</b></span>`,
+    )
+    .join("");
+  const nums = cornerNums(cd);
+  const segs = [
+    ...cd[6].map(
+      ([s0, e]) =>
+        `<span class="cc-st" style="left:${X(s0)}%;width:${W(s0, e)}%" title="Straight · ${s0}–${e}m"><b>Straight</b></span>`,
+    ),
+    ...cd[5].map(
+      ([s0, len], i) =>
+        `<span class="cc-co" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="Corner ${nums[i]} · ${s0}–${s0 + len}m"><b>Corner ${nums[i]}</b></span>`,
+    ),
+  ].join("");
+  const ph = [
+    [0, d / 6, "Opening leg", "op"],
+    [d / 6, (2 * d) / 3, "Middle leg", "mi"],
+    [(2 * d) / 3, (5 * d) / 6, "Final leg", "fi"],
+    [(5 * d) / 6, d, "Last spurt", "ls"],
+  ]
+    .map(
+      ([a, z, n, c]) =>
+        `<span class="cc-ph ${c}" style="left:${X(a)}%;width:${W(a, z)}%" title="${n} · ${Math.round(a)}–${Math.round(z)}m"><b>${n}</b></span>`,
+    )
+    .join("");
+  const secs = Array.from(
+    { length: 24 },
+    (_, i) =>
+      `<span style="left:${((i * 100) / 24).toFixed(3)}%;width:${(100 / 24).toFixed(3)}%">${i + 1}</span>`,
+  ).join("");
+  // skills: barra do tamanho do tempo ativa (do início ao fim), em faixas para não sobrepor;
+  // o nome fica dentro se couber, senão logo depois da barra
+  const lanes = [];
+  const sk = (opt.skills || [])
+    .slice()
+    .sort((a, b) => a.a - b.a)
+    .map((k) => {
+      const x = P(k.a);
+      const bw = Math.max(0.6, P(k.z) - x);
+      const tw = Math.min(40, 1.2 + k.name.length * 0.62);
+      const inside = tw <= bw;
+      const span = Math.min(100 - x, Math.max(bw, inside ? bw : bw + tw + 0.4));
+      let lane = lanes.findIndex((end) => x >= end);
+      if (lane < 0) lane = lanes.length;
+      lanes[lane] = x + span + 0.3;
+      const when =
+        Math.round(k.z) > Math.round(k.a)
+          ? `${Math.round(k.a)}–${Math.round(k.z)}m`
+          : `${Math.round(k.a)}m`;
+      return `<button type="button" class="cc-sk ${inside ? "in" : "out"} ${k.cls || ""} ${k.idle ? "idle" : ""}" data-skid="${k.id}" style="left:${x.toFixed(2)}%;top:${lane * 22}px;width:${span.toFixed(2)}%;--bw:${((bw / span) * 100).toFixed(1)}%" title="${esc(k.name)} · ${when}"><i></i><span>${esc(k.name)}</span></button>`;
+    })
+    .join("");
+
+  const step = d > 2600 ? 400 : 200;
+  const ticks = [];
+  for (let m = 0; m <= d; m += step)
+    ticks.push(`<span style="left:${X(m)}%">${m.toLocaleString("en")}</span>`);
+  const hasV = !!(opt.speed && opt.speed.length);
+  return `<div class="cc ${hasV ? "" : "cc-plain"}">
+    <div class="cc-row cc-top">
+      ${hasV ? `<div class="cc-y">${yTicks}</div>` : '<span class="cc-lab">Elev.</span>'}
+      ${opt.hp ? `<div class="cc-y2">${hpTicks}</div>` : ""}
+      <svg viewBox="0 0 100 ${CH}" preserveAspectRatio="none" aria-label="Elevation, speed and HP">
+        <path d="${elevPath}" class="cc-elev"/>
+        ${hpLines}
+        ${lines}
+      </svg>
+      ${opt.hp ? hpNotes : ""}
+    </div>
+    <div class="cc-row cc-band">${slopes}</div>
+    <div class="cc-row cc-band">${segs}</div>
+    <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>
+    <div class="cc-row cc-secs">${secs}</div>
+    ${sk ? `<div class="cc-row cc-skills" style="height:${Math.max(1, lanes.length) * 22}px">${sk}</div>` : ""}
+    <div class="cc-row cc-x">${ticks.join("")}</div>
+  </div>`;
+}
+
+/** Página inicial do PvP: dados da pista, condições, mapa do GameTora e o gráfico. */
+function courseOverviewHtml(cm) {
+  const cd = courseData(cm);
+  const d = cm.m;
+  const fact = (k, v) =>
+    v
+      ? `<div class="cof"><small>${k}</small><b>${esc(String(v))}</b></div>`
+      : "";
+  let extra = "";
+  if (cd && d) {
+    const lastSt = cd[6].length ? cd[6][cd[6].length - 1] : null;
+    const ups = cd[7].filter((x) => x[2] > 0).length;
+    const downs = cd[7].filter((x) => x[2] < 0).length;
+    extra =
+      fact("Corners", cd[5].length) +
+      fact("Final straight", lastSt ? `${lastSt[1] - lastSt[0]}m` : "") +
+      fact("Slopes", `${ups} up · ${downs} down`) +
+      fact("Position keep ends", `${Math.round((5 * d) / 12)}m`) +
+      fact("Spurt starts", `${Math.round((2 * d) / 3)}m`);
+  }
+  const slug = (cm.tr || "")
+    .toLowerCase()
+    .replace(/ /g, "_")
+    .replace("oi", "ooi");
+  return `<section class="panel covw">
+    <div class="cofacts">
+      ${fact("Track", cm.tr)}${fact("Distance", d ? `${d}m · ${distOf(cm)}` : distOf(cm))}${fact("Surface", cm.su)}${fact("Direction", cm.dir)}
+      ${fact("Season", cm.se)}${fact("Weather", cm.we)}${fact("Ground", cm.gr)}${extra}
+    </div>
+    ${
+      cd
+        ? `<figure class="coimg"><a href="https://gametora.com/umamusume/racetracks/${esc(slug)}" target="_blank" rel="noopener"><img src="${COURSE_IMG(cd)}" alt="Map of ${esc(cm.tr)} ${d}m" loading="lazy" onerror="this.closest('figure').hidden=true"></a><figcaption class="muted">Course map: GameTora</figcaption></figure>
+    ${courseChartHtml(cm, cd)}`
+        : `<p class="muted">No course map for ${esc(cm.tr || "this track")} yet.</p>`
+    }
+  </section>`;
+}

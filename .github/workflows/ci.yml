@@ -22,8 +22,8 @@ jobs:
         run: npm run format:check
       - name: Erros comuns (ESLint)
         run: npm run lint
-      - name: Motor de corrida atualizado (raceengine.js gerado a partir de engine/)
-        run: npm run build:engine && git diff --exit-code raceengine.js
+      - name: Arquivos gerados atualizados (app.js de src/app/, raceengine.js de engine/)
+        run: npm run build && git diff --exit-code app.js raceengine.js
       - name: Testes dos cálculos
         run: npm run test:unit
       - name: Teste do site no navegador

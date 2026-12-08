@@ -1,0 +1,662 @@
+/* ---------- compartilhar o time de um PvP como imagem ---------- */
+// Desenha num <canvas> com as mesmas artes do site (mesma origem, então a
+// imagem pode ser copiada/baixada). Cores fixas do tema escuro.
+const SH = {
+  bg: "#08090e",
+  panel: "#11131b",
+  panel2: "#161d26",
+  line: "#23303d",
+  fg: "#e9ebf5",
+  muted: "#93a7b8",
+  faint: "#686e8f",
+  accent: "#8fd8ec",
+  pink: "#f070ab",
+  loh: "#f0625e",
+  tier: {
+    Bronze: "#c98a5a",
+    Silver: "#b9c2cc",
+    Gold: "#e2b843",
+    Platinum: "#7fdcd0",
+  },
+  place: {
+    "1st": "#e2b843",
+    "2nd": "#aab4bf",
+    "3rd": "#d58a5c",
+    "B 1st": "#8fd8ec",
+  },
+  style: {
+    Runaway: "#96dcf8",
+    "Front Runner": "#00b0f0",
+    "Pace Chaser": "#00b050",
+    "Late Surger": "#e9712f",
+    "End Closer": "#ff4a4a",
+  },
+  font: (w, px) =>
+    `${w} ${px}px Figtree, system-ui, -apple-system, "Segoe UI", sans-serif`,
+};
+const imgCache = new Map();
+const loadImg = (url) => {
+  if (!imgCache.has(url))
+    imgCache.set(
+      url,
+      new Promise((res) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = () => res(null);
+        im.src = url;
+      }),
+    );
+  return imgCache.get(url);
+};
+function rrect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+/** Desenha um arquivo do ATLAS (imagem solta ou pedaço de folha) cobrindo a caixa. */
+async function drawArt(ctx, file, x, y, w, h, r = 0, alignBottom = false) {
+  const e = file && ATLAS[file];
+  if (!e) return false;
+  const im = await loadImg(typeof e === "string" ? e : e[0]);
+  if (!im) return false;
+  let sx = 0;
+  let sy = 0;
+  let sw = im.naturalWidth;
+  let sh = im.naturalHeight;
+  if (typeof e !== "string") {
+    const [, c, rr, C, R] = e;
+    sw /= C;
+    sh /= R;
+    sx = c * sw;
+    sy = rr * sh;
+  }
+  const k = Math.max(w / sw, h / sh); // "cover"
+  const cw = w / k;
+  const ch = h / k;
+  const ox = sx + (sw - cw) / 2;
+  const oy = alignBottom ? sy + sh - ch : sy + (sh - ch) / 2;
+  ctx.save();
+  rrect(ctx, x, y, w, h, r);
+  ctx.clip();
+  ctx.drawImage(im, ox, oy, cw, ch, x, y, w, h);
+  ctx.restore();
+  return true;
+}
+/** Texto numa largura máxima: diminui a fonte até caber, e corta com "…" se precisar. */
+function fitText(ctx, text, x, y, maxW, px, weight = 600, min = 12) {
+  let size = px;
+  ctx.font = SH.font(weight, size);
+  while (size > min && ctx.measureText(text).width > maxW) {
+    size--;
+    ctx.font = SH.font(weight, size);
+  }
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t).width > maxW)
+    t = t.slice(0, -2) + "…";
+  ctx.fillText(t, x, y);
+}
+function chip(ctx, text, x, y, color, filled = false, px = 15) {
+  ctx.font = SH.font(700, px);
+  const w = ctx.measureText(text).width + 20;
+  const h = px + 12;
+  rrect(ctx, x, y, w, h, h / 2);
+  if (filled) {
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = "#0b0f14";
+  } else {
+    ctx.fillStyle = SH.panel2;
+    ctx.fill();
+    ctx.fillStyle = color;
+  }
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x + 10, y + h / 2 + 1);
+  ctx.textBaseline = "alphabetic";
+  return w;
+}
+/** Espaço com arte; vazio fica tracejado (azul-claro, ou rosa na emprestada). */
+async function slot(ctx, file, x, y, w, h, r, kind = "") {
+  const ok = await drawArt(ctx, file, x, y, w, h, r);
+  const color = kind === "borrow" ? "240,112,171" : hexRgb(SH.accent);
+  ctx.save();
+  rrect(ctx, x, y, w, h, r);
+  if (!ok) {
+    ctx.fillStyle = kind ? `rgba(${color},0.08)` : SH.panel2;
+    ctx.fill();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = kind ? `rgba(${color},0.8)` : SH.line;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  } else if (kind === "borrow") {
+    ctx.strokeStyle = `rgb(${color})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Cores da imagem: sempre o tema escuro; com outra Uma no logo, as cores dela
+// (mesma conta do style.css para o modo escuro).
+const SH_BASE = {
+  accent: SH.accent,
+  panel2: SH.panel2,
+  line: SH.line,
+  muted: SH.muted,
+};
+/** Converte qualquer cor CSS (oklch, relativa…) em #rrggbb, para o canvas. */
+function cssToHex(css) {
+  const el = document.createElement("span");
+  el.style.color = css;
+  document.body.appendChild(el);
+  const c = getComputedStyle(el).color;
+  el.remove();
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 1;
+  const g = cv.getContext("2d");
+  g.fillStyle = c;
+  g.fillRect(0, 0, 1, 1);
+  const [r, gg, b] = g.getImageData(0, 0, 1, 1).data;
+  return "#" + [r, gg, b].map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+const hexRgb = (h) =>
+  [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(",");
+function themeShare() {
+  const tc = document.documentElement.style.getPropertyValue("--tc").trim();
+  const t = tc
+    ? {
+        accent: cssToHex(`oklch(from ${tc} max(l, 0.8) min(c, 0.17) h)`),
+        panel2: cssToHex(`oklch(from ${tc} 0.205 0.018 h)`),
+        line: cssToHex(`oklch(from ${tc} 0.29 0.025 h)`),
+        muted: cssToHex(`oklch(from ${tc} 0.74 0.035 h)`),
+      }
+    : SH_BASE;
+  Object.assign(SH, t);
+  SH.place["B 1st"] = SH.accent;
+}
+
+/** Etiqueta "WINNER"/"TITLE" centrada em (cx, cy), sobre a arte da Uma. */
+function starPill(ctx, text, cx, cy, color, size = 15) {
+  ctx.font = SH.font(800, size);
+  const w = ctx.measureText(text).width + size * 1.6;
+  const h = size * 1.9;
+  rrect(ctx, cx - w / 2, cy - h / 2, w, h, h / 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = SH.panel;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = "#0b0f14";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, cx, cy + 1);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
+async function renderShare(id) {
+  themeShare();
+  const cm = CM_BY_ID.get(id);
+  const d = record(id);
+  const W = 1600;
+  const anyBuild =
+    shareOpts.build &&
+    d.team.slice(0, 3).some((t) => {
+      const b = (t.vet && vetById(t.vet)) || t.plan;
+      return b && (b.st.some(Boolean) || b.sk.length);
+    });
+  const H =
+    (d.team.slice(L.TEAM_SIZE).some((t) => t.n) ? 932 : 840) +
+    (anyBuild ? 100 : 0);
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext("2d");
+  try {
+    await document.fonts.ready;
+  } catch (_) {
+    /* sem fontes da web: usa as do sistema */
+  }
+  ctx.fillStyle = SH.bg;
+  ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(260, 120, 0, 260, 120, 700);
+  g.addColorStop(0, `rgba(${hexRgb(SH.accent)},0.10)`);
+  g.addColorStop(1, `rgba(${hexRgb(SH.accent)},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // cabeçalho
+  const P = 56;
+  ctx.fillStyle = SH.muted;
+  ctx.font = SH.font(700, 18);
+  const top = [cm.sc, cm.nm].filter(Boolean).join(" · ").toUpperCase();
+  ctx.fillText(top, P, 74);
+  ctx.fillStyle = isLoh(cm.id) ? SH.loh : SH.fg;
+  ctx.font = SH.font(800, 64);
+  ctx.fillText(cm.id, P, 140);
+  const idW = ctx.measureText(cm.id).width;
+  const name = getName();
+  if (name) {
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(600, 26);
+    ctx.fillText(`· ${name}`, P + idW + 16, 138);
+  }
+  ctx.fillStyle = SH.muted;
+  ctx.font = SH.font(500, 22);
+  const course = [
+    cm.tr,
+    cm.m ? cm.m + "m" : "",
+    cm.su,
+    distOf(cm),
+    cm.dir,
+    cm.se,
+    cm.we,
+    cm.gr,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  ctx.fillText(course, P, 180);
+
+  // resultado (direita)
+  const lohMode = isLoh(id);
+  const score = lohMode ? (d.rc ? L.lohWr(d) : 0) : L.ratingScore(d.rat);
+  const tot = lohMode
+    ? { wins: L.teamWins(d), races: d.rc || 0 }
+    : L.roundTotals(d.rat);
+  const rx = W - P;
+  ctx.textAlign = "right";
+  if (score) {
+    ctx.fillStyle = SH.fg;
+    ctx.font = SH.font(800, 58);
+    ctx.fillText(pct(score), rx, 134);
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(600, 20);
+    ctx.fillText(`WR · ${tot.wins} / ${tot.races} wins`, rx, 166);
+  }
+  ctx.textAlign = "left";
+  const badge = lohMode ? L.lohRank(d.ls) : d.pl;
+  if (badge) {
+    ctx.font = SH.font(800, 26);
+    const w = ctx.measureText(badge).width + 36;
+    const x = score ? rx - 250 - w : rx - w;
+    rrect(ctx, x, 92, w, 48, 24);
+    ctx.fillStyle = lohMode
+      ? SH.tier[badge.split(" ")[0]] || SH.accent
+      : SH.place[d.pl] || SH.accent;
+    ctx.fill();
+    ctx.fillStyle = "#0b0f14";
+    ctx.textBaseline = "middle";
+    ctx.fillText(badge, x + 18, 117);
+    ctx.textBaseline = "alphabetic";
+  }
+
+  // as 3 Umas
+  const gap = 24;
+  const cw = (W - 2 * P - 2 * gap) / 3;
+  const cy = 216;
+  // builds (veteran ligada ou planejada): ganham um bloco no card, se o usuário quiser
+  const buildOf = (t) => {
+    const v = t.vet && vetById(t.vet);
+    const b = v || t.plan;
+    return b && (b.st.some(Boolean) || b.sk.length) ? b : null;
+  };
+  const withBuild = shareOpts.build && d.team.slice(0, 3).some(buildOf);
+  const BH = withBuild ? 100 : 0;
+  const chh = 530 + BH;
+  const sprite = withBuild ? await loadImg("img/ranks.webp") : null;
+  const drawRank = (r, x, y, size) => {
+    const i = rankIdx(r);
+    if (!sprite || i < 0) return;
+    ctx.drawImage(
+      sprite,
+      (i % 10) * 50,
+      Math.floor(i / 10) * 50,
+      50,
+      50,
+      x,
+      y,
+      size,
+      size,
+    );
+  };
+  // destaque: Uma que venceu a final (CM) ou que ganhou o título (LoH)
+  const star = isLoh(id)
+    ? d.ti && d.team.find((t) => t.n === d.ti)
+    : L.finalWinner(d, id);
+  const starColor = isLoh(id) ? SH.tier.Platinum : SH.place["1st"];
+  const starLabel = isLoh(id) ? "TITLE" : "WINNER";
+  for (let k = 0; k < 3; k++) {
+    const t = d.team[k];
+    const x = P + k * (cw + gap);
+    const isStar = star && star === t;
+    rrect(ctx, x, cy, cw, chh, 22);
+    ctx.fillStyle = SH.panel;
+    ctx.fill();
+    ctx.strokeStyle = isStar
+      ? starColor
+      : t.ro === "Debuffer"
+        ? SH.loh + "aa"
+        : SH.line;
+    ctx.lineWidth = isStar ? 4 : t.ro === "Debuffer" ? 2 : 1;
+    ctx.stroke();
+    const ix = x + 22;
+    if (!t.n) {
+      ctx.fillStyle = SH.faint;
+      ctx.font = SH.font(600, 22);
+      ctx.fillText(`Uma ${k + 1} — empty`, ix, cy + 50);
+      continue;
+    }
+    const c = CHAR.get(t.n);
+    // arte + nome
+    rrect(ctx, ix, cy + 22, 150, 150, 16);
+    ctx.fillStyle = SH.panel2;
+    ctx.fill();
+    await drawArt(ctx, c && (c.s || c.i), ix, cy + 22, 150, 150, 16, true);
+    if (isStar) starPill(ctx, starLabel, ix + 75, cy + 164, starColor);
+    const tx = ix + 168;
+    const tw = cw - 44 - 168;
+    ctx.fillStyle = SH.fg;
+    fitText(ctx, t.n, tx, cy + 56, tw, 25, 700, 15);
+    let chx = tx;
+    chx +=
+      chip(ctx, t.ro, chx, cy + 72, t.ro === "Debuffer" ? SH.loh : SH.accent) +
+      8;
+    if (t.st) chip(ctx, t.st, chx, cy + 72, SH.style[t.st] || SH.muted);
+    const total = L.pvpRaces(d, id);
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(700, 15);
+    ctx.fillText("WR", tx, cy + 146);
+    ctx.fillStyle = SH.fg;
+    ctx.font = SH.font(800, 34);
+    ctx.fillText(umaWr(t, total), tx + 32, cy + 150);
+    if (t.w != null) {
+      ctx.fillStyle = SH.muted;
+      ctx.font = SH.font(500, 15);
+      ctx.fillText(`${t.w} / ${t.r || total}`, tx + 34, cy + 172);
+    }
+
+    // build: status com rank, aptidões da pista e as skills principais
+    let py = cy + 200;
+    const b = withBuild && buildOf(t);
+    if (b) {
+      ctx.fillStyle = SH.muted;
+      ctx.font = SH.font(700, 14);
+      ctx.fillText("BUILD", ix, py);
+      const sw = (cw - 44) / 5;
+      b.st.forEach((x, i) => {
+        const sx = ix + i * sw;
+        drawRank(L.statRank(x), sx, py + 12, 26);
+        ctx.fillStyle = SH.fg;
+        ctx.font = SH.font(800, 19);
+        ctx.fillText(x ? String(x) : "–", sx + 28, py + 32);
+      });
+      // aptidões que contam nesta pista: terreno, distância e estilo
+      const ai = [];
+      const su = ["Turf", "Dirt"].indexOf(cm.su);
+      const di = ["Sprint", "Mile", "Medium", "Long"].indexOf(distOf(cm));
+      if (su >= 0) ai.push(su);
+      if (di >= 0) ai.push(di + 2);
+      if (STYLE_APT[t.st] != null) ai.push(STYLE_APT[t.st]);
+      let ax = ix;
+      for (const i of ai) {
+        ctx.fillStyle = SH.muted;
+        ctx.font = SH.font(600, 16);
+        ctx.fillText(APT_NAMES[i], ax, py + 72);
+        ax += ctx.measureText(APT_NAMES[i]).width + 4;
+        drawRank(L.APT_LETTERS[b.apt[i]], ax, py + 52, 26);
+        ax += 40;
+      }
+      ctx.fillStyle = SH.muted;
+      ctx.font = SH.font(600, 16);
+      ctx.fillText(`${b.sk.length} skills`, ax + 4, py + 72);
+      py += BH;
+    } else if (withBuild) py += BH;
+    // parents: P grande com os dois avós ao lado
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(700, 14);
+    ctx.fillText("PARENTS", ix, py);
+    py += 14;
+    const half = (cw - 44) / 2;
+    for (const [side, base] of [
+      [0, 0],
+      [1, 3],
+    ]) {
+      const px = ix + side * half;
+      const pName = t.p[base];
+      await slot(
+        ctx,
+        pName && CHAR.get(pName) && CHAR.get(pName).i,
+        px,
+        py,
+        72,
+        72,
+        36,
+      );
+      // ligação do parent aos dois avós, como no site
+      const gy = py + 24;
+      const c1 = px + 80 + 24;
+      const c2 = px + 80 + 54 + 24;
+      ctx.save();
+      ctx.strokeStyle = "rgba(147,167,184,0.6)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px + 66, gy - 9);
+      ctx.lineTo(c2 - 6, gy - 9);
+      ctx.arcTo(c2, gy - 9, c2, gy - 3, 6);
+      ctx.lineTo(c2, gy);
+      ctx.moveTo(c1, gy - 9);
+      ctx.lineTo(c1, gy);
+      ctx.stroke();
+      ctx.restore();
+      for (const g2 of [1, 2]) {
+        const gName = t.p[base + g2];
+        await slot(
+          ctx,
+          gName && CHAR.get(gName) && CHAR.get(gName).i,
+          px + 80 + (g2 - 1) * 54,
+          py + 24,
+          48,
+          48,
+          24,
+        );
+      }
+    }
+    // affinity
+    const aff = L.affinity(
+      charaIdOf(t.n),
+      t.p.map(charaIdOf),
+      window.CM_AFFINITY,
+      t.pw,
+      G1_SADDLES,
+    );
+    const anyAff = aff.parts.some((p) => p.value !== null);
+    py += 92;
+    rrect(ctx, ix, py, cw - 44, 54, 14);
+    ctx.fillStyle = SH.panel2;
+    ctx.fill();
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(700, 14);
+    ctx.fillText("AFFINITY", ix + 16, py + 33);
+    ctx.textAlign = "right";
+    ctx.fillStyle = SH.fg;
+    ctx.font = SH.font(800, 30);
+    ctx.fillText(
+      anyAff ? `${aff.total} ${aff.mark}` : "–",
+      ix + cw - 44 - 16,
+      py + 38,
+    );
+    ctx.textAlign = "left";
+
+    // deck 3×2 com o limit break
+    py += 78;
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(700, 14);
+    ctx.fillText("DECK", ix, py);
+    py += 12;
+    const dw = (cw - 44 - 5 * 10) / 6;
+    const dh = dw * (4 / 3);
+    for (let j = 0; j < 6; j++) {
+      const key = t.d[j];
+      const card = key && CARD.get(key);
+      const dx = ix + j * (dw + 10);
+      const borrowed = j === L.BORROWED_SLOT;
+      await slot(
+        ctx,
+        card && card.im,
+        dx,
+        py,
+        dw,
+        dh,
+        8,
+        borrowed ? "borrow" : "card",
+      );
+      if (key) {
+        ctx.fillStyle = SH.muted;
+        ctx.font = SH.font(700, 13);
+        ctx.textAlign = "center";
+        ctx.fillText(L.LB_LABELS[t.lb[j] ?? 4], dx + dw / 2, py + dh + 18);
+        ctx.textAlign = "left";
+      }
+    }
+  }
+
+  // Umas extras: fileira pequena de ícones, com o WR de cada uma
+  const extras = d.team.slice(L.TEAM_SIZE).filter((t) => t.n);
+  let ey = cy + chh;
+  if (extras.length) {
+    ey += 28;
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(700, 14);
+    ctx.fillText("EXTRA UMAS", P, ey + 38);
+    let ex = P + 120;
+    const total = L.pvpRaces(d, id);
+    for (const t of extras) {
+      const c = CHAR.get(t.n);
+      rrect(ctx, ex, ey, 64, 64, 14);
+      ctx.fillStyle = SH.panel2;
+      ctx.fill();
+      await drawArt(ctx, c && (c.s || c.i), ex, ey, 64, 64, 14, true);
+      if (star && star === t) {
+        rrect(ctx, ex, ey, 64, 64, 14);
+        ctx.strokeStyle = starColor;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        starPill(ctx, starLabel, ex + 32, ey + 64, starColor, 11);
+      }
+      if (t.ro === "Debuffer") {
+        rrect(ctx, ex, ey, 64, 64, 14);
+        ctx.strokeStyle = SH.loh;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.fillStyle = SH.fg;
+      ctx.font = SH.font(800, 20);
+      ctx.fillText(umaWr(t, total), ex + 76, ey + 30);
+      ctx.fillStyle = SH.muted;
+      ctx.font = SH.font(500, 14);
+      ctx.fillText(
+        t.w != null ? `${t.w} / ${t.r || total}` : t.st || "",
+        ex + 76,
+        ey + 52,
+      );
+      ex += 76 + 104;
+    }
+    ey += 64;
+  }
+
+  // rounds e rodapé
+  const fy = ey + 46;
+  ctx.font = SH.font(600, 18);
+  let fx = P;
+  const labels = ["R1 D1", "R1 D2", "R2 D1", "R2 D2"];
+  const pills = lohMode
+    ? [
+        d.ls != null && `League Score  ${d.ls.toLocaleString("en-US")}`,
+        d.ex && "Extra Stage",
+        d.ti && `Title: ${d.ti}`,
+      ].filter(Boolean)
+    : [];
+  for (const txt of pills) {
+    ctx.fillStyle = SH.panel2;
+    const w = ctx.measureText(txt).width + 24;
+    rrect(ctx, fx, fy - 24, w, 36, 18);
+    ctx.fill();
+    ctx.fillStyle = SH.fg;
+    ctx.fillText(txt, fx + 12, fy);
+    fx += w + 10;
+  }
+  if (!lohMode)
+    d.rat.forEach((r, k) => {
+      const p = L.parseRound(r);
+      if (!p) return;
+      const txt = `${labels[k]}  ${r}  (${pct(p.wins / p.races)})`;
+      ctx.fillStyle = SH.panel2;
+      const w = ctx.measureText(txt).width + 24;
+      rrect(ctx, fx, fy - 24, w, 36, 18);
+      ctx.fill();
+      ctx.fillStyle = SH.fg;
+      ctx.fillText(txt, fx + 12, fy);
+      fx += w + 10;
+    });
+  ctx.textAlign = "right";
+  ctx.fillStyle = SH.faint;
+  ctx.font = SH.font(600, 18);
+  ctx.fillText("kaiooleo.github.io/CMcomps", W - P - 52, fy);
+  ctx.textAlign = "left";
+  // a mesma chibi do logo (a Uma escolhida)
+  const chibi = await loadImg(
+    $("#brand-uma img").getAttribute("src") || "icons/cheval-chibi.webp",
+  );
+  if (chibi) ctx.drawImage(chibi, W - P - 46, fy - 34, 44, 44);
+  return cv;
+}
+
+const shareOpts = { build: true }; // o que entra na imagem
+async function openShare(id) {
+  const dlg = $("#share-dlg");
+  const img = $("#share-img");
+  img.removeAttribute("src");
+  $("#share-msg").textContent = "Making the image…";
+  if (!dlg.open) dlg.showModal();
+  // opção de incluir as builds (só quando alguma Uma tem veteran ou build planejada)
+  const hasBuild = record(id)
+    .team.slice(0, 3)
+    .some((t) => (t.vet && vetById(t.vet)) || t.plan);
+  $("#share-build-wrap").hidden = !hasBuild;
+  const cb = $("#share-build");
+  cb.checked = shareOpts.build;
+  cb.onchange = () => {
+    shareOpts.build = cb.checked;
+    openShare(id);
+  };
+  const cv = await renderShare(id);
+  const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
+  img.src = URL.createObjectURL(blob);
+  $("#share-msg").textContent = "";
+  const file = `comps-${id}${getName() ? "-" + getName().replace(/[^\p{L}\p{N}_-]+/gu, "-") : ""}.png`;
+  const copy = $("#share-copy");
+  copy.hidden = !(navigator.clipboard && window.ClipboardItem);
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": blob }),
+      ]);
+      $("#share-msg").textContent = "Copied! Paste it on Discord (Ctrl+V).";
+    } catch (_) {
+      $("#share-msg").textContent =
+        "This browser didn't allow copying. Use Download.";
+    }
+  };
+  $("#share-down").onclick = () => {
+    const a = document.createElement("a");
+    a.href = img.src;
+    a.download = file;
+    a.click();
+  };
+  const f = new File([blob], file, { type: "image/png" });
+  const native = $("#share-native");
+  native.hidden = !(navigator.canShare && navigator.canShare({ files: [f] }));
+  native.onclick = () => navigator.share({ files: [f] }).catch(() => {});
+}
+$("#share-close").addEventListener("click", () => $("#share-dlg").close());
+$("#share-dlg").addEventListener("click", (e) => {
+  if (e.target === $("#share-dlg")) $("#share-dlg").close();
+});
