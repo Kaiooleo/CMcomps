@@ -257,7 +257,7 @@
   /* ---------- navegação ---------- */
   function setNav(tab) {
     $("#back").hidden = !/^#(cm|rank|uma|race|opt|vet)-/.test(location.hash);
-    // aba principal: Competitions (Summary, PvP e torneio como sub-abas) ou Veterans
+    // aba principal: Races (Summary, PvP e torneio como sub-abas) ou Veterans
     const top = tab === "vets" ? "vets" : "comp";
     for (const id of ["comp", "vets", "resumo", "cms", "tour"]) {
       const a = $("#nav-" + id);

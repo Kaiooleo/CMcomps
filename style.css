@@ -3756,7 +3756,7 @@ button.skill {
   padding-left: 20px;
 }
 
-/* sub-abas de Competitions (Summary, PvP, torneio) */
+/* sub-abas de Races (Summary, PvP, torneio) */
 .subnav {
   display: flex;
   gap: 4px;
