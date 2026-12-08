@@ -2390,14 +2390,7 @@
         return `<button type="button" class="cc-sk ${inside ? "in" : "out"} ${k.cls || ""} ${k.idle ? "idle" : ""}" data-skid="${k.id}" style="left:${x.toFixed(2)}%;top:${lane * 22}px;width:${span.toFixed(2)}%;--bw:${((bw / span) * 100).toFixed(1)}%" title="${esc(k.name)} · ${when}"><i></i><span>${esc(k.name)}</span></button>`;
       })
       .join("");
-    // faixas das skills ativas sobre a velocidade (só da build principal)
-    const wins = (opt.skills || [])
-      .filter((k) => !k.idle && k.z > k.a)
-      .map(
-        (k) =>
-          `<rect class="cc-win ${k.cls || ""}" x="${X(k.a)}" y="0" width="${W(k.a, k.z)}" height="${CH}"/>`,
-      )
-      .join("");
+
     const step = d > 2600 ? 400 : 200;
     const ticks = [];
     for (let m = 0; m <= d; m += step)
@@ -2410,7 +2403,6 @@
         ${hasV ? `<div class="cc-y">${yTicks}</div>` : '<span class="cc-lab">Elev.</span>'}
         <svg viewBox="0 0 100 ${CH}" preserveAspectRatio="none" aria-label="Elevation and speed">
           <path d="${elevPath}" class="cc-elev"/>
-          ${wins}
           ${lines}
         </svg>
       </div>

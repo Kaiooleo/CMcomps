@@ -5071,19 +5071,6 @@ button.cc-sk {
 .cc-sk:focus-visible i {
   filter: brightness(1.15);
 }
-.cc-win {
-  fill: #4c84d9;
-  opacity: 0.13;
-}
-.cc-win.sk-gold {
-  fill: #d9a024;
-}
-.cc-win.sk-uniq {
-  fill: #9b6cf0;
-}
-.cc-win.sk-evo {
-  fill: #d9579b;
-}
 /* detalhes da skill */
 .rskinfo {
   margin-top: 10px;
