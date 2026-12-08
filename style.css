@@ -4630,3 +4630,53 @@ button.skill {
     margin-left: 0;
   }
 }
+
+/* página da Uma no computador: faixa no topo (arte, nome e campos) e as abas com a largura toda */
+@media (min-width: 701px) {
+  .runner.big {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .runner.big .rtop {
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 20px;
+    align-items: center;
+  }
+  .runner.big .slot.main {
+    max-width: 150px;
+  }
+  .runner.big .rtop > div {
+    max-width: none;
+  }
+  .runner.big .rname {
+    font-size: 24px;
+  }
+  .runner.big .fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 10px;
+  }
+  .runner.big .fields > label {
+    flex: none;
+  }
+  .runner.big .fields > label.nolab {
+    width: 190px;
+  }
+  .runner.big .fields > label:not(.nolab) {
+    width: 160px;
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .runner.big .fields .wins {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .runner.big .fields .wins input {
+    width: 64px;
+  }
+  .runner.big .fields .wrbox {
+    margin: 0;
+  }
+}
