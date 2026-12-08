@@ -2272,7 +2272,7 @@
         .join("");
     dlg.innerHTML = `<div class="skphead">
         <input type="search" id="skp-q" placeholder="Search skills…" value="${esc(skPick.q)}" autocomplete="off" aria-label="Search skills">
-        <select id="skp-sort" aria-label="Sort"><option value="game">Game order</option><option value="rarity">Rarity</option><option value="name">Name</option><option value="sp">SP</option></select>
+        <select id="skp-sort" aria-label="Sort"><option value="game">Sort</option><option value="rarity">Rarity</option><option value="name">Name</option><option value="sp">SP</option></select>
         <button type="button" class="btn skpftog" id="skp-ftog" aria-expanded="false">Filters</button>
         <button type="button" class="btn" id="skp-close" aria-label="Close">×</button>
       </div>
