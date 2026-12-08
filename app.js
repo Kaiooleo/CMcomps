@@ -4129,14 +4129,15 @@
       aff: !!(t.n && affOf(t).parts.some((x) => x.value !== null)),
       deck: !!(t.n && t.d.some(Boolean)),
     });
+    const deckH = ((((1600 - 112 - 48) / 3 - 44 - 88 - 30) / 6) * 4) / 3 + 18;
     const heightOf = (t) => {
       const q = partsOf(t);
       return (
-        200 +
-        (q.build ? 114 : 0) +
-        (q.par ? 106 : 0) +
-        (q.aff ? 78 : 0) +
-        (q.deck ? 146 : 0)
+        196 +
+        (q.build ? 76 : 0) +
+        (q.par ? 72 : 0) +
+        (q.deck ? deckH : 0) +
+        (q.build || q.par || q.deck ? 10 : -20)
       );
     };
     const chh = Math.max(...three.map(heightOf));
@@ -4238,7 +4239,6 @@
       return b && (b.st.some(Boolean) || b.sk.length) ? b : null;
     };
     const withBuild = shareOpts.build && d.team.slice(0, 3).some(buildOf);
-    const BH = withBuild ? 114 : 0;
     const sprite = withBuild ? await loadImg("img/ranks.webp") : null;
     const drawRank = (r, x, y, size) => {
       const i = rankIdx(r);
@@ -4316,78 +4316,85 @@
         ctx.fillText(`${t.w} / ${t.r || total}`, tx + 34, cy + 172);
       }
 
-      // build: status com rank, aptidões da pista e as skills principais
-      let py = cy + 200;
-      const b = withBuild && buildOf(t);
-      if (b) {
+      // como no card resumido: linhas com o nome à esquerda (Build, Parents, Deck);
+      // só as que a Uma tem, uma embaixo da outra
+      const q = partsOf(t);
+      const lx = ix;
+      const cx0 = ix + 88;
+      const cwid = cw - 44 - 88;
+      let py = cy + 196;
+      ctx.strokeStyle = SH.line;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(ix, py - 8);
+      ctx.lineTo(x + cw - 22, py - 8);
+      ctx.stroke();
+      const rowLabel = (txt, h) => {
         ctx.fillStyle = SH.muted;
         ctx.font = SH.font(700, 14);
-        ctx.fillText("BUILD", ix, py);
-        const sw = (cw - 44) / 5;
-        b.st.forEach((x, i) => {
-          const sx = ix + i * sw;
-          drawRank(L.statRank(x), sx, py + 12, 26);
+        ctx.fillText(txt, lx, py + h / 2 + 5);
+      };
+      const b = q.build && buildOf(t);
+      if (b) {
+        rowLabel("BUILD", 64);
+        const sw = cwid / 5;
+        b.st.forEach((v, i) => {
+          const sx = cx0 + i * sw;
+          drawRank(L.statRank(v), sx, py + 6, 22);
           ctx.fillStyle = SH.fg;
-          ctx.font = SH.font(800, 19);
-          ctx.fillText(x ? String(x) : "–", sx + 28, py + 32);
+          ctx.font = SH.font(800, 17);
+          ctx.fillText(v ? String(v) : "–", sx + 24, py + 24);
         });
-        // aptidões que contam nesta pista: terreno, distância e estilo
+        // aptidões que contam nesta pista e o número de skills
         const ai = [];
         const su = ["Turf", "Dirt"].indexOf(cm.su);
         const di = ["Sprint", "Mile", "Medium", "Long"].indexOf(distOf(cm));
         if (su >= 0) ai.push(su);
         if (di >= 0) ai.push(di + 2);
         if (STYLE_APT[t.st] != null) ai.push(STYLE_APT[t.st]);
-        let ax = ix;
+        let ax = cx0;
         for (const i of ai) {
           ctx.fillStyle = SH.muted;
-          ctx.font = SH.font(600, 16);
-          ctx.fillText(APT_NAMES[i], ax, py + 72);
+          ctx.font = SH.font(600, 15);
+          ctx.fillText(APT_NAMES[i], ax, py + 56);
           ax += ctx.measureText(APT_NAMES[i]).width + 4;
-          drawRank(L.APT_LETTERS[b.apt[i]], ax, py + 52, 26);
-          ax += 40;
+          drawRank(L.APT_LETTERS[b.apt[i]], ax, py + 38, 24);
+          ax += 34;
         }
         ctx.fillStyle = SH.muted;
-        ctx.font = SH.font(600, 16);
-        ctx.fillText(`${b.sk.length} skills`, ax + 4, py + 72);
-        py += BH;
+        ctx.font = SH.font(600, 15);
+        ctx.fillText(`${b.sk.length} skills`, ax + 4, py + 56);
+        py += 64 + 12;
       }
-      // parents: P grande com os dois avós ao lado
-      if (t.p.some(Boolean)) {
-        ctx.fillStyle = SH.muted;
-        ctx.font = SH.font(700, 14);
-        ctx.fillText("PARENTS", ix, py);
-        py += 14;
-        const half = (cw - 44) / 2;
+      if (q.par) {
+        rowLabel("PARENTS", 60);
+        // dois grupos: parent grande e os dois avós ligados a ele
         for (const [side, base] of [
           [0, 0],
           [1, 3],
         ]) {
-          const px = ix + side * half;
+          const px = cx0 + side * 142;
           const pName = t.p[base];
           await slot(
             ctx,
             pName && CHAR.get(pName) && CHAR.get(pName).i,
             px,
-            py,
-            72,
-            72,
-            36,
+            py + 4,
+            52,
+            52,
+            26,
           );
-          // ligação do parent aos dois avós, como no site
-          const gy = py + 24;
-          const c1 = px + 80 + 24;
-          const c2 = px + 80 + 54 + 24;
+          const c1 = px + 58 + 17;
+          const c2 = px + 58 + 40 + 17;
           ctx.save();
           ctx.strokeStyle = "rgba(147,167,184,0.6)";
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(px + 66, gy - 9);
-          ctx.lineTo(c2 - 6, gy - 9);
-          ctx.arcTo(c2, gy - 9, c2, gy - 3, 6);
-          ctx.lineTo(c2, gy);
-          ctx.moveTo(c1, gy - 9);
-          ctx.lineTo(c1, gy);
+          ctx.moveTo(px + 48, py + 14);
+          ctx.lineTo(c2, py + 14);
+          ctx.lineTo(c2, py + 22);
+          ctx.moveTo(c1, py + 14);
+          ctx.lineTo(c1, py + 22);
           ctx.stroke();
           ctx.restore();
           for (const g2 of [1, 2]) {
@@ -4395,68 +4402,54 @@
             await slot(
               ctx,
               gName && CHAR.get(gName) && CHAR.get(gName).i,
-              px + 80 + (g2 - 1) * 54,
-              py + 24,
-              48,
-              48,
-              24,
+              px + 58 + (g2 - 1) * 40,
+              py + 22,
+              34,
+              34,
+              17,
             );
           }
         }
-        py += 92;
-      }
-      // affinity
-      const aff = affOf(t);
-      const anyAff = aff.parts.some((p) => p.value !== null);
-      if (anyAff) {
-        rrect(ctx, ix, py, cw - 44, 54, 14);
-        ctx.fillStyle = SH.panel2;
-        ctx.fill();
-        ctx.fillStyle = SH.muted;
-        ctx.font = SH.font(700, 14);
-        ctx.fillText("AFFINITY", ix + 16, py + 33);
-        ctx.textAlign = "right";
-        ctx.fillStyle = SH.fg;
-        ctx.font = SH.font(800, 30);
-        ctx.fillText(
-          anyAff ? `${aff.total} ${aff.mark}` : "–",
-          ix + cw - 44 - 16,
-          py + 38,
-        );
-        ctx.textAlign = "left";
-      }
-      if (anyAff) py += 78;
-
-      // deck com o limit break (só as cartas escolhidas)
-      if (!t.d.some(Boolean)) continue;
-      ctx.fillStyle = SH.muted;
-      ctx.font = SH.font(700, 14);
-      ctx.fillText("DECK", ix, py);
-      py += 12;
-      const dw = (cw - 44 - 5 * 10) / 6;
-      const dh = dw * (4 / 3);
-      for (let j = 0; j < 6; j++) {
-        const key = t.d[j];
-        const card = key && CARD.get(key);
-        const dx = ix + j * (dw + 10);
-        const borrowed = j === L.BORROWED_SLOT;
-        if (!key) continue;
-        await slot(
-          ctx,
-          card && card.im,
-          dx,
-          py,
-          dw,
-          dh,
-          8,
-          borrowed ? "borrow" : "card",
-        );
-        if (key) {
+        // affinity ao lado dos pais
+        const aff = affOf(t);
+        if (aff.parts.some((p) => p.value !== null)) {
+          ctx.textAlign = "right";
+          ctx.fillStyle = SH.fg;
+          ctx.font = SH.font(800, 24);
+          ctx.fillText(`${aff.total} ${aff.mark}`, x + cw - 22, py + 36);
           ctx.fillStyle = SH.muted;
-          ctx.font = SH.font(700, 13);
-          ctx.textAlign = "center";
-          ctx.fillText(L.LB_LABELS[t.lb[j] ?? 4], dx + dw / 2, py + dh + 18);
+          ctx.font = SH.font(700, 12);
+          ctx.fillText("AFFINITY", x + cw - 22, py + 54);
           ctx.textAlign = "left";
+        }
+        py += 60 + 12;
+      }
+      if (q.deck) {
+        // só as cartas escolhidas, com o limit break embaixo
+        const dw = (cwid - 5 * 6) / 6;
+        const dh = dw * (4 / 3);
+        rowLabel("DECK", dh);
+        let dx = cx0;
+        for (let j = 0; j < 6; j++) {
+          const key = t.d[j];
+          if (!key) continue;
+          const card = CARD.get(key);
+          await slot(
+            ctx,
+            card && card.im,
+            dx,
+            py,
+            dw,
+            dh,
+            7,
+            j === L.BORROWED_SLOT ? "borrow" : "card",
+          );
+          ctx.fillStyle = SH.muted;
+          ctx.font = SH.font(700, 11);
+          ctx.textAlign = "center";
+          ctx.fillText(L.LB_LABELS[t.lb[j] ?? 4], dx + dw / 2, py + dh + 14);
+          ctx.textAlign = "left";
+          dx += dw + 6;
         }
       }
     }
