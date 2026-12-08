@@ -3584,9 +3584,15 @@ button.skill {
   font-weight: 600;
 }
 .rk-U {
-  background: linear-gradient(90deg, #e8a400, #e8457a, #2f96d8);
+  background: linear-gradient(135deg, #3fc4f0, #9b6cf0 55%, #f070c8);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  padding-right: 2px;
+  padding-right: 1px;
+}
+.rksub {
+  font-size: 0.85em;
+}
+.rksub sup {
+  font-size: 0.75em;
 }

@@ -764,7 +764,13 @@
   }
 
   /** Classe de cor de um rank ou aptidão (SS e S+ usam a cor do S). */
-  const rankClass = (r) => (r ? (r[0] === "U" ? "U" : r[0]) : "");
+  /** Rank de status como no jogo: letra na cor dela; nos U, o "U" colorido com a letra e o número ao lado. */
+  function rankHtml(n) {
+    const r = L.statRank(n);
+    if (!r) return "";
+    if (r[0] !== "U") return `<span class="rk-${r[0]}">${r}</span>`;
+    return `<span class="rk-U">U</span><span class="rk-${r[1]} rksub">${r[1]}${r.length > 2 ? `<sup>${r.slice(2)}</sup>` : ""}</span>`;
+  }
   /** Resumo de uma build: stats, aptidões e skills (veteran ou build planejada). */
   function buildSummaryHtml(st, apt, sk) {
     const aptl = (i) =>
@@ -779,7 +785,7 @@
           `<span class="skill ${skillClass(sid)}">${esc(skillName(sid))}${skillRarity(sid) >= 3 && skillRarity(sid) <= 5 && lv > 1 ? ` <small>Lv ${lv}</small>` : ""}</span>`,
       )
       .join("");
-    return `<div class="vstats">${st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="rk rk-${rankClass(L.statRank(x))}">${L.statRank(x)}</b><b class="num">${x || "–"}</b></span>`).join("")}</div>
+    return `<div class="vstats">${st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="rk">${rankHtml(x)}</b><b class="num">${x || "–"}</b></span>`).join("")}</div>
       <div class="rapts">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(aptl).join("")}</div>
       <div class="skills">${skills || '<span class="muted">No skills.</span>'}</div>`;
   }
@@ -2026,7 +2032,7 @@
     const gold = p.sk.filter(([id]) => skillRarity(id) === 2).length;
     return `<div class="rvet rplan">
       <div class="label rvhead"><span>Build plan</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
-      <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}<b class="rk rk-${rankClass(L.statRank(p.st[i]))}" data-rk="${i}">${L.statRank(p.st[i])}</b></small><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></label>`).join("")}</div>
+      <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}<b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b></small><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></label>`).join("")}</div>
       <div class="papts">${apts}</div>
       <div class="pskhead">
         <div class="pq"><input type="search" id="plan-q" placeholder="Add a skill…" autocomplete="off" aria-label="Search skills"><ul class="pres" hidden></ul></div>
@@ -2053,8 +2059,7 @@
         const i = +inp.dataset.st;
         p.st[i] = n > 0 ? Math.min(2000, n) : 0;
         const rk = box.querySelector(`[data-rk="${i}"]`);
-        rk.textContent = L.statRank(p.st[i]);
-        rk.className = `rk rk-${rankClass(L.statRank(p.st[i]))}`;
+        rk.innerHTML = rankHtml(p.st[i]);
         persist();
       }),
     );

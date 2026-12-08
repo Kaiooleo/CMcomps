@@ -734,10 +734,10 @@
     [0, "G"],
   ];
   function statRank(n) {
-    if (!(n > 0)) return "";
+    if (!(n > 0) || n > 2000) return ""; // acima de 2000 (L…): faixas não confirmadas
     // acima de 1200: UG (1201–1210), UG1 (1211–1220) … UG9, UF … até US9 (2000)
     if (n > 1200) {
-      const k = Math.min(n, 2000) - 1201;
+      const k = n - 1201;
       const d = Math.floor((k % 100) / 10);
       return "U" + "GFEDCBAS"[Math.floor(k / 100)] + (d || "");
     }
