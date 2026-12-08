@@ -752,4 +752,8 @@ test("custo de skills: dica, Fast Learner, pré-requisito e total da build", () 
   assert.equal(L.statRank(600), "B");
   assert.equal(L.statRank(1100), "SS");
   assert.equal(L.statRank(1200), "SS+");
+  assert.equal(L.statRank(1210), "UG");
+  assert.equal(L.statRank(1211), "UG1");
+  assert.equal(L.statRank(1301), "UF");
+  assert.equal(L.statRank(2000), "US9");
 });

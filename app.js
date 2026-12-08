@@ -356,13 +356,11 @@
     <div class="panel">
       <div class="label">Ban list</div>
       <div class="tbans">${bans}</div>
-      <p class="note">Banned in every version. They can still be used as parents.</p>
     </div>
   </section>
   <section class="panel">
     <div class="label">Races</div>
     <div class="traces">${rows}</div>
-    <p class="note">One Uma per race. A character used in a qualifier can't run again, in any version. The semifinal and the final are one phase: you can use the same Uma in both, but not one from the qualifiers.</p>
   </section>
   ${plannerHtml()}
   <section class="panel">
@@ -605,7 +603,6 @@
     <div class="panel"><div class="label">Not available in this race</div>
       <p class="note">Banned: ${TOUR.bans.map(esc).join(", ")}.</p>
       ${blockedList.length ? `<p class="note">${blockedList.map(([n, why]) => `${esc(n)} <small>(${esc(why)})</small>`).join(" · ")}</p>` : ""}
-      <p class="note">The picker only shows Umas and cards released on Global by ${esc(fmtDate(new Date(Date.parse(r.date) - 864e5).toISOString().slice(0, 10)))}, the day before the race. Upcoming banners use estimated dates.</p>
     </div>
   </section>`;
     const one = document.querySelector(".tourrun .runner");
@@ -767,7 +764,7 @@
   }
 
   /** Classe de cor de um rank ou aptidão (SS e S+ usam a cor do S). */
-  const rankClass = (r) => (r ? r[0] : "");
+  const rankClass = (r) => (r ? (r[0] === "U" ? "U" : r[0]) : "");
   /** Resumo de uma build: stats, aptidões e skills (veteran ou build planejada). */
   function buildSummaryHtml(st, apt, sk) {
     const aptl = (i) =>
@@ -1325,7 +1322,6 @@
     </div>
     <div class="panel"><div class="label">Races</div>
       <label class="rcbox">Races in the Main Stage<input id="rc" type="number" min="1" max="${L.LOH_MAX_RACES}" inputmode="numeric" value="${d.rc ?? ""}" placeholder="up to ${L.LOH_MAX_RACES}"></label>
-      <p class="hint">5 races per ticket · 5 tickets a day · 6 days. Wins come from each Uma.</p>
       <div class="score"><b class="num" id="lwr">${d.rc ? pct(L.lohWr(d)) : "–"}</b><span style="color:var(--muted)">WR total<span id="lwr-n">${d.rc ? ` · ${wins} / ${d.rc} wins` : wins ? ` · ${wins} wins` : ""}</span></span></div>
     </div>
   </section>`;

@@ -734,7 +734,13 @@
     [0, "G"],
   ];
   function statRank(n) {
-    if (!(n > 0) || n > 1200) return ""; // acima de 1200 (UG…) não confirmado
+    if (!(n > 0)) return "";
+    // acima de 1200: UG (1201–1210), UG1 (1211–1220) … UG9, UF … até US9 (2000)
+    if (n > 1200) {
+      const k = Math.min(n, 2000) - 1201;
+      const d = Math.floor((k % 100) / 10);
+      return "U" + "GFEDCBAS"[Math.floor(k / 100)] + (d || "");
+    }
     return STAT_RANKS.find(([min]) => n >= min)[1];
   }
   function normalizePlan(p) {
