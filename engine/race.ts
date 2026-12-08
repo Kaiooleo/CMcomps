@@ -226,7 +226,11 @@ export function simulate(o: SimInput) {
     let next = d / 120;
     let t2 = -1,
       tTop = -1;
+    let p0 = 0,
+      t0 = 0;
     while (s.pos < d) {
+      p0 = s.pos;
+      t0 = s.accumulatetime.t;
       s.step(DT);
       if (t2 < 0 && s.phase >= 2) t2 = s.accumulatetime.t;
       if (t2 >= 0 && tTop < 0 && s.currentSpeed >= s.lastSpurtSpeed - 0.01) tTop = s.accumulatetime.t - t2;
@@ -235,11 +239,13 @@ export function simulate(o: SimInput) {
         next += d / 120;
       }
     }
+    // instante exato em que cruzou a chegada
+    const tFin = t0 + ((d - p0) / Math.max(s.pos - p0, 1e-6)) * (s.accumulatetime.t - t0);
     s.cleanup();
     maxHp = hp.w.maxHp;
     curve[0][1] = maxHp;
     runs.push({
-      time: s.accumulatetime.t,
+      time: tFin,
       // HP que sobra na chegada com o spurt inteiro (como o Umalator): se faltou, o que faltou
       balance: hp.full ? Math.min(hp.balance, hp.w.hp) : hp.balance,
       full: hp.full,
@@ -247,6 +253,7 @@ export function simulate(o: SimInput) {
       hpEnd: hp.w.hp,
       downhillSave: hp.downhillSave,
       spurt: s.lastSpurtSpeed,
+      vEnd: s.currentSpeed,
       toTop: tTop,
       acts,
       ...flags,
@@ -304,6 +311,8 @@ export function simulate(o: SimInput) {
     spurt: typical.spurt,
     toTop: typical.toTop,
     // corridas para o gráfico: a típica (tempo mediano), a melhor e a pior
+    // tempo e velocidade na chegada de cada corrida, na ordem dos sorteios (para comparar em corpos)
+    finish: runs.map((r) => [Math.round(r.time * 1000) / 1000, Math.round(r.vEnd * 100) / 100]),
     races: {
       typical: pack(typical),
       best: pack(runs.reduce((a, b) => (b.time < a.time ? b : a))),

@@ -5250,3 +5250,72 @@ button.cc-sk {
     text-align: left;
   }
 }
+/* comparação */
+.rcmp {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.rcmpL {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.rcmpL.up b {
+  color: #2f9e57;
+}
+.rcmpL.down b {
+  color: #d64545;
+}
+.rcmp table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.rcmp th,
+.rcmp td {
+  padding: 3px 14px 3px 0;
+  text-align: left;
+  white-space: nowrap;
+}
+.rcmp thead th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.rcmp tbody th {
+  color: var(--muted);
+  font-weight: 400;
+}
+.rcopy {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+}
+.rcst {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.rcst label {
+  display: grid;
+  gap: 2px;
+}
+.rcst input {
+  width: 100%;
+}
+.rcsk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rcsk .x {
+  margin-left: 4px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}

@@ -1775,6 +1775,11 @@
       } else if (el.matches("[data-ground]")) raceGround = el.value;
       else if (el.matches("[data-cmp]")) raceCmp = el.value;
       else if (el.matches("[data-rview]")) raceView = el.value;
+      else if (el.matches("[data-cst]") && raceCopy)
+        raceCopy.st[+el.dataset.cst] = Math.max(
+          1,
+          Math.min(2000, +el.value || 1),
+        );
       else if (el.matches("[data-ulv]")) {
         uniqueLv = +el.value;
         try {
@@ -1973,6 +1978,40 @@
           box.dataset.id = skb.dataset.skid;
           if (!same) box.innerHTML = skillDetailHtml(+skb.dataset.skid);
         }
+        return;
+      }
+      if (raceCopy && e.target.closest("[data-crm]")) {
+        const id = +e.target.closest("[data-crm]").dataset.crm;
+        raceCopy.sk = raceCopy.sk.filter(([x]) => x !== id);
+        refreshHp(card, t);
+        return;
+      }
+      if (raceCopy && e.target.closest("[data-creset]")) {
+        raceCopy = null;
+        refreshHp(card, t);
+        return;
+      }
+      if (raceCopy && e.target.closest("[data-cadd]")) {
+        const c = raceCopy;
+        const blockedBy = (id) =>
+          c.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
+        openSkillPicker(t, {
+          add: (id, ev) => {
+            if (blockedBy(id)) return;
+            const had = c.sk.find(([x]) => x === id);
+            if (had) {
+              if (ev) had[3] = 1;
+              return;
+            }
+            const pre = L.skillPrereq(id, SKILLS);
+            c.sk = c.sk.filter(([x]) => x !== pre);
+            c.sk.push([id, 0, 0, ev ? 1 : 0]);
+          },
+          remove: (id) => (c.sk = c.sk.filter(([x]) => x !== id)),
+          blockedBy,
+          list: () => c.sk,
+          done: () => refreshHp(card, t),
+        });
         return;
       }
       if (e.target.closest("[data-skclose]")) {
@@ -2489,7 +2528,8 @@
     return m.find((c) => c[3] === 3) || m[0] || null;
   }
   let raceGround = null; // condição escolhida na aba (null = a do PvP)
-  let raceCmp = ""; // build com que comparar ("k:2" = Uma 3 do time, "v:id" = veteran)
+  let raceCmp = ""; // build com que comparar ("k:2" = Uma 3 do time, "v:id" = veteran, "p:plan", "c:copy")
+  let raceCopy = null; // cópia editável da build ({ t, st, apt, sk }), só nesta sessão
   const buildOfT = (t) => {
     const v = t && t.vet && vetById(t.vet);
     const b = v || (t && t.plan);
@@ -2698,8 +2738,8 @@
     return out;
   }
   let raceView = "typical"; // corrida mostrada no gráfico
-  const fmtTime = (s) =>
-    `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+  const fmtTime = (s, dec = 1) =>
+    `${Math.floor(s / 60)}:${(s % 60).toFixed(dec).padStart(3 + dec, "0")}`;
   let raceT = null; // Uma da aba Race aberta
   function raceTabHtml(t) {
     const cm = pickerPvp;
@@ -2720,17 +2760,20 @@
     const r = inp && engineRun(inp, redraw);
     // build para comparar
     const team = pickerPvpId ? record(pickerPvpId).team : [];
+    const planB = t.vet && t.plan && t.plan.st.some(Boolean) ? t.plan : null;
     const opts = [
-      ...team
-        .map((x, k) => [x, k])
-        .filter(([x]) => x !== t && x.n && buildOfT(x))
-        .map(([x, k]) => [`k:${k}`, `${x.n} (Uma ${k + 1})`]),
+      ["c:copy", "Edited copy of this build"],
+      ...(planB ? [["p:plan", "Build plan"]] : []),
       ...VETS.filter(
         (v) =>
           L.baseName(vetTitle(v)) === L.baseName(t.n || "") && v.id !== t.vet,
       )
         .slice(0, 30)
         .map((v) => [`v:${v.id}`, `Veteran · ${vetTitle(v)} · ${vetDate(v)}`]),
+      ...team
+        .map((x, k) => [x, k])
+        .filter(([x]) => x !== t && x.n && buildOfT(x))
+        .map(([x, k]) => [`k:${k}`, `${x.n} (Uma ${k + 1})`]),
     ];
     let o = null,
       of = null;
@@ -2746,6 +2789,16 @@
     } else if (raceCmp.startsWith("v:")) {
       const v = vetById(raceCmp.slice(2));
       if (v) o = cmpOf(t, v);
+    } else if (raceCmp === "p:plan" && planB) o = cmpOf(t, planB);
+    else if (raceCmp === "c:copy") {
+      if (!raceCopy || raceCopy.t !== t)
+        raceCopy = {
+          t,
+          st: b.st.slice(),
+          apt: b.apt.slice(),
+          sk: b.sk.map((x) => x.slice()),
+        };
+      o = cmpOf(t, raceCopy);
     }
     if (o && o.error) o = null;
     const delta = (a, bb, digits = 0, unit = "", lowerBetter = false) => {
@@ -2772,6 +2825,32 @@
       return `<div class="racetab">${head}<p class="muted rwait">Running ${RACE_RUNS} races…</p></div>`;
     if (r.error)
       return `<div class="racetab">${head}<p class="muted">The race engine could not run this build.</p></div>`;
+    // comparação: quem chega na frente (em corpos, mesmas corridas sorteadas) e o resumo lado a lado
+    let cmpBox = "";
+    if (o && o.finish && r.finish) {
+      const n = Math.min(o.finish.length, r.finish.length);
+      let sum = 0;
+      for (let i = 0; i < n; i++)
+        sum += ((o.finish[i][0] - r.finish[i][0]) * r.finish[i][1]) / 2.5;
+      const len = sum / n;
+      const pctS = (x) => `${Math.round(x.fullSpurt * 100)}%`;
+      const row = (k, a, z) =>
+        `<tr><th>${k}</th><td class="num">${a}</td><td class="num">${z}</td></tr>`;
+      cmpBox = `<div class="rcmp">
+        <p class="rcmpL ${len >= 0.05 ? "up" : len <= -0.05 ? "down" : ""}">${Math.abs(len) < 0.05 ? "Same finish" : `${len > 0 ? "This build" : "Compared"} finishes <b>${Math.abs(len).toFixed(2)}</b> lengths ahead`}</p>
+        <table><thead><tr><th></th><th><span class="lg v1"></span>This build</th><th><span class="lg v2"></span>Compared</th></tr></thead><tbody>
+          ${row("Time", fmtTime(r.time.median, 2), fmtTime(o.time.median, 2))}
+          ${row("Full spurt", pctS(r), pctS(o))}
+          ${row("HP left", Math.round(r.balance.median), Math.round(o.balance.median))}
+          ${row("Rushed", `${Math.round(r.rushed * 100)}%`, `${Math.round(o.rushed * 100)}%`)}
+        </tbody></table></div>`;
+    }
+    // editor da cópia: status e skills
+    const copyEd =
+      raceCmp === "c:copy" && raceCopy
+        ? `<div class="rcopy"><div class="rcst">${STAT_NAMES.map((nm, i) => `<label><small>${nm}</small><input type="number" min="1" max="2000" step="10" inputmode="numeric" data-cst="${i}" value="${raceCopy.st[i] || ""}"></label>`).join("")}</div>
+          <div class="rcsk">${raceCopy.sk.map(([id]) => `<span class="skill ${skillClass(id)}">${skillIcon(id)}${esc(skillName(id))}<button type="button" class="x" data-crm="${id}" aria-label="Remove">×</button></span>`).join("")}<button type="button" class="btn" data-cadd>+ Add skill</button><button type="button" class="btn" data-creset>Reset</button></div></div>`
+        : "";
     const bal = Math.round(r.balance.median);
     const ok = bal >= 0;
     const full = Math.round(r.fullSpurt * 100);
@@ -2869,6 +2948,8 @@
       <p class="rcredit muted">Race engine: <a href="https://alpha123.github.io/uma-tools/umalator-global/" target="_blank" rel="noopener">Umalator</a> (GPL-3.0)</p>`;
     return `<div class="racetab">
       ${head}
+      ${copyEd}
+      ${cmpBox}
       ${stats}
       ${tl}
     </div>`;
@@ -3057,7 +3138,9 @@
       </div>
       <div class="skplist" id="skp-list"></div>`;
     const has = (id) =>
-      t.plan.sk.some(([x, , , e]) => x === id || (e && evo.get(x) === id));
+      (api.list ? api.list() : t.plan.sk).some(
+        ([x, , , e]) => x === id || (e && evo.get(x) === id),
+      );
     const render = () => {
       const q = skPick.q.trim().toLowerCase();
       const f = skPick.f;
