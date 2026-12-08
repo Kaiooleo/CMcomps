@@ -2233,8 +2233,8 @@
     w.innerHTML = raceTabHtml(t);
   }
   /* ---------- gráfico da pista, no estilo do Umalator ---------- */
-  const COURSE_IMG = (cd) =>
-    `https://media.gametora.com/umamusume/racetrack/history/pre_2_5th_anni/simple/en/${cd[9]}/${cd[8]}.png`;
+  // mapas das pistas (GameTora), guardados no site: img/courses/<id do curso>.webp
+  const COURSE_IMG = (cd) => `img/courses/${cd[8]}.webp`;
   /** Números das curvas como no jogo: contando da chegada para trás, a última é a 4. */
   const cornerNums = (cd) =>
     cd[5].map((_, i) => 4 - ((cd[5].length - 1 - i) % 4));
@@ -2392,7 +2392,7 @@
       </div>
       ${
         cd
-          ? `<figure class="coimg"><a href="https://gametora.com/umamusume/racetracks/${esc(slug)}" target="_blank" rel="noopener"><img src="${COURSE_IMG(cd)}" alt="Map of ${esc(cm.tr)} ${d}m" loading="lazy" onerror="this.closest('figure').hidden=true"></a><figcaption class="muted">Course map from GameTora</figcaption></figure>
+          ? `<figure class="coimg"><a href="https://gametora.com/umamusume/racetracks/${esc(slug)}" target="_blank" rel="noopener"><img src="${COURSE_IMG(cd)}" alt="Map of ${esc(cm.tr)} ${d}m" loading="lazy" onerror="this.closest('figure').hidden=true"></a><figcaption class="muted">Course map: GameTora</figcaption></figure>
       ${courseChartHtml(cm, cd)}`
           : `<p class="muted">No course map for ${esc(cm.tr || "this track")} yet.</p>`
       }
