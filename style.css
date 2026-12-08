@@ -5319,3 +5319,34 @@ button.cc-sk {
   color: var(--muted);
   cursor: pointer;
 }
+.tile .faces:empty {
+  display: none;
+}
+.ch-team > .btn {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+}
+/* lembrete de backup */
+#me-btn {
+  position: relative;
+}
+#me-btn.due::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: #d64545;
+}
+.mepage {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mepage.bad {
+  color: #d64545;
+  font-weight: 600;
+}

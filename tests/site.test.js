@@ -374,3 +374,73 @@ test("JP meta: aba separada do time e cartas Rec só para o estilo certo", async
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test("aba Race: simula a build, mostra as skills, compara com uma cópia e guarda o Unique Lv", async () => {
+  const { context, page, errors } = await openPage();
+  await page.goto(base + "#cm-CM1");
+  await page.click('.pvptabs [data-tab="team"]');
+  await page.locator(".umacard").first().click();
+  await page.waitForSelector(".runner.big");
+  await page.locator(".runner .main").click();
+  await page.fill("#pk-q", "Mejiro McQueen");
+  await page.locator("#pk-list button").first().click();
+  await page.selectOption('.runner [name="st"]', "Pace Chaser");
+  // sem build: a aba mostra o botão para planejar
+  await page.click('[data-ctab="race"]');
+  await page.click("[data-goplan]");
+  for (const [i, v] of [1150, 700, 1000, 450, 900].entries())
+    await page.fill(`[data-st="${i}"]`, String(v));
+  await page.click("[data-browse]");
+  for (const q of ["Hydrate", "Straightaway Spurt"]) {
+    await page.fill("#skp-q", q);
+    await page.locator("#skp-list button.skp:not([disabled])").first().click();
+  }
+  await page.keyboard.press("Escape");
+  await page.click('[data-ctab="race"]');
+  // 200 corridas com o motor do Umalator
+  await page.waitForSelector(".rstats", { timeout: 60000 });
+  assert.match(
+    await page.textContent(".rstats"),
+    /full spurt in \d+% of races/,
+  );
+  await page.waitForSelector(".cc-sk");
+  // tabela de skills: a de End Closer nunca ativa num Pace Chaser
+  await page.waitForFunction(
+    () => !document.querySelector(".rsktab").textContent.includes("…"),
+    null,
+    { timeout: 60000 },
+  );
+  const dead = await page.textContent(".rsktab tr.dead");
+  assert.match(dead, /Straightaway Spurt/);
+  // detalhes da skill ao clicar
+  await page.locator(".cc-sk").first().click();
+  assert.match(await page.textContent(".rskinfo"), /Conditions/);
+  // corrida do gráfico
+  await page.selectOption("[data-rview]", "worst");
+  await page.waitForSelector(".cc-hnote");
+  // cópia editada: sem mudanças chega igual; com mais Stamina, à frente
+  await page.selectOption("[data-cmp]", "c:copy");
+  await page.waitForSelector(".rcmpL", { timeout: 60000 });
+  assert.equal((await page.textContent(".rcmpL")).trim(), "Same finish");
+  await page.fill('[data-cst="1"]', "1000");
+  await page.press('[data-cst="1"]', "Tab");
+  await page.waitForFunction(
+    () =>
+      /Compared finishes/.test(
+        document.querySelector(".rcmpL")?.textContent || "",
+      ),
+    null,
+    { timeout: 60000 },
+  );
+  // Unique Lv fica guardado na Uma
+  await page.selectOption("[data-ulv]", "2");
+  await page.waitForFunction(
+    () => /"ulv":2/.test(localStorage.getItem("cmcomps:data") || ""),
+    null,
+    { timeout: 30000 },
+  );
+  const saved = await page.evaluate(() => localStorage.getItem("cmcomps:data"));
+  assert.match(saved, /"ulv":2/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

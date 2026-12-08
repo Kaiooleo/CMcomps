@@ -181,6 +181,7 @@
   function saveVets() {
     try {
       localStorage.setItem(VETS_KEY, JSON.stringify({ v: 1, vets: VETS }));
+      markEdit();
       status("Saved in this browser");
     } catch (_) {
       status(
@@ -188,6 +189,41 @@
         true,
       );
     }
+  }
+
+  /* lembrete de backup: os dados ficam só neste navegador */
+  const EDIT_KEY = "cmcomps:lastedit";
+  const BACKUP_KEY = "cmcomps:lastbackup";
+  const BACKUP_DAYS = 14;
+  const stamp = (k) => {
+    try {
+      return +localStorage.getItem(k) || 0;
+    } catch {
+      return 0;
+    }
+  };
+  function markEdit() {
+    try {
+      localStorage.setItem(EDIT_KEY, Date.now());
+    } catch {
+      /* sem localStorage */
+    }
+    backupHint();
+  }
+  /** Ponto no botão do perfil e a data do último backup, quando há mudanças sem backup há 14 dias. */
+  function backupHint() {
+    const btn = document.getElementById("me-btn");
+    const age = document.getElementById("bk-age");
+    if (!btn || !age) return;
+    const edit = stamp(EDIT_KEY),
+      bk = stamp(BACKUP_KEY);
+    const days = bk ? Math.floor((Date.now() - bk) / 864e5) : null;
+    const due = edit > bk && (!bk || Date.now() - bk > BACKUP_DAYS * 864e5);
+    btn.classList.toggle("due", due);
+    age.textContent = bk
+      ? `Last backup ${days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`}`
+      : "No backup yet";
+    age.classList.toggle("bad", due);
   }
 
   let saveTimer = null;
@@ -200,6 +236,7 @@
     saveTimer = null;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(L.serialize(DATA)));
+      markEdit();
       status("Saved in this browser");
     } catch (_) {
       status(
@@ -778,7 +815,7 @@
   </section>
   <p class="note">Import the veterans JSON from HorseACT.</p>
   <div class="vfilters">
-    <input type="search" id="vet-q" placeholder="Search by name or nickname" value="${esc(vetFilter.q)}">
+    <input type="search" id="vet-q" placeholder="Search by name or nickname" aria-label="Search veterans by name or nickname" value="${esc(vetFilter.q)}">
     <div class="seg">${styles}</div>
   </div>
   <section class="vgrid">${list.map(card).join("") || `<p class="note">${VETS.length ? "No veteran matches the filter." : "No veterans yet."}</p>`}</section>`;
@@ -1177,8 +1214,10 @@
 
   function cmTabHtml(s) {
     const empty = s.tot === 0 && !s.aces.length && !s.scores.length;
-    return `${empty ? `<div class="banner"><p>No CM results recorded yet. Open a CM, build your team and set your placement to see stats here.</p><a class="btn primary" href="#cms">See PvPs</a></div>` : ""}
-  <section class="hero">
+    // sem nada registrado: só o aviso, sem os painéis vazios
+    if (empty)
+      return `<div class="banner"><p>No CM results recorded yet. Open a CM, build your team and set your placement to see stats here.</p><a class="btn primary" href="#cms">See PvPs</a></div>`;
+    return `<section class="hero">
     <div class="panel perf">
       <div class="label">Placed · Win rate</div>
       <div class="wr"><b class="num">${pct(s.wr)}</b><span>${s.pl["1st"]} 1st / ${s.tot} finals</span></div>
@@ -1199,8 +1238,7 @@
   function lohTabHtml(s) {
     const empty = !s.loh.length && !s.aces.length;
     if (empty)
-      return `<div class="banner"><p>No LoH recorded yet. Open a League of Heroes, build your team and enter your League Score to see stats here.</p><a class="btn primary" href="#cms">See PvPs</a></div>
-  ${sharedRankings(s, "loh")}`;
+      return `<div class="banner"><p>No LoH recorded yet. Open a League of Heroes, build your team and enter your League Score to see stats here.</p><a class="btn primary" href="#cms">See PvPs</a></div>`;
     return `${lohSummaryHtml(s)}
   ${sharedRankings(s, "loh")}`;
   }
@@ -1250,15 +1288,24 @@
   function viewList() {
     setNav("cms");
     const q = listQuery.toLowerCase();
-    const rows = CAT.cms.filter(
-      (c) =>
-        (listFilter === "all" || (listFilter === "loh") === isLoh(c.id)) &&
-        (!q ||
-          [c.id, c.nm, c.sc, c.ab, c.tr, c.su, distOf(c), c.m]
-            .join(" ")
-            .toLowerCase()
-            .includes(q)),
-    );
+    // o PvP atual primeiro, depois do mais novo para o mais antigo; os que ainda não valem por último
+    const rank = { current: 0, past: 1, future: 2 };
+    const rows = CAT.cms
+      .map((c, i) => [c, i])
+      .sort(
+        ([a, i], [z, j]) =>
+          (rank[phase(a.id)] ?? 1) - (rank[phase(z.id)] ?? 1) || j - i,
+      )
+      .map(([c]) => c)
+      .filter(
+        (c) =>
+          (listFilter === "all" || (listFilter === "loh") === isLoh(c.id)) &&
+          (!q ||
+            [c.id, c.nm, c.sc, c.ab, c.tr, c.su, distOf(c), c.m]
+              .join(" ")
+              .toLowerCase()
+              .includes(q)),
+      );
     const filters = [
       ["all", "All"],
       ["cm", "CM"],
@@ -1272,7 +1319,7 @@
     $("#app").innerHTML = `
   <section class="lhead"><h1>PvP</h1>
     <div class="seg" role="group" aria-label="Type">${filters}</div>
-    <input class="search" id="lq" type="search" placeholder="Search by CM, scenario, track, distance…" value="${esc(listQuery)}"></section>
+    <input class="search" id="lq" type="search" placeholder="Search PvPs" aria-label="Search by CM, scenario, track or distance" value="${esc(listQuery)}"></section>
   <section class="tiles">${rows.length ? rows.map(tileHtml).join("") : '<p class="empty">No PvP found.</p>'}</section>`;
 
     const input = $("#lq");
@@ -1781,7 +1828,8 @@
           Math.min(2000, +el.value || 1),
         );
       else if (el.matches("[data-ulv]")) {
-        uniqueLv = +el.value;
+        uniqueLv = t.ulv = +el.value;
+        save();
         try {
           localStorage.setItem("cmcomps:uniquelv", uniqueLv);
         } catch {
@@ -2566,12 +2614,14 @@
   const RACE_RUNS = 200;
   const raceCache = new Map(); // entrada (JSON) → resultado
   const raceQueue = new Map(); // entrada (JSON) → [abas esperando]
+  // nível da única: guardado em cada Uma do time (t.ulv); sem escolha, o último usado
   let uniqueLv = 4;
   try {
     uniqueLv = +localStorage.getItem("cmcomps:uniquelv") || 4;
   } catch {
     /* sem localStorage */
   }
+  const ulvOf = (t) => (t && t.ulv) || uniqueLv;
   /** A única da Uma (pelo nome da carta). */
   const uniqueOf = (t) => {
     const card = CARD_OF_NAME.get(t.n);
@@ -2608,7 +2658,7 @@
       surfApt: L8(sIdx >= 0 ? b.apt[sIdx] : 7),
       styleApt: L8(b.apt[STYLE_APT[t.st] ?? 7]),
       skills: ids.map(String),
-      uniqueLv,
+      uniqueLv: ulvOf(t),
       samples: RACE_RUNS,
     };
   }
@@ -2801,13 +2851,6 @@
       o = cmpOf(t, raceCopy);
     }
     if (o && o.error) o = null;
-    const delta = (a, bb, digits = 0, unit = "", lowerBetter = false) => {
-      if (bb == null || bb === "" || Number.isNaN(bb)) return "";
-      const dv = Math.round((a - bb) * 10 ** digits) / 10 ** digits;
-      if (!dv) return '<small class="rdelta">=</small>';
-      const good = lowerBetter ? dv < 0 : dv > 0;
-      return `<small class="rdelta ${good ? "up" : "down"}">${dv > 0 ? "+" : ""}${dv.toLocaleString("en")}${unit}</small>`;
-    };
     const card = (stat, i, main, sub, extra = "") =>
       `<div class="rstat"><div class="rsh"><b class="rk">${rankHtml(b.st[i])}</b><span>${stat}</span><b class="num">${b.st[i] || "–"}</b></div>
         <div class="rsv">${main}</div><small class="muted">${sub}</small>${extra}</div>`;
@@ -2815,7 +2858,7 @@
     const head = `<div class="rhead">
         <label>Mood <select data-mood>${L.MOODS.map(([n], i) => `<option value="${i}" ${i === hpMood ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <label>Ground <select data-ground>${grounds.map((g) => `<option ${(raceGround || cm.gr) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>
-        <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === uniqueLv ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
         <small class="muted">${esc(t.st || "Pace Chaser")} · ${esc(courseLine(cm))}</small>
       </div>`;
@@ -2842,6 +2885,9 @@
           ${row("Time", fmtTime(r.time.median, 2), fmtTime(o.time.median, 2))}
           ${row("Full spurt", pctS(r), pctS(o))}
           ${row("HP left", Math.round(r.balance.median), Math.round(o.balance.median))}
+          ${row("Spurt speed", `${f.spurt} m/s`, `${of.spurt} m/s`)}
+          ${row("To top speed", `${r.toTop.toFixed(1)}s`, `${o.toTop.toFixed(1)}s`)}
+          ${row("Skill activation", `${f.skillChance}%`, `${of.skillChance}%`)}
           ${row("Rushed", `${Math.round(r.rushed * 100)}%`, `${Math.round(o.rushed * 100)}%`)}
         </tbody></table></div>`;
     }
@@ -2855,11 +2901,11 @@
     const ok = bal >= 0;
     const full = Math.round(r.fullSpurt * 100);
     const stats = `<div class="rstats">
-      ${card("Speed", 0, `<b class="num">${f.spurt}</b> m/s ${delta(f.spurt, of && of.spurt, 2)}`, `last spurt speed · ${fmtTime(r.time.median)} ${delta(r.time.median, o && o.time.median, 2, "s", true)}`)}
-      ${card("Stamina", 1, `<b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> HP ${delta(bal, o && Math.round(o.balance.median))}`, `full spurt in ${full}% of races ${delta(full, o && Math.round(o.fullSpurt * 100), 0, "%")} · needs ${r.staminaFor[90].toLocaleString("en")} for 90%`, `<div class="hpbar ${full >= 90 ? "" : "short"}"><span style="width:${full}%"></span></div>`)}
-      ${card("Power", 2, `<b class="num">${r.toTop > 0 ? r.toTop.toFixed(1) : "–"}</b> s ${delta(r.toTop, o && o.toTop, 1, "s", true)}`, `to top speed in the spurt (${f.accel} m/s²)${r.charged ? " · Fully Charged" : ""}`)}
-      ${card("Guts", 3, `<b class="num">×${f.gutsCoef}</b> ${delta(f.gutsCoef, of && of.gutsCoef, 3, "", true)}`, "HP use in the final leg")}
-      ${card("Wit", 4, `<b class="num">${f.skillChance}%</b> ${delta(f.skillChance, of && of.skillChance, 0, "%")}`, `skill activation · ${Math.round(r.rushed * 100)}% rushed`)}
+      ${card("Speed", 0, `<b class="num">${f.spurt}</b> m/s`, `last spurt speed · ${fmtTime(r.time.median)}`)}
+      ${card("Stamina", 1, `<b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> HP`, `full spurt in ${full}% of races · needs ${r.staminaFor[90].toLocaleString("en")} for 90%`, `<div class="hpbar ${full >= 90 ? "" : "short"}"><span style="width:${full}%"></span></div>`)}
+      ${card("Power", 2, `<b class="num">${r.toTop > 0 ? r.toTop.toFixed(1) : "–"}</b> s`, `to top speed in the spurt (${f.accel} m/s²)${r.charged ? " · Fully Charged" : ""}`)}
+      ${card("Guts", 3, `<b class="num">×${f.gutsCoef}</b>`, "HP use in the final leg")}
+      ${card("Wit", 4, `<b class="num">${f.skillChance}%</b>`, `skill activation · ${Math.round(r.rushed * 100)}% rushed`)}
     </div>`;
     // gráfico: uma corrida típica (tempo mediano) e onde cada skill costuma ativar
     const view = (x) => x.races[raceView] || x.races.typical;
@@ -4583,12 +4629,21 @@
     nameInput.select();
   });
   showName();
+  function backupDone() {
+    try {
+      localStorage.setItem(BACKUP_KEY, Date.now());
+    } catch {
+      /* sem localStorage */
+    }
+    backupHint();
+  }
   // menu do perfil: nome e backup, num painel que abre pelo botão do cabeçalho
   const meBtn = $("#me-btn");
   const mePop = $("#me-pop");
   const showMeName = () =>
     ($("#me-btn-name").textContent = getName() || "Profile");
   showMeName();
+  backupHint();
   meBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     const open = mePop.hidden;
@@ -4735,6 +4790,7 @@
     if (window.showSaveFilePicker) {
       try {
         status(`Backup saved to ${await saveToSameFile(text)}`);
+        backupDone();
         return;
       } catch (e) {
         if (e && e.name === "AbortError") return; // fechou a janela de salvar
@@ -4742,6 +4798,7 @@
       }
     }
     download(text);
+    backupDone();
   });
 
   $("#bk-file").addEventListener("change", async (e) => {

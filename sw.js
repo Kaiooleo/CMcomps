@@ -23,6 +23,7 @@ const CORE = [
   "skills.js",
   "courses.js",
   "meta.js",
+  "tourney.js",
   "logic.js",
   "app.js",
   "manifest.webmanifest",

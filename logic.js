@@ -380,6 +380,7 @@
       pf: Array.from({ length: SLOTS }, () => []), // sparks de cada pai/avó (ids de fator)
       pw: Array(SLOTS).fill(null), // selas de vitória de cada pai/avó (null = desconhecido)
       plan: null, // build planejada: { st, apt, sk: [[skill, dica, dica da branca, evoluída]], fast }
+      ulv: null, // nível da única (1–6) usado na aba Race; null = padrão
     };
   }
 
@@ -470,6 +471,8 @@
               .slice(0, 60),
           ),
           plan: normalizePlan(t.plan),
+          ulv:
+            Number.isInteger(t.ulv) && t.ulv >= 1 && t.ulv <= 6 ? t.ulv : null,
           pw: fit(t.pw, SLOTS, null, (x) =>
             Array.isArray(x)
               ? x
