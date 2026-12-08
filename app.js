@@ -1774,6 +1774,7 @@
         }
       } else if (el.matches("[data-ground]")) raceGround = el.value;
       else if (el.matches("[data-cmp]")) raceCmp = el.value;
+      else if (el.matches("[data-rview]")) raceView = el.value;
       else if (el.matches("[data-ulv]")) {
         uniqueLv = +el.value;
         try {
@@ -2649,6 +2650,40 @@
       ${when ? `<p class="skwhen">${when}</p>` : ""}
       ${alts}`;
   }
+  const gainCache = new Map(); // entrada + skill → ganho em corpos
+  let gainBusy = false;
+  /** Ganho de cada skill (corpos); calcula aos poucos, uma skill por vez, e redesenha. */
+  function gainsOf(inp, redraw) {
+    const key = JSON.stringify(inp);
+    const out = {};
+    const todo = [];
+    for (const id of inp.skills) {
+      const k = key + "|" + id;
+      if (gainCache.has(k)) out[id] = gainCache.get(k);
+      else todo.push([k, id]);
+    }
+    if (todo.length && !gainBusy && window.CMRace) {
+      gainBusy = true;
+      const step = () => {
+        const [k, id] = todo.shift();
+        let g = null;
+        try {
+          g = window.CMRace.skillGain(inp, id, 100);
+        } catch (e) {
+          console.error(e);
+        }
+        gainCache.set(k, g);
+        if (todo.length) setTimeout(step, 0);
+        else {
+          gainBusy = false;
+          redraw();
+        }
+      };
+      setTimeout(step, 30);
+    }
+    return out;
+  }
+  let raceView = "typical"; // corrida mostrada no gráfico
   const fmtTime = (s) =>
     `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
   let raceT = null; // Uma da aba Race aberta
@@ -2734,12 +2769,13 @@
       ${card("Wit", 4, `<b class="num">${f.skillChance}%</b> ${delta(f.skillChance, of && of.skillChance, 0, "%")}`, `skill activation · ${Math.round(r.rushed * 100)}% rushed`)}
     </div>`;
     // gráfico: uma corrida típica (tempo mediano) e onde cada skill costuma ativar
-    const speedPts = (x) => x.curve.map(([m, , vv]) => [m, vv]);
+    const view = (x) => x.races[raceView] || x.races.typical;
+    const speedPts = (x) => view(x).curve.map(([m, , vv]) => [m, vv]);
     const hpPts = (x) =>
-      x.curve.map(([m, hp]) => [m, Math.max(0, hp) / x.maxHp]);
+      view(x).curve.map(([m, hp]) => [m, Math.max(0, hp) / x.maxHp]);
     const ids = inp.skills.map(Number);
-    // onde ativou na corrida típica (a do gráfico); se não ativou nela, o ponto mais comum
-    const typ = new Map(r.typicalActs.map(([id, a, z]) => [+id, [a, z]]));
+    // onde ativou na corrida do gráfico; se não ativou nela, o ponto mais comum
+    const typ = new Map(view(r).acts.map(([id, a, z]) => [+id, [a, z]]));
     const skills = ids
       .map((id) => [id, r.skills[id]])
       .filter(([, s]) => s && s.at >= 0)
@@ -2754,21 +2790,62 @@
           idle: !typ.has(id),
         };
       });
-    const dead = ids.filter((id) => r.skills[id] && r.skills[id].rate === 0);
-    const tl = `<div class="label sub">Course</div>${courseChartHtml(cm, cd, {
-      speed: [
-        ...(o ? [{ pts: speedPts(o), cls: "cc-v2" }] : []),
-        { pts: speedPts(r), cls: "cc-v1" },
-      ],
-      hp: [
-        ...(o ? [{ pts: hpPts(o), cls: "cc-h2" }] : []),
-        { pts: hpPts(r), cls: "cc-h1" },
-      ],
-      skills,
-    })}
+    // tabela das skills: quanto cada uma vale (corpos), quanto ativa e onde
+    const gains = gainsOf(inp, redraw);
+    const rows = ids
+      .filter((id) => r.skills[id])
+      .map((id) => [id, r.skills[id], gains[String(id)]])
+      .sort(
+        (a, b) =>
+          (b[2] ? b[2].mean : -1) - (a[2] ? a[2].mean : -1) ||
+          b[1].rate - a[1].rate,
+      )
+      .map(([id, st, g]) => {
+        const where = st.rate
+          ? `${Math.round(st.at)}m${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
+          : "never";
+        const gv =
+          g === undefined
+            ? '<span class="muted">…</span>'
+            : g
+              ? `<b class="${g.mean > 0.005 ? "ok" : ""}">${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b>`
+              : "–";
+        return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td></tr>`;
+      })
+      .join("");
+    const skTable = rows
+      ? `<table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th></tr></thead><tbody>${rows}</tbody></table>`
+      : "";
+    const vr = view(r);
+    const tl = `<div class="label sub rchead"><span>Course</span><label>Race <select data-rview>${[
+      ["typical", "Typical"],
+      ["best", "Best"],
+      ["worst", "Worst"],
+    ]
+      .map(
+        ([v, n]) =>
+          `<option value="${v}" ${raceView === v ? "selected" : ""}>${n}</option>`,
+      )
+      .join(
+        "",
+      )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></div>${courseChartHtml(
+      cm,
+      cd,
+      {
+        speed: [
+          ...(o ? [{ pts: speedPts(o), cls: "cc-v2" }] : []),
+          { pts: speedPts(r), cls: "cc-v1" },
+        ],
+        hp: [
+          ...(o ? [{ pts: hpPts(o), cls: "cc-h2" }] : []),
+          { pts: hpPts(r), cls: "cc-h1" },
+        ],
+        skills,
+      },
+    )}
       <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""}</div>
-      ${dead.length ? `<p class="rdead"><small class="muted">Never activates here:</small> ${dead.map((id) => `<span class="skill ${skillClass(id)}">${skillIcon(id)}${esc(skillName(id))}</span>`).join(" ")}</p>` : ""}
       <div class="rskinfo" hidden></div>
+      ${skTable}
       <p class="rcredit muted">Race engine: <a href="https://alpha123.github.io/uma-tools/umalator-global/" target="_blank" rel="noopener">Umalator</a> (GPL-3.0)</p>`;
     return `<div class="racetab">
       ${head}

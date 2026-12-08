@@ -11,6 +11,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.skill = skill;
 exports.simulate = simulate;
+exports.skillGain = skillGain;
 /**
  * Ponte entre o site e o motor de corrida do Umalator (versão Global).
  *
@@ -258,6 +259,14 @@ function simulate(o) {
             end: hits.length ? pct(sorted(hits.map((h) => (h[1] < 0 ? d : h[1]))), 0.5) : -1,
         };
     }
+    const pack = (x) => ({
+        time: x.time,
+        balance: x.balance,
+        toTop: x.toTop,
+        rushed: x.kakari,
+        curve: x.curve.map(([m, h, v]) => [Math.round(m), Math.round(h), Math.round(v * 100) / 100]),
+        acts: [...x.acts].map(([id, [a, b]]) => [id, Math.round(a), Math.round(b < 0 ? d : b)]),
+    });
     const rate = (k) => runs.filter((r) => r[k]).length / n;
     return {
         samples: n,
@@ -278,10 +287,91 @@ function simulate(o) {
         struggle: rate('struggle'),
         spurt: typical.spurt,
         toTop: typical.toTop,
+        // corridas para o gráfico: a típica (tempo mediano), a melhor e a pior
+        races: {
+            typical: pack(typical),
+            best: pack(runs.reduce((a, b) => (b.time < a.time ? b : a))),
+            worst: pack(runs.reduce((a, b) => (b.time > a.time ? b : a))),
+        },
         skills: skillStats,
         curve: typical.curve.map(([m, h, v]) => [Math.round(m), Math.round(h), Math.round(v * 100) / 100]),
         typicalActs: [...typical.acts].map(([id, [a, b]]) => [id, Math.round(a), Math.round(b < 0 ? d : b)]),
     };
+}
+/**
+ * Quanto cada skill vale, em corpos (2,5 m): a mesma corrida com e sem ela, com os
+ * mesmos sorteios. A skill testada entra por último, para não mudar os sorteios das outras.
+ * Conta a chance de ativar pela Wit, como no jogo.
+ */
+function skillGain(o, id, samples = 100) {
+    if (!(id in SKILL_DATA))
+        return null;
+    const others = o.skills.filter((x) => x !== id);
+    const finish = (skills) => {
+        const n = samples;
+        const strategy = STRATEGY[o.style] || 'Senkou';
+        const course = CourseData_1.CourseHelpers.getCourse(o.courseId);
+        const d = course.distance;
+        const mood = o.mood;
+        const horse = {
+            speed: o.st[0] || 1,
+            stamina: o.st[1] || 1,
+            power: o.st[2] || 1,
+            guts: o.st[3] || 1,
+            wisdom: o.st[4] || 1,
+            strategy,
+            distanceAptitude: o.distApt,
+            surfaceAptitude: o.surfApt,
+            strategyAptitude: o.styleApt,
+            mood,
+        };
+        const seed = o.seed ?? 20260708;
+        const b = new RaceSolverBuilder_1.RaceSolverBuilder(n)
+            .seed(seed, 0)
+            .course(o.courseId)
+            .ground((o.ground + 1))
+            .mood(mood)
+            .order(...ORDER[strategy])
+            .numUmas(9);
+        b.horse(horse).otherHorse(horse);
+        const ws = new Map();
+        const wrng = new Random_1.Rule30CARng(seed, 0);
+        for (let i = 0; i < 20; ++i)
+            wrng.pair();
+        // sementes da Wit por id, iguais nas duas versões
+        const all = [...others, id].filter((x) => x in SKILL_DATA);
+        const seeds = new Map(all.map((x) => [x, wrng.pair()]));
+        for (const x of skills.filter((x) => x in SKILL_DATA)) {
+            ws.set(x, seeds.get(x));
+            const unique = SKILL_DATA[x].rarity >= 3 && SKILL_DATA[x].rarity <= 5;
+            b.addSkill(x, RaceSolver_1.Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
+        }
+        b.withAsiwotameru();
+        b.useDefaultPacer();
+        b.withItidoriarasoi();
+        b.withWisdomChecks(ws);
+        const g = b.build();
+        const out = [];
+        for (let i = 0; i < n; ++i) {
+            const s = g.next().value;
+            let prevPos = 0, prevT = 0;
+            while (s.pos < d) {
+                prevPos = s.pos;
+                prevT = s.accumulatetime.t;
+                s.step(DT);
+            }
+            // instante exato em que cruzou a chegada
+            const t = prevT + ((d - prevPos) / Math.max(s.pos - prevPos, 1e-6)) * (s.accumulatetime.t - prevT);
+            out.push([t, s.currentSpeed]);
+            s.cleanup();
+        }
+        return out;
+    };
+    const a = finish(others);
+    const b = finish([...others, id]);
+    const gains = a.map(([t0], i) => ((t0 - b[i][0]) * b[i][1]) / 2.5);
+    const g = sorted(gains);
+    return { mean: avg(gains), median: pct(g, 0.5), min: g[0], max: g[g.length - 1] };
 }
 
 },
