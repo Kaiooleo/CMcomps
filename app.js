@@ -2966,12 +2966,7 @@
       <div class="label rvhead"><span>Build plan</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
       <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}</small><span class="pin"><b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></span></label>`).join("")}</div>
       <div class="papts">${apts}</div>
-      <div class="pskhead">
-        <div class="pq"><input type="search" id="plan-q" placeholder="Add a skill…" autocomplete="off" aria-label="Search skills"><ul class="pres" hidden></ul></div>
-        <button type="button" class="btn" data-browse>Browse skills</button>
-        <div class="seg psrc" role="group" aria-label="Skills shown"><button type="button" class="tog" data-src="global" aria-pressed="${skillSrc === "global"}">Global</button><button type="button" class="tog" data-src="all" aria-pressed="${skillSrc === "all"}">All (JP)</button></div>
-        <label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label>
-      </div>
+      <div class="pskhead"><span class="label">Skills</span><button type="button" class="btn primary" data-browse>+ Add skills</button></div>
       <ol class="pskills">${uniqueRow(t)}${
         p.sk
           .slice()
@@ -2984,7 +2979,7 @@
           .map((x) => planRowHtml(p, x, evo))
           .join("") || '<li class="muted pnone">No skills yet.</li>'
       }</ol>
-      <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span></div>
+      <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span></div>
     </div>`;
   }
   /** Liga os campos da build planejada (redesenha só o bloco dela). */
@@ -2993,12 +2988,11 @@
     if (!box) return;
     const p = t.plan;
     box.addEventListener("skinfo", () => redraw(), { once: true });
-    const redraw = (focus) => {
+    const redraw = () => {
       persist();
       refreshHp(card, t);
       box.outerHTML = planHtml(t);
       bindPlan(card, t, persist);
-      if (focus) card.querySelector("#plan-q").focus();
     };
     box.querySelectorAll("[data-st]").forEach((inp) =>
       inp.addEventListener("input", () => {
@@ -3037,17 +3031,6 @@
         redraw();
       }),
     );
-    box.querySelectorAll("[data-src]").forEach((b) =>
-      b.addEventListener("click", () => {
-        skillSrc = b.dataset.src;
-        try {
-          localStorage.setItem(SKILL_SRC_KEY, skillSrc);
-        } catch {
-          /* sem localStorage */
-        }
-        redraw();
-      }),
-    );
     box.querySelectorAll("[data-evoinfo]").forEach((b) =>
       b.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -3068,12 +3051,9 @@
         redraw();
       }),
     );
-    const q = box.querySelector("#plan-q"),
-      res = box.querySelector(".pres");
     // branca já incluída numa dourada da lista: só volta se tirar a dourada
     const blockedBy = (id) =>
       p.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
-    const evo = evoOf(t);
     const add = (id, evolve = false, quiet = false) => {
       if (blockedBy(id)) return;
       const had = p.sk.find(([x]) => x === id);
@@ -3084,7 +3064,7 @@
       if (white) p.sk = p.sk.filter((x) => x !== white);
       if (!p.sk.some(([x]) => x === id))
         p.sk.push([id, 0, white ? white[1] : 0, evolve ? 1 : 0]);
-      if (!quiet) redraw(true);
+      if (!quiet) redraw();
     };
     box.querySelector("[data-browse]").addEventListener("click", () =>
       openSkillPicker(t, {
@@ -3094,58 +3074,6 @@
         done: () => redraw(),
       }),
     );
-    q.addEventListener("input", () => {
-      const s = q.value.trim().toLowerCase();
-      if (s.length < 2) {
-        res.hidden = true;
-        return;
-      }
-      const have = new Set(p.sk.map(([id]) => id));
-      // evoluções da própria Uma: escolher a evoluída adiciona a base já evoluída
-      const evoHits = [...evo]
-        .filter(
-          ([base, to]) =>
-            skillName(to).toLowerCase().includes(s) &&
-            !p.sk.some(([x, , , e]) => x === base && e),
-        )
-        .map(
-          ([base, to]) =>
-            `<li><button type="button" class="skill sk-evo" data-add="${base}" data-evolve="1">${skillIcon(to)}${esc(skillName(to))} <small class="muted">from ${esc(skillName(base))} · ${SKILLS[base][3]} SP</small></button></li>`,
-        );
-      const hits = SKILL_LIST.filter(
-        ([id]) =>
-          !have.has(id) &&
-          skillOk(id) &&
-          skillName(id).toLowerCase().includes(s),
-      )
-        .sort((a, b) => b[1][1] - a[1][1] || a[1][0].localeCompare(b[1][0]))
-        .slice(0, 10 - evoHits.length);
-      res.innerHTML =
-        evoHits.join("") +
-          hits
-            .map(([id, x]) => {
-              const g = blockedBy(id);
-              return g
-                ? `<li><button type="button" class="skill ${skillClass(id)}" disabled title="Remove ${esc(skillName(g[0]))} first">${skillIcon(id)}${esc(skillName(id))} <small class="muted">in ${esc(skillName(g[0]))}</small></button></li>`
-                : `<li><button type="button" class="skill ${skillClass(id)}" data-add="${id}">${skillIcon(id)}${esc(skillName(id))} <small class="muted">${x[3]} SP</small></button></li>`;
-            })
-            .join("") || '<li class="muted">No skill found.</li>';
-      res.hidden = false;
-      res
-        .querySelectorAll("[data-add]")
-        .forEach((b) =>
-          b.addEventListener("click", () =>
-            add(+b.dataset.add, !!b.dataset.evolve),
-          ),
-        );
-    });
-    q.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        const first = res.querySelector("[data-add]");
-        if (first) add(+first.dataset.add, !!first.dataset.evolve);
-      } else if (e.key === "Escape") res.hidden = true;
-    });
   }
   /** Soma dos sparks azuis e rosas dos pais e avós + únicos e brancos. */
   const BLUE_KEYS = [1, 2, 3, 4, 5];

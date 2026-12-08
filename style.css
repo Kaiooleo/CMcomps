@@ -3389,38 +3389,12 @@ button.skill {
 }
 .pskhead {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
 }
-.pq {
-  position: relative;
-  flex: 1 1 240px;
-}
-.pq input {
-  width: 100%;
-}
-.pres {
-  position: absolute;
-  z-index: 20;
-  left: 0;
-  right: 0;
-  top: calc(100% + 4px);
-  display: grid;
-  gap: 4px;
-  max-height: 320px;
-  overflow: auto;
+.pskhead .label {
   margin: 0;
-  padding: 6px;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
-}
-.pres .skill {
-  width: 100%;
-  justify-content: space-between;
 }
 .pfast {
   display: inline-flex;
@@ -3465,10 +3439,6 @@ button.skill {
   padding-left: 4px;
   font-size: 11px;
 }
-.pres .skill[disabled] {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 .pskills select {
   padding: 3px 4px;
   font-size: 12px;
@@ -3490,6 +3460,8 @@ button.skill {
 }
 .ptotal {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   justify-content: space-between;
   align-items: baseline;
   padding-top: 8px;
