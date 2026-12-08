@@ -1678,6 +1678,8 @@ dialog::backdrop {
   font-size: 7px;
 }
 .umacard.empty {
+  /* não ocupa a linha inteira como o aviso genérico .empty */
+  grid-column: auto;
   grid-template-columns: 1fr;
   place-items: center;
   min-height: 160px;
@@ -5419,4 +5421,104 @@ button.cc-sk {
 }
 .labroot .rplan .rvhead > span:last-child {
   display: none;
+}
+/* blocos que fecham */
+.foldh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.foldh .label {
+  margin: 0;
+}
+.foldsum {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fold:not(.closed) .foldsum {
+  visibility: hidden;
+}
+.chev {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 0 auto;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  margin-bottom: -3px;
+  transform: rotate(-135deg);
+  transition: transform 0.15s;
+}
+.fold.closed .chev {
+  margin-bottom: 3px;
+  transform: rotate(45deg);
+}
+.fold.closed > .foldb {
+  display: none;
+}
+.rfold {
+  display: grid;
+  gap: 8px;
+}
+.resfold {
+  display: grid;
+  gap: 8px;
+}
+.resfold > .foldh {
+  padding: 4px 2px;
+}
+/* cabeçalho da Uma fechado: uma linha com a arte pequena */
+.rsum {
+  display: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+.rfoldh {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: auto;
+  padding: 6px;
+}
+.runner.big .rtop {
+  position: relative;
+}
+.runner.big .rtop.closed .fields,
+.runner.big .rtop.closed .rmuma {
+  display: none;
+}
+.runner.big .rtop.closed .rsum {
+  display: block;
+}
+.runner.big .rtop.closed .slot.main {
+  width: 56px;
+  height: 56px;
+}
+.runner.big .rtop.closed {
+  align-items: center;
+}
+.labroot {
+  grid-template-columns: minmax(0, 1fr);
+}
+.labpanel,
+.rfold,
+.resfold,
+.foldh {
+  min-width: 0;
+}
+.runner.big .rtop.closed {
+  grid-template-columns: 56px minmax(0, 1fr);
 }

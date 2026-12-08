@@ -143,6 +143,20 @@ function viewLab() {
     .map((c) => opt(c.id, `${c.id} · ${courseLine(c)}`, false))
     .join("");
   const { vets, pvps } = labSources();
+  // no celular, pista e build já montadas começam fechadas (o resultado sobe na tela)
+  const filled = !!(t.n && t.plan && t.plan.st.some(Boolean));
+  const courseOpen = foldOpen("lab-course", !(narrow() && filled));
+  const buildOpen = foldOpen("lab-build", !(narrow() && filled));
+  const buildSum = t.n
+    ? [
+        esc(t.n),
+        esc(t.st || ""),
+        t.plan && t.plan.st.some(Boolean) ? t.plan.st.join(" / ") : "",
+        t.plan ? `${t.plan.sk.length} skills` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "No Uma yet";
   const group = (label, items) =>
     items.length
       ? `<optgroup label="${esc(label)}">${items.map(([v, l]) => opt(v, l, false)).join("")}</optgroup>`
@@ -150,8 +164,9 @@ function viewLab() {
   $("#app").innerHTML = `
   <section class="lhead"><h1>Race lab</h1></section>
   <div class="labroot">
-  <section class="panel labpanel">
-    <div class="label">Course</div>
+  <section class="panel labpanel ${foldCls(courseOpen)}">
+    ${foldHead("lab-course", "Course", `${esc(courseLine(cm))} · ${cond(cm)}`, courseOpen)}
+    <div class="foldb">
     <div class="labrow">
       <label>Track <select data-lab="tr">${tracks.map((x) => opt(x, x, x === cm.tr)).join("")}</select></label>
       <label>Course <select data-lab="cid">${ofTrack
@@ -169,15 +184,18 @@ function viewLab() {
       <label>Use a PvP <select data-lab="from"><option value="">—</option>${fromPvp}</select></label>
     </div>
     <div class="ln muted">${courseLine(cm)} · ${cond(cm)}</div>
+    </div>
   </section>
-  <section class="panel labpanel">
-    <div class="label">Build</div>
+  <section class="panel labpanel ${foldCls(buildOpen)}">
+    ${foldHead("lab-build", "Build", buildSum, buildOpen)}
+    <div class="foldb">
     <div class="labrow">
       <button type="button" class="labuma" data-lab="uma">${t.n ? `<span class="av">${charImg(t.n)}</span><b>${esc(t.n)}</b>` : "<b>Choose an Uma</b>"}</button>
       <label>Style <select data-lab="st">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
       ${vets.length || pvps.length ? `<label>Load a build <select data-lab="load"><option value="">—</option>${group("Veterans", vets)}${group("PvP builds", pvps)}</select></label>` : ""}
     </div>
     ${t.n && t.plan ? planHtml(t) : ""}
+    </div>
   </section>
   ${t.n && cd ? `<section class="panel labpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>` : ""}
   </div>`;

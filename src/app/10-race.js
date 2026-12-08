@@ -347,13 +347,19 @@ function raceTabHtml(t) {
   const bal = Math.round(r.balance.median);
   const ok = bal >= 0;
   const full = Math.round(r.fullSpurt * 100);
-  const stats = `<div class="rstats">
+  const statsOpen = foldOpen("race-stats");
+  const stats = `<div class="${foldCls(statsOpen)} rfold">${foldHead(
+    "race-stats",
+    "Stats",
+    `full spurt ${full}% · ${ok ? "+" : ""}${bal} HP · ${fmtTime(r.time.median)}`,
+    statsOpen,
+  )}<div class="foldb"><div class="rstats">
     ${card("Speed", 0, `<b class="num">${f.spurt}</b> m/s`, `last spurt speed · ${fmtTime(r.time.median)}`)}
     ${card("Stamina", 1, `<b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> HP`, `full spurt in ${full}% of races · needs ${r.staminaFor[90].toLocaleString("en")} for 90%`, `<div class="hpbar ${full >= 90 ? "" : "short"}"><span style="width:${full}%"></span></div>`)}
     ${card("Power", 2, `<b class="num">${r.toTop > 0 ? r.toTop.toFixed(1) : "–"}</b> s`, `to top speed in the spurt (${f.accel} m/s²)${r.charged ? " · Fully Charged" : ""}`)}
     ${card("Guts", 3, `<b class="num">×${f.gutsCoef}</b>`, "HP use in the final leg")}
     ${card("Wit", 4, `<b class="num">${f.skillChance}%</b>`, `skill activation · ${Math.round(r.rushed * 100)}% rushed`)}
-  </div>`;
+  </div></div></div>`;
   // gráfico: uma corrida típica (tempo mediano) e onde cada skill costuma ativar
   const view = (x) => x.races[raceView] || x.races.typical;
   const speedPts = (x) => view(x).curve.map(([m, , vv]) => [m, vv]);
@@ -404,8 +410,18 @@ function raceTabHtml(t) {
       return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td></tr>`;
     })
     .join("");
+  const skOpen = foldOpen("race-skills");
+  const gainSum = Object.values(gains).reduce(
+    (a, g) => a + (g ? g.mean : 0),
+    0,
+  );
   const skTable = rows
-    ? `<table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th></tr></thead><tbody>${rows}</tbody></table>`
+    ? `<div class="${foldCls(skOpen)} rfold">${foldHead(
+        "race-skills",
+        "Skills",
+        `${ids.length} skills${Object.keys(gains).length ? ` · ${gainSum >= 0 ? "+" : ""}${gainSum.toFixed(2)} lengths` : ""}`,
+        skOpen,
+      )}<div class="foldb"><table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th></tr></thead><tbody>${rows}</tbody></table></div></div>`
     : "";
   const vr = view(r);
   const tl = `<div class="label sub rchead"><span>Course</span><label>Race <select data-rview>${[

@@ -248,6 +248,38 @@
   // não perde a última mudança se a página for fechada logo depois de editar
   window.addEventListener("pagehide", () => saveTimer && flush());
 
+  /* ---------- blocos que fecham (setinha no título; fechado vira uma linha de resumo) ---------- */
+  const FOLD_KEY = "cmcomps:folds";
+  let FOLDS = {};
+  try {
+    FOLDS = JSON.parse(localStorage.getItem(FOLD_KEY) || "{}") || {};
+  } catch {
+    /* sem localStorage */
+  }
+  /** O bloco está aberto? Sem escolha salva, vale o padrão. */
+  const foldOpen = (key, dflt = true) => (key in FOLDS ? !!FOLDS[key] : dflt);
+  /** Título de um bloco que fecha: nome, resumo (aparece fechado) e a setinha. */
+  const foldHead = (key, title, summary, open) =>
+    `<button type="button" class="foldh" data-fold="${key}" aria-expanded="${open}"><span class="label">${title}</span><span class="foldsum">${summary}</span><span class="chev" aria-hidden="true"></span></button>`;
+  /** Classe do contêiner do bloco. */
+  const foldCls = (open) => `fold${open ? "" : " closed"}`;
+  document.addEventListener("click", (e) => {
+    const h = e.target.closest(".foldh");
+    if (!h) return;
+    const box = h.closest(".fold");
+    if (!box) return;
+    const open = box.classList.toggle("closed") === false;
+    h.setAttribute("aria-expanded", open);
+    FOLDS[h.dataset.fold] = open;
+    try {
+      localStorage.setItem(FOLD_KEY, JSON.stringify(FOLDS));
+    } catch {
+      /* sem localStorage */
+    }
+  });
+  /** No celular, blocos já preenchidos começam fechados. */
+  const narrow = () => window.matchMedia("(max-width: 560px)").matches;
+
   /* ---------- imagens (folhas em sp/) ---------- */
   /**
    * Imagem de uma Uma ou carta. Artes e cartas são arquivos próprios em alta
@@ -1666,6 +1698,7 @@
         tab: d.team.some((t) => t.n) ? "team" : "course",
       };
     const tab = pvpTab.tab === "meta" && !extra ? "team" : pvpTab.tab;
+    const resOpen = foldOpen("pvp-result");
     const tabs = `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="course" aria-pressed="${tab === "course"}">Course</button><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button>${extra ? `<button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button>` : ""}</nav>`;
     $("#app").innerHTML = `
   ${pvpHead(cm)}
@@ -1681,7 +1714,13 @@
   ${
     isLoh(id)
       ? lohResultHtml(d)
-      : `<section class="result">
+      : `<section class="${foldCls(resOpen)} resfold">${foldHead(
+          "pvp-result",
+          "Result",
+          [d.pl, total ? `${pct(total)} WR` : ""].filter(Boolean).join(" · ") ||
+            "Not set",
+          resOpen,
+        )}<div class="foldb result">
     <div class="panel"><div class="label">Final</div>
       <div class="places" role="group" aria-label="Final">${[...PLACES, ""].map((p) => `<button type="button" class="p-${p ? p.replace(" ", "") : "none"}" data-pl="${p}" aria-pressed="${d.pl === p}">${p || "No result"}</button>`).join("")}</div>
       ${winnerPicker(d, id)}
@@ -1699,7 +1738,7 @@
         .join("")}</div>
       <div class="score"><b class="num" id="score">${total ? pct(total) : "–"}</b><span style="color:var(--muted)">WR total<span id="score-n">${raceCount(d.rat)}</span></span></div>
     </div>
-  </section>`
+  </div></section>`
   }
   </div>
   ${extra ? `<div data-pane="meta" ${tab === "meta" ? "" : "hidden"}>${extra}</div>` : ""}`;
@@ -2936,13 +2975,19 @@
     const bal = Math.round(r.balance.median);
     const ok = bal >= 0;
     const full = Math.round(r.fullSpurt * 100);
-    const stats = `<div class="rstats">
+    const statsOpen = foldOpen("race-stats");
+    const stats = `<div class="${foldCls(statsOpen)} rfold">${foldHead(
+      "race-stats",
+      "Stats",
+      `full spurt ${full}% · ${ok ? "+" : ""}${bal} HP · ${fmtTime(r.time.median)}`,
+      statsOpen,
+    )}<div class="foldb"><div class="rstats">
       ${card("Speed", 0, `<b class="num">${f.spurt}</b> m/s`, `last spurt speed · ${fmtTime(r.time.median)}`)}
       ${card("Stamina", 1, `<b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> HP`, `full spurt in ${full}% of races · needs ${r.staminaFor[90].toLocaleString("en")} for 90%`, `<div class="hpbar ${full >= 90 ? "" : "short"}"><span style="width:${full}%"></span></div>`)}
       ${card("Power", 2, `<b class="num">${r.toTop > 0 ? r.toTop.toFixed(1) : "–"}</b> s`, `to top speed in the spurt (${f.accel} m/s²)${r.charged ? " · Fully Charged" : ""}`)}
       ${card("Guts", 3, `<b class="num">×${f.gutsCoef}</b>`, "HP use in the final leg")}
       ${card("Wit", 4, `<b class="num">${f.skillChance}%</b>`, `skill activation · ${Math.round(r.rushed * 100)}% rushed`)}
-    </div>`;
+    </div></div></div>`;
     // gráfico: uma corrida típica (tempo mediano) e onde cada skill costuma ativar
     const view = (x) => x.races[raceView] || x.races.typical;
     const speedPts = (x) => view(x).curve.map(([m, , vv]) => [m, vv]);
@@ -2993,8 +3038,18 @@
         return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td></tr>`;
       })
       .join("");
+    const skOpen = foldOpen("race-skills");
+    const gainSum = Object.values(gains).reduce(
+      (a, g) => a + (g ? g.mean : 0),
+      0,
+    );
     const skTable = rows
-      ? `<table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th></tr></thead><tbody>${rows}</tbody></table>`
+      ? `<div class="${foldCls(skOpen)} rfold">${foldHead(
+          "race-skills",
+          "Skills",
+          `${ids.length} skills${Object.keys(gains).length ? ` · ${gainSum >= 0 ? "+" : ""}${gainSum.toFixed(2)} lengths` : ""}`,
+          skOpen,
+        )}<div class="foldb"><table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th></tr></thead><tbody>${rows}</tbody></table></div></div>`
       : "";
     const vr = view(r);
     const tl = `<div class="label sub rchead"><span>Course</span><label>Race <select data-rview>${[
@@ -3642,8 +3697,12 @@
       })
       .join("");
     return `<article class="panel runner ${big ? "big" : ""} ${t.ro === "Debuffer" ? "debuff" : ""}" data-k="${k}">
-    <div class="rtop">${slot("main", t.n ? charImg(t.n, true) : "", "", t.n ? `Change ${t.n}` : "Choose Uma", '<span class="plus">+</span>')}
-      <div><button type="button" class="rname">${t.n ? esc(t.n) : `<span style="color:var(--muted)">Choose ${umaLabel(k)}</span>`}</button>
+    <div class="rtop ${big && t.n ? foldCls(foldOpen("uma-head")) : ""}">${slot("main", t.n ? charImg(t.n, true) : "", "", t.n ? `Change ${t.n}` : "Choose Uma", '<span class="plus">+</span>')}
+      <div><button type="button" class="rname">${t.n ? esc(t.n) : `<span style="color:var(--muted)">Choose ${umaLabel(k)}</span>`}</button>${
+        big && t.n
+          ? `<span class="rsum">${esc(t.ro)}${t.st ? ` · <span class="${stClass(t.st)}">${esc(t.st)}</span>` : ""} · WR ${umaWr(t, total)}</span><button type="button" class="foldh rfoldh" data-fold="uma-head" aria-expanded="${foldOpen("uma-head")}" aria-label="Show or hide the details"><span class="chev" aria-hidden="true"></span></button>`
+          : ""
+      }
         <div class="fields">
           <label class="nolab"><select name="ro" aria-label="Ace or Debuffer">${ROLES.map((r) => `<option ${t.ro === r ? "selected" : ""}>${r}</option>`).join("")}</select></label>
           <label class="nolab"><select name="st" class="${stClass(t.st)}" aria-label="Style"><option value="">Style —</option>${STYLES.map((s) => `<option ${t.st === s ? "selected" : ""}>${s}</option>`).join("")}</select></label>
@@ -5077,6 +5136,20 @@
       .map((c) => opt(c.id, `${c.id} · ${courseLine(c)}`, false))
       .join("");
     const { vets, pvps } = labSources();
+    // no celular, pista e build já montadas começam fechadas (o resultado sobe na tela)
+    const filled = !!(t.n && t.plan && t.plan.st.some(Boolean));
+    const courseOpen = foldOpen("lab-course", !(narrow() && filled));
+    const buildOpen = foldOpen("lab-build", !(narrow() && filled));
+    const buildSum = t.n
+      ? [
+          esc(t.n),
+          esc(t.st || ""),
+          t.plan && t.plan.st.some(Boolean) ? t.plan.st.join(" / ") : "",
+          t.plan ? `${t.plan.sk.length} skills` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "No Uma yet";
     const group = (label, items) =>
       items.length
         ? `<optgroup label="${esc(label)}">${items.map(([v, l]) => opt(v, l, false)).join("")}</optgroup>`
@@ -5084,8 +5157,9 @@
     $("#app").innerHTML = `
     <section class="lhead"><h1>Race lab</h1></section>
     <div class="labroot">
-    <section class="panel labpanel">
-      <div class="label">Course</div>
+    <section class="panel labpanel ${foldCls(courseOpen)}">
+      ${foldHead("lab-course", "Course", `${esc(courseLine(cm))} · ${cond(cm)}`, courseOpen)}
+      <div class="foldb">
       <div class="labrow">
         <label>Track <select data-lab="tr">${tracks.map((x) => opt(x, x, x === cm.tr)).join("")}</select></label>
         <label>Course <select data-lab="cid">${ofTrack
@@ -5103,15 +5177,18 @@
         <label>Use a PvP <select data-lab="from"><option value="">—</option>${fromPvp}</select></label>
       </div>
       <div class="ln muted">${courseLine(cm)} · ${cond(cm)}</div>
+      </div>
     </section>
-    <section class="panel labpanel">
-      <div class="label">Build</div>
+    <section class="panel labpanel ${foldCls(buildOpen)}">
+      ${foldHead("lab-build", "Build", buildSum, buildOpen)}
+      <div class="foldb">
       <div class="labrow">
         <button type="button" class="labuma" data-lab="uma">${t.n ? `<span class="av">${charImg(t.n)}</span><b>${esc(t.n)}</b>` : "<b>Choose an Uma</b>"}</button>
         <label>Style <select data-lab="st">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
         ${vets.length || pvps.length ? `<label>Load a build <select data-lab="load"><option value="">—</option>${group("Veterans", vets)}${group("PvP builds", pvps)}</select></label>` : ""}
       </div>
       ${t.n && t.plan ? planHtml(t) : ""}
+      </div>
     </section>
     ${t.n && cd ? `<section class="panel labpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>` : ""}
     </div>`;

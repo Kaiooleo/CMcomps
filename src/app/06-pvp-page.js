@@ -323,6 +323,7 @@ function viewCM(id) {
       tab: d.team.some((t) => t.n) ? "team" : "course",
     };
   const tab = pvpTab.tab === "meta" && !extra ? "team" : pvpTab.tab;
+  const resOpen = foldOpen("pvp-result");
   const tabs = `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="course" aria-pressed="${tab === "course"}">Course</button><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button>${extra ? `<button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button>` : ""}</nav>`;
   $("#app").innerHTML = `
 ${pvpHead(cm)}
@@ -338,7 +339,13 @@ ${extrasHtml(id, d)}
 ${
   isLoh(id)
     ? lohResultHtml(d)
-    : `<section class="result">
+    : `<section class="${foldCls(resOpen)} resfold">${foldHead(
+        "pvp-result",
+        "Result",
+        [d.pl, total ? `${pct(total)} WR` : ""].filter(Boolean).join(" · ") ||
+          "Not set",
+        resOpen,
+      )}<div class="foldb result">
   <div class="panel"><div class="label">Final</div>
     <div class="places" role="group" aria-label="Final">${[...PLACES, ""].map((p) => `<button type="button" class="p-${p ? p.replace(" ", "") : "none"}" data-pl="${p}" aria-pressed="${d.pl === p}">${p || "No result"}</button>`).join("")}</div>
     ${winnerPicker(d, id)}
@@ -356,7 +363,7 @@ ${
       .join("")}</div>
     <div class="score"><b class="num" id="score">${total ? pct(total) : "–"}</b><span style="color:var(--muted)">WR total<span id="score-n">${raceCount(d.rat)}</span></span></div>
   </div>
-</section>`
+</div></section>`
 }
 </div>
 ${extra ? `<div data-pane="meta" ${tab === "meta" ? "" : "hidden"}>${extra}</div>` : ""}`;

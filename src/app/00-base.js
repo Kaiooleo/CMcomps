@@ -237,3 +237,35 @@ function flush() {
 }
 // não perde a última mudança se a página for fechada logo depois de editar
 window.addEventListener("pagehide", () => saveTimer && flush());
+
+/* ---------- blocos que fecham (setinha no título; fechado vira uma linha de resumo) ---------- */
+const FOLD_KEY = "cmcomps:folds";
+let FOLDS = {};
+try {
+  FOLDS = JSON.parse(localStorage.getItem(FOLD_KEY) || "{}") || {};
+} catch {
+  /* sem localStorage */
+}
+/** O bloco está aberto? Sem escolha salva, vale o padrão. */
+const foldOpen = (key, dflt = true) => (key in FOLDS ? !!FOLDS[key] : dflt);
+/** Título de um bloco que fecha: nome, resumo (aparece fechado) e a setinha. */
+const foldHead = (key, title, summary, open) =>
+  `<button type="button" class="foldh" data-fold="${key}" aria-expanded="${open}"><span class="label">${title}</span><span class="foldsum">${summary}</span><span class="chev" aria-hidden="true"></span></button>`;
+/** Classe do contêiner do bloco. */
+const foldCls = (open) => `fold${open ? "" : " closed"}`;
+document.addEventListener("click", (e) => {
+  const h = e.target.closest(".foldh");
+  if (!h) return;
+  const box = h.closest(".fold");
+  if (!box) return;
+  const open = box.classList.toggle("closed") === false;
+  h.setAttribute("aria-expanded", open);
+  FOLDS[h.dataset.fold] = open;
+  try {
+    localStorage.setItem(FOLD_KEY, JSON.stringify(FOLDS));
+  } catch {
+    /* sem localStorage */
+  }
+});
+/** No celular, blocos já preenchidos começam fechados. */
+const narrow = () => window.matchMedia("(max-width: 560px)").matches;

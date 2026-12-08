@@ -598,8 +598,12 @@ function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
     })
     .join("");
   return `<article class="panel runner ${big ? "big" : ""} ${t.ro === "Debuffer" ? "debuff" : ""}" data-k="${k}">
-  <div class="rtop">${slot("main", t.n ? charImg(t.n, true) : "", "", t.n ? `Change ${t.n}` : "Choose Uma", '<span class="plus">+</span>')}
-    <div><button type="button" class="rname">${t.n ? esc(t.n) : `<span style="color:var(--muted)">Choose ${umaLabel(k)}</span>`}</button>
+  <div class="rtop ${big && t.n ? foldCls(foldOpen("uma-head")) : ""}">${slot("main", t.n ? charImg(t.n, true) : "", "", t.n ? `Change ${t.n}` : "Choose Uma", '<span class="plus">+</span>')}
+    <div><button type="button" class="rname">${t.n ? esc(t.n) : `<span style="color:var(--muted)">Choose ${umaLabel(k)}</span>`}</button>${
+      big && t.n
+        ? `<span class="rsum">${esc(t.ro)}${t.st ? ` · <span class="${stClass(t.st)}">${esc(t.st)}</span>` : ""} · WR ${umaWr(t, total)}</span><button type="button" class="foldh rfoldh" data-fold="uma-head" aria-expanded="${foldOpen("uma-head")}" aria-label="Show or hide the details"><span class="chev" aria-hidden="true"></span></button>`
+        : ""
+    }
       <div class="fields">
         <label class="nolab"><select name="ro" aria-label="Ace or Debuffer">${ROLES.map((r) => `<option ${t.ro === r ? "selected" : ""}>${r}</option>`).join("")}</select></label>
         <label class="nolab"><select name="st" class="${stClass(t.st)}" aria-label="Style"><option value="">Style —</option>${STYLES.map((s) => `<option ${t.st === s ? "selected" : ""}>${s}</option>`).join("")}</select></label>
