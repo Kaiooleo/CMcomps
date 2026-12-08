@@ -92,6 +92,7 @@ test("preencher um PvP salva no navegador e continua lá depois de recarregar", 
   await page.locator("#pk-list button").first().click();
   // affinity: só com a Uma ainda não há segmento; com P1 aparece Uma · P1
   assert.equal(await page.textContent(".afftot b"), "—");
+  await page.click('[data-ctab="parents"]');
   await page.locator('.runner [data-p="0"]').click();
   // escolhendo parent: cada opção mostra a affinity, da maior para a menor
   const scores = await page.$$eval("#pk-list .aff", (els) =>
@@ -123,6 +124,7 @@ test("preencher um PvP salva no navegador e continua lá depois de recarregar", 
     "10",
   );
   await page.click("#pk-close");
+  await page.click('[data-ctab="deck"]');
   await page.locator('.runner [data-d="5"]').click();
   await page.locator("#pk-list button").first().click();
   // carta nova entra como MLB, e dá para trocar
@@ -345,6 +347,7 @@ test("JP meta: aba separada do time e cartas Rec só para o estilo certo", async
   await page.goto(base + "#uma-LOH16-1");
   await page.waitForSelector(".runner.big");
   await page.selectOption('.runner [name="st"]', "End Closer");
+  await page.click('[data-ctab="deck"]');
   await page.locator('.runner [data-d="0"]').click();
   assert.equal(
     await page.locator("#pk-list .recb").count(),
