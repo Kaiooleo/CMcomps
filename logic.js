@@ -711,6 +711,85 @@
     if (!plan) return 0;
     return plan.sk.reduce((sum, x) => sum + planSkillCost(plan, skills, x), 0);
   }
+  /* ---------- Calculadora de HP (stamina) ---------- */
+  // fórmulas da corrida (as mesmas dos simuladores): HP máximo, gasto por segundo
+  // em cada fase e a velocidade do last spurt
+  const HP_STYLE = {
+    Runaway: 0.86,
+    "Front Runner": 0.95,
+    "Pace Chaser": 0.89,
+    "Late Surger": 1.0,
+    "End Closer": 0.995,
+  };
+  const PHASE_COEF = {
+    Runaway: [1.063, 0.962, 0.95],
+    "Front Runner": [1.0, 0.98, 0.962],
+    "Pace Chaser": [0.978, 0.991, 0.975],
+    "Late Surger": [0.938, 0.998, 0.994],
+    "End Closer": [0.931, 1.0, 1.0],
+  };
+  const DIST_APT_SPEED = [0, 0.1, 0.2, 0.4, 0.6, 0.8, 0.9, 1.0, 1.05]; // G … S
+  const MOODS = [
+    ["Great", 1.04],
+    ["Good", 1.02],
+    ["Normal", 1.0],
+    ["Bad", 0.98],
+    ["Awful", 0.96],
+  ];
+  /** Status usado na corrida: acima de 1200 vale metade, e o humor multiplica. */
+  const raceStat = (x, mood = 1.04) =>
+    (x > 1200 ? 1200 + (x - 1200) / 2 : x) * mood;
+  /**
+   * Confere se a stamina basta para fazer o last spurt inteiro a partir de 2/3 da corrida.
+   * o: { dist, surface, ground, style, st: [spd, sta, pow, gut, wit], distApt (1–8), mood, recov }
+   * recov: fração do HP máximo recuperada por skills (0.055 = uma dourada).
+   */
+  function hpCheck(o) {
+    const style = HP_STYLE[o.style] ? o.style : "Pace Chaser";
+    const mood = o.mood ?? 1.04;
+    const [spd, sta, , gut] = o.st.map((x) => raceStat(x || 0, mood));
+    const d = o.dist;
+    const v0 = 20 - (d - 2000) / 1000;
+    const heavy =
+      o.ground === "Heavy" || o.ground === "Soft"
+        ? o.surface === "Dirt" && o.ground === "Soft"
+          ? 1.01
+          : o.ground === "Heavy"
+            ? 1.02
+            : 1.0
+        : 1.0;
+    const gutsCoef = 1 + 200 / Math.sqrt(600 * Math.max(gut, 1));
+    const rate = (v, late) =>
+      ((20 * (v - v0 + 12) ** 2) / 144) * heavy * (late ? gutsCoef : 1);
+    const [c0, c1, c2] = PHASE_COEF[style];
+    const dpc = DIST_APT_SPEED[o.distApt || 7];
+    const sp = Math.sqrt(500 * spd) * dpc * 0.002;
+    const vSpurt =
+      (v0 * (c2 + 0.01) + sp) * 1.05 + sp + (450 * gut) ** 0.597 * 0.0001;
+    const seg = (len, v, late) => (len / v) * rate(v, late);
+    const need =
+      seg(d / 6, v0 * c0, false) +
+      seg(d / 2, v0 * c1, false) +
+      seg(d / 3, vSpurt, true);
+    const k = 0.8 * HP_STYLE[style];
+    const maxHp = d + k * sta;
+    const rec = o.recov || 0;
+    const have = maxHp * (1 + rec);
+    // stamina (na corrida) que faltaria; volta para o status da tela
+    const staRace = (need / (1 + rec) - d) / k;
+    const base = staRace / mood;
+    const staNeeded = Math.ceil(base > 1200 ? 1200 + (base - 1200) * 2 : base);
+    return {
+      maxHp: Math.round(maxHp),
+      have: Math.round(have),
+      need: Math.round(need),
+      diff: Math.round(have - need),
+      ok: have >= need,
+      staNeeded: Math.max(0, staNeeded),
+      spurt: Math.round(vSpurt * 100) / 100,
+    };
+  }
+
   /** Rank de um status (G … SS+), como na tela do jogo. */
   // faixas da tela de status: de 50 em 50 até D+, de 100 em 100 até A+, e de 50 em 50 no S
   const STAT_RANKS = [
@@ -1164,6 +1243,8 @@
     planSp,
     planSkillCost,
     statRank,
+    hpCheck,
+    MOODS,
     normalizePlan,
     APT_LETTERS,
     VET_STYLES,

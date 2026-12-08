@@ -4338,3 +4338,66 @@ button.skill {
 .skp .sktag {
   flex: none;
 }
+
+/* calculadora de HP (stamina) */
+.hpcalc {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.hphead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hpmood {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hpmood select {
+  padding: 2px 6px;
+  font-size: 13px;
+}
+.hpbar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--fg) 10%, transparent);
+}
+.hpbar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #3fbf6a;
+}
+.hpcalc.short .hpbar span {
+  background: #e85a5a;
+}
+.hpnums {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.hpnums b {
+  font-size: 20px;
+}
+.hpcalc.ok .hpnums > span:first-child b {
+  color: #2f9e57;
+}
+.hpcalc.short .hpnums > span:first-child b {
+  color: #d64545;
+}
+.hpdet {
+  font-size: 11px;
+}

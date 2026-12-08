@@ -1757,6 +1757,16 @@
       if (redraw) rerender();
     };
     bindPlan(card, t, save);
+    card.addEventListener("change", (e) => {
+      if (!e.target.matches("[data-mood]")) return;
+      hpMood = +e.target.value;
+      try {
+        localStorage.setItem(MOOD_KEY, hpMood);
+      } catch {
+        /* sem localStorage */
+      }
+      refreshHp(card, t);
+    });
     const spBox = card.querySelector(".lsparks");
     if (spBox) {
       spBox.querySelector(".spedit").addEventListener("click", () => {
@@ -2193,6 +2203,73 @@
   }
   const hintSel = (attr, id, hint) =>
     `<select ${attr}="${id}" aria-label="Hint level">${HINT_LABELS.map((h, i) => `<option value="${i}" ${hint === i ? "selected" : ""}>${h}</option>`).join("")}</select>`;
+  /* ---------- calculadora de HP (stamina) da build, na pista do PvP ---------- */
+  const MOOD_KEY = "cmcomps:mood";
+  let hpMood = 0; // índice em L.MOODS (0 = Great)
+  try {
+    hpMood = Math.max(0, +localStorage.getItem(MOOD_KEY) || 0);
+  } catch {
+    /* sem localStorage */
+  }
+  /** Fração do HP máximo que as skills de recuperação da build devolvem (aproximado). */
+  function recoveryOf(t, sk) {
+    let r = 0;
+    const evo = evoOf(t);
+    for (const [id0, , , ev] of sk) {
+      const id = ev && evo.get(id0) ? evo.get(id0) : id0;
+      const s = SKILLS[id] || SKILLS[id - 800000];
+      if (!s || Math.floor(s[2] / 10) !== 2002) continue; // ícone de recuperação
+      if (window.CM_SKILL_INFO && skillMisfit(id, t)) continue;
+      const rar = s[1];
+      r +=
+        id >= 900000 && id < 1000000
+          ? 0.015
+          : rar >= 3 && rar <= 6
+            ? 0.035
+            : rar === 2
+              ? 0.055
+              : 0.015;
+    }
+    return r;
+  }
+  function refreshHp(card, t) {
+    const w = card.querySelector(".hpwrap");
+    if (w) w.innerHTML = hpHtml(t);
+  }
+  function hpHtml(t) {
+    const cm = pickerPvp;
+    const v = t.vet && vetById(t.vet);
+    const b = v || t.plan;
+    if (!cm || !cm.m || !b || !b.st[1]) return "";
+    const dIdx = ["Sprint", "Mile", "Medium", "Long"].indexOf(distOf(cm));
+    const rec = recoveryOf(t, b.sk);
+    const nRec = b.sk.filter(([id]) => {
+      const s = SKILLS[id] || SKILLS[id - 800000];
+      return s && Math.floor(s[2] / 10) === 2002;
+    }).length;
+    const h = L.hpCheck({
+      dist: cm.m,
+      surface: cm.su,
+      ground: cm.gr,
+      style: t.st,
+      st: b.st,
+      distApt: dIdx >= 0 ? b.apt[dIdx + 2] : 7,
+      mood: L.MOODS[hpMood][1],
+      recov: rec,
+    });
+    const pctUsed = Math.min(100, Math.round((h.have / h.need) * 100)); // HP que se tem / o que o spurt pede
+    return `<section class="hpcalc ${h.ok ? "ok" : "short"}" aria-label="Stamina check">
+      <div class="hphead"><span class="label">Stamina check</span>
+        <label class="hpmood">Mood <select data-mood aria-label="Mood">${L.MOODS.map(([n], i) => `<option value="${i}" ${i === hpMood ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
+      <div class="hpbar" role="img" aria-label="${h.have} of ${h.need} HP"><span style="width:${pctUsed}%"></span></div>
+      <div class="hpnums">
+        <span><b class="num">${h.ok ? "+" : ""}${h.diff.toLocaleString("en")}</b> HP ${h.ok ? "to spare" : "short"}</span>
+        <span class="muted">Needs <b class="num">${h.staNeeded.toLocaleString("en")}</b> Stamina${nRec ? ` with ${nRec} recovery skill${nRec > 1 ? "s" : ""}` : ""}</span>
+      </div>
+      <small class="muted hpdet">HP ${h.have.toLocaleString("en")} · full spurt from 2/3 uses ${h.need.toLocaleString("en")} · ${t.st || "Pace Chaser"}, ${cm.m}m ${cm.su || ""} ${cm.gr || ""}</small>
+    </section>`;
+  }
+
   /* ---------- tela de skills (busca com filtros, como a de cartas e parents) ---------- */
   let skillInfoP = null;
   const loadSkillInfo = () =>
@@ -2616,6 +2693,7 @@
     box.addEventListener("skinfo", () => redraw(), { once: true });
     const redraw = (focus) => {
       persist();
+      refreshHp(card, t);
       box.outerHTML = planHtml(t);
       bindPlan(card, t, persist);
       if (focus) card.querySelector("#plan-q").focus();
@@ -2627,12 +2705,14 @@
         p.st[i] = n > 0 ? Math.min(2000, n) : 0;
         const rk = box.querySelector(`[data-rk="${i}"]`);
         rk.innerHTML = rankHtml(p.st[i]);
+        refreshHp(card, t);
         persist();
       }),
     );
     box.querySelectorAll("[data-apt]").forEach((sel) =>
       sel.addEventListener("change", () => {
         p.apt[+sel.dataset.apt] = +sel.value;
+        refreshHp(card, t);
         sel.previousElementSibling.innerHTML = aptIcon(+sel.value) || "–";
         persist();
       }),
@@ -2885,7 +2965,7 @@
                 `<button type="button" role="tab" data-ctab="${id}" aria-selected="${cardTab === id}">${l}</button>`,
             )
             .join("")}</div>
-    <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${runnerVetHtml(t)}</div>
+    <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${runnerVetHtml(t)}<div class="hpwrap">${hpHtml(t)}</div></div>
     <div class="ctab ctab-par" data-tab="parents" ${cardTab === "parents" ? "" : "hidden"}>
       <div><div class="tree">
           ${parent(0)}${parent(3)}
