@@ -2023,6 +2023,33 @@
   /** Evoluções da versão da Uma: skill base → skill evoluída. */
   const evoOf = (t) =>
     new Map((window.CM_EVO || {})[CARD_OF_NAME.get(t.n)] || []);
+  /** Janela com as condições de uma evolução, como o "!" do jogo. */
+  function evoPopup(anchor, from, to) {
+    document.querySelector(".evopop")?.remove();
+    const txt = window.CM_EVO_TXT || [];
+    const groups = (window.CM_EVO_COND || {})[to] || [];
+    const pop = document.createElement("div");
+    pop.className = "evopop";
+    pop.setAttribute("role", "dialog");
+    pop.innerHTML = `<div class="evohead"><span class="skill ${skillClass(from)}">${esc(skillName(from))}</span><span aria-hidden="true">⟶</span><span class="skill sk-evo">${esc(skillName(to))}</span></div>
+      <ol>${groups.map((g) => `<li>${g.map((i) => esc(txt[i] || "")).join('<small class="muted"> or </small>')}</li>`).join("") || '<li class="muted">Unknown conditions.</li>'}</ol>`;
+    document.body.append(pop);
+    const r = anchor.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    pop.style.left = `${Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - w - 8))}px`;
+    pop.style.top = `${window.scrollY + r.bottom + 6}px`;
+    const close = (e) => {
+      if (e.type === "keydown" ? e.key !== "Escape" : pop.contains(e.target))
+        return;
+      pop.remove();
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", close);
+    };
+    setTimeout(() => {
+      document.addEventListener("click", close);
+      document.addEventListener("keydown", close);
+    });
+  }
   function planRowHtml(plan, row, evo) {
     const [id, hint, whiteHint, evolved] = row;
     const to = evo.get(id);
@@ -2032,7 +2059,7 @@
     const pre = L.skillPrereq(id, SKILLS);
     const inner = pre && !plan.sk.some(([x]) => x === pre) ? pre : null;
     return `<li data-sk="${id}">
-      <span class="skill ${skillClass(shown)}" ${shown !== id ? `title="Evolved from ${esc(skillName(id))}"` : ""}>${esc(skillName(shown))}</span>
+      <span class="pname"><span class="skill ${skillClass(shown)}" ${shown !== id ? `title="Evolved from ${esc(skillName(id))}"` : ""}>${esc(skillName(shown))}</span>${to ? `<button type="button" class="evoinfo" data-evoinfo="${to}" data-from="${id}" aria-label="Evolution conditions">!</button>` : ""}</span>
       ${to ? `<button type="button" class="btn pevo" data-evo="${id}" aria-pressed="${!!evolved}">${evolved ? "Evolved" : "Evolve"}</button>` : "<span></span>"}
       ${hintSel("data-hint", id, hint)}
       <b class="num spc">${cost}<small> SP</small></b>
@@ -2124,6 +2151,12 @@
         const row = p.sk.find(([id]) => id === +sel.dataset.whint);
         if (row) row[2] = +sel.value;
         redraw();
+      }),
+    );
+    box.querySelectorAll("[data-evoinfo]").forEach((b) =>
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        evoPopup(b, +b.dataset.from, +b.dataset.evoinfo);
       }),
     );
     box.querySelectorAll("[data-evo]").forEach((b) =>
