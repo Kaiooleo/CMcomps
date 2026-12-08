@@ -641,3 +641,62 @@ test("carta renomeada: chave antiga no deck vira a nova", () => {
     "Progenitors and Guides\n[Chasing Eternal Glory]",
   );
 });
+
+test("veterans: importa do JSON do jogo, normaliza e junta sem duplicar", () => {
+  const x = {
+    trained_chara_id: 7,
+    create_time: "2026-12-07 05:26:04",
+    card_id: 103001,
+    speed: 1491,
+    stamina: 961,
+    power: 1350,
+    guts: 1008,
+    wiz: 3000,
+    proper_ground_turf: 7,
+    proper_ground_dirt: 2,
+    proper_distance_short: 1,
+    proper_distance_mile: 5,
+    proper_distance_middle: 8,
+    proper_distance_long: 7,
+    proper_running_style_nige: 1,
+    proper_running_style_senko: 7,
+    proper_running_style_sashi: 7,
+    proper_running_style_oikomi: 2,
+    running_style: 3,
+    skill_array: [{ skill_id: 100301, level: 3 }],
+    factor_info_array: [{ factor_id: 502 }, { factor_id: 10300102 }],
+    succession_chara_array: [
+      {
+        position_id: 10,
+        card_id: 100602,
+        factor_info_array: [{ factor_id: 3302 }],
+      },
+    ],
+    support_card_list: [
+      { position: 2, support_card_id: 30107, limit_break_count: 3 },
+      { position: 1, support_card_id: 30078, limit_break_count: 4 },
+    ],
+    rank_score: 26911,
+    scenario_id: 5,
+  };
+  const v = L.vetFromGame(x, (c) => (c === 103001 ? "Rice Shower" : null));
+  assert.equal(v.n, "Rice Shower");
+  assert.deepEqual(v.st, [1491, 961, 1350, 1008, 2000]); // limite de 2000
+  assert.equal(v.apt[4], 8); // medium S
+  assert.equal(v.style, 3);
+  assert.deepEqual(v.deck, [
+    [30078, 4],
+    [30107, 3],
+  ]); // na ordem das posições
+  assert.deepEqual(L.splitFactor(10300102), { key: 103001, stars: 2 });
+  assert.equal(L.factorKind(103001), "green");
+  assert.equal(L.factorKind(33), "pink");
+  let n = 0;
+  const first = L.mergeVets([], [v], () => "v" + ++n);
+  assert.equal(first.added, 1);
+  const kept = { ...first.vets[0], nick: "CM23 ace" };
+  const again = L.mergeVets([kept], [v], () => "v" + ++n);
+  assert.deepEqual([again.added, again.updated, again.vets.length], [0, 1, 1]);
+  assert.equal(again.vets[0].nick, "CM23 ace");
+  assert.equal(again.vets[0].id, "v1");
+});

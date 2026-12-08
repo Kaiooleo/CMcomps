@@ -651,8 +651,201 @@
     return { v: SCHEMA, data: out };
   }
 
-  function makeBackup(data, now = new Date()) {
-    return { app: "cmcomps", ...serialize(data), saved: now.toISOString() };
+  /* ---------- Veterans (Umas treinadas) ---------- */
+  // Aptidões: G..S guardadas como 1..8 (igual ao jogo). Ordem fixa das 10 aptidões.
+  const APT_KEYS = [
+    "turf",
+    "dirt",
+    "sprint",
+    "mile",
+    "medium",
+    "long",
+    "front",
+    "pace",
+    "late",
+    "end",
+  ];
+  const APT_LETTERS = ["", "G", "F", "E", "D", "C", "B", "A", "S"];
+  const VET_STYLES = [
+    "",
+    "Front Runner",
+    "Pace Chaser",
+    "Late Surger",
+    "End Closer",
+  ];
+  const VET_SOURCES = ["json", "manual", "rebuilt"];
+  const STAT_MAX = 2000;
+  const clampInt = (v, lo, hi, dflt) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
+  };
+  const intList = (a, max = 200) =>
+    (Array.isArray(a) ? a : [])
+      .map((x) => Math.round(Number(x)))
+      .filter((x) => Number.isFinite(x) && x > 0)
+      .slice(0, max);
+
+  function blankVet() {
+    return {
+      id: "",
+      src: "manual",
+      ext: null, // id da veteran no jogo (para não duplicar ao importar de novo)
+      n: null, // nome da Uma no catálogo
+      card: null, // id da carta da Uma no jogo
+      nick: "",
+      st: [0, 0, 0, 0, 0], // speed, stamina, power, guts, wit
+      apt: Array(10).fill(0),
+      style: 0, // 1 front … 4 end
+      sk: [], // [[id da skill, nível]]
+      fac: [], // ids dos fatores (chave × 100 + estrelas)
+      par: [], // pais e avós: [{ pos, card, n, fac }]
+      deck: [], // [[id da carta, LB]]
+      score: 0,
+      scen: 0,
+      date: "",
+      note: "",
+    };
+  }
+
+  function normalizeVet(v) {
+    const b = blankVet();
+    if (!v || typeof v !== "object") return b;
+    const str = (x, max = 80) => (typeof x === "string" ? x.slice(0, max) : "");
+    b.id = str(v.id, 40);
+    b.src = VET_SOURCES.includes(v.src) ? v.src : "manual";
+    b.ext = typeof v.ext === "string" ? v.ext.slice(0, 60) : null;
+    b.n = typeof v.n === "string" && v.n ? v.n.slice(0, 80) : null;
+    b.card = Number.isFinite(+v.card) && +v.card > 0 ? +v.card : null;
+    b.nick = str(v.nick, 40);
+    b.st = fit(v.st, 5, 0, (x) => clampInt(x, 0, STAT_MAX, 0));
+    b.apt = fit(v.apt, 10, 0, (x) => clampInt(x, 0, 8, 0));
+    b.style = clampInt(v.style, 0, 4, 0);
+    b.sk = (Array.isArray(v.sk) ? v.sk : [])
+      .filter((x) => Array.isArray(x) && +x[0] > 0)
+      .map((x) => [Math.round(+x[0]), clampInt(x[1], 1, 6, 1)])
+      .slice(0, 80);
+    b.fac = intList(v.fac, 60);
+    b.par = (Array.isArray(v.par) ? v.par : [])
+      .filter((p) => p && typeof p === "object")
+      .map((p) => ({
+        pos: clampInt(p.pos, 0, 99, 0),
+        card: Number.isFinite(+p.card) && +p.card > 0 ? +p.card : null,
+        n: typeof p.n === "string" && p.n ? p.n.slice(0, 80) : null,
+        fac: intList(p.fac, 60),
+      }))
+      .slice(0, 6);
+    b.deck = (Array.isArray(v.deck) ? v.deck : [])
+      .filter((x) => Array.isArray(x) && +x[0] > 0)
+      .map((x) => [Math.round(+x[0]), clampInt(x[1], 0, 4, 0)])
+      .slice(0, 6);
+    b.score = clampInt(v.score, 0, 1e6, 0);
+    b.scen = clampInt(v.scen, 0, 999, 0);
+    b.date = /^\d{4}-\d{2}-\d{2}/.test(v.date || "")
+      ? String(v.date).slice(0, 19)
+      : "";
+    b.note = str(v.note, 500);
+    return b;
+  }
+
+  /** Fator do jogo → { key, stars }. */
+  const splitFactor = (id) => ({ key: Math.floor(id / 100), stars: id % 100 });
+  /** Tipo do fator pela chave: blue, pink, green (única), race, skill, scenario. */
+  function factorKind(key) {
+    if (key >= 100000) return "green";
+    if (key >= 30000) return "scenario";
+    if (key >= 20000) return "skill";
+    if (key >= 10000) return "race";
+    if (key >= 11) return "pink";
+    return "blue";
+  }
+
+  /**
+   * Converte uma veteran do JSON do HorseACT (lista de trained_chara) para o formato do site.
+   * nameOf(card_id) → nome da Uma no catálogo (ou null).
+   */
+  function vetFromGame(x, nameOf = () => null) {
+    const aptKeys = [
+      "proper_ground_turf",
+      "proper_ground_dirt",
+      "proper_distance_short",
+      "proper_distance_mile",
+      "proper_distance_middle",
+      "proper_distance_long",
+      "proper_running_style_nige",
+      "proper_running_style_senko",
+      "proper_running_style_sashi",
+      "proper_running_style_oikomi",
+    ];
+    const facs = (a) =>
+      Array.isArray(a) ? a.map((f) => f && f.factor_id) : [];
+    return normalizeVet({
+      src: "json",
+      ext: `${x.trained_chara_id}@${x.create_time || ""}`,
+      card: x.card_id,
+      n: nameOf(x.card_id),
+      st: [x.speed, x.stamina, x.power, x.guts, x.wiz],
+      apt: aptKeys.map((k) => x[k]),
+      style: x.running_style,
+      sk: (x.skill_array || []).map((s) => [s.skill_id, s.level]),
+      fac: facs(x.factor_info_array),
+      par: (x.succession_chara_array || []).map((p) => ({
+        pos: p.position_id,
+        card: p.card_id,
+        n: nameOf(p.card_id),
+        fac: facs(p.factor_info_array),
+      })),
+      deck: (x.support_card_list || [])
+        .slice()
+        .sort((a, b) => a.position - b.position)
+        .map((c) => [c.support_card_id, c.limit_break_count]),
+      score: x.rank_score,
+      scen: x.scenario_id,
+      date: (x.create_time || "").replace(" ", "T"),
+    });
+  }
+
+  /**
+   * Junta veterans importadas às já salvas: a mesma veteran do jogo (ext) é atualizada,
+   * mantendo apelido e nota; as novas entram. Devolve { vets, added, updated }.
+   */
+  function mergeVets(saved, incoming, newId) {
+    const out = saved.slice();
+    const byExt = new Map(out.map((v, i) => [v.ext, i]).filter(([e]) => e));
+    let added = 0,
+      updated = 0;
+    for (const v of incoming) {
+      const i = v.ext ? byExt.get(v.ext) : undefined;
+      if (i != null) {
+        const old = out[i];
+        out[i] = { ...v, id: old.id, nick: old.nick, note: old.note };
+        updated++;
+      } else {
+        const nv = { ...v, id: newId() };
+        out.push(nv);
+        if (nv.ext) byExt.set(nv.ext, out.length - 1);
+        added++;
+      }
+    }
+    return { vets: out, added, updated };
+  }
+
+  /** Lista de veterans guardada (aceita só a lista ou { v, vets }). */
+  function parseVets(raw) {
+    const list = Array.isArray(raw)
+      ? raw
+      : raw && Array.isArray(raw.vets)
+        ? raw.vets
+        : [];
+    return list.map(normalizeVet).filter((v) => v.id);
+  }
+
+  function makeBackup(data, now = new Date(), vets = []) {
+    return {
+      app: "cmcomps",
+      ...serialize(data),
+      vets,
+      saved: now.toISOString(),
+    };
   }
 
   /** Lê o conteúdo de um arquivo de backup. Lança erro se não for um backup do CM Comps. */
@@ -666,6 +859,14 @@
     if (!j || j.app !== "cmcomps" || typeof j.data !== "object")
       throw new Error("This file is not a Comps backup.");
     return migrate(j);
+  }
+  /** Veterans de um arquivo de backup (lista vazia em backups antigos). */
+  function backupVets(text) {
+    try {
+      return parseVets(JSON.parse(text).vets);
+    } catch (_) {
+      return [];
+    }
   }
 
   /* ---------- Affinity (compatibilidade) ---------- */
@@ -807,5 +1008,17 @@
     serialize,
     makeBackup,
     parseBackup,
+    backupVets,
+    APT_KEYS,
+    APT_LETTERS,
+    VET_STYLES,
+    STAT_MAX,
+    blankVet,
+    normalizeVet,
+    splitFactor,
+    factorKind,
+    vetFromGame,
+    mergeVets,
+    parseVets,
   };
 });

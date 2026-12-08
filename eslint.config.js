@@ -70,6 +70,7 @@ module.exports = [
       "theme.js",
       "affinity.js",
       "racebonus.js",
+      "skills.js",
       "node_modules/",
     ],
   },

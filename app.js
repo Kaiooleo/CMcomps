@@ -165,6 +165,29 @@
     return {};
   }
 
+  /* ---------- veterans (Umas treinadas), guardadas à parte ---------- */
+  const VETS_KEY = "cmcomps:vets";
+  let VETS = [];
+  try {
+    VETS = L.parseVets(JSON.parse(localStorage.getItem(VETS_KEY) || "[]"));
+  } catch (_) {
+    VETS = [];
+  }
+  const vetById = (id) => VETS.find((v) => v.id === id);
+  const newVetId = () =>
+    "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function saveVets() {
+    try {
+      localStorage.setItem(VETS_KEY, JSON.stringify({ v: 1, vets: VETS }));
+      status("Saved in this browser");
+    } catch (_) {
+      status(
+        "This browser blocked saving. Use “Download backup” so you don't lose your data.",
+        true,
+      );
+    }
+  }
+
   let saveTimer = null;
   function save() {
     status("Saving…");
@@ -232,8 +255,8 @@
 
   /* ---------- navegação ---------- */
   function setNav(tab) {
-    $("#back").hidden = !/^#(cm|rank|uma|race|opt)-/.test(location.hash);
-    for (const id of ["resumo", "cms", "tour"]) {
+    $("#back").hidden = !/^#(cm|rank|uma|race|opt|vet)-/.test(location.hash);
+    for (const id of ["resumo", "cms", "tour", "vets"]) {
       const a = $("#nav-" + id);
       if (a) a.toggleAttribute("aria-current", id === tab);
     }
@@ -246,6 +269,8 @@
     const uma = /^uma-(.+)-([1-9])$/.exec(h);
     if (uma && CM_BY_ID.has(uma[1])) return viewUma(uma[1], uma[2] - 1);
     if (h === "cms") return viewList();
+    if (h === "vets") return viewVets();
+    if (h.startsWith("vet-")) return viewVet(h.slice(4));
     if (TOUR && h === TOUR.id) return viewTour();
     if (TOUR && h.startsWith("race-") && RACE_BY_ID.has(h.slice(5)))
       return viewRace(h.slice(5));
@@ -600,6 +625,465 @@
         viewRace(id);
       }),
     );
+  }
+
+  /* ---------- Veterans: Umas treinadas (importadas, digitadas ou reconstruídas) ---------- */
+  const SKILLS = window.CM_SKILLS || {};
+  const FACTORS = window.CM_FACTORS || {};
+  const UNIQUE_BY_CARD = window.CM_UNIQUE_BY_CARD || {};
+  const CARD_NAME = window.CM_CARD_NAME || {};
+  const CARD_OF_NAME = new Map(
+    Object.entries(CARD_NAME).map(([id, n]) => [n, +id]),
+  );
+  const STAT_NAMES = ["Speed", "Stamina", "Power", "Guts", "Wit"];
+  const APT_GROUPS = [
+    ["Track", [0, 1], ["Turf", "Dirt"]],
+    ["Distance", [2, 3, 4, 5], ["Sprint", "Mile", "Medium", "Long"]],
+    ["Style", [6, 7, 8, 9], ["Front", "Pace", "Late", "End"]],
+  ];
+  const SRC_LABEL = { json: "Imported", manual: "Manual", rebuilt: "Rebuilt" };
+  const SRC_TIP = {
+    json: "Imported from a game JSON (HorseACT)",
+    manual: "Typed in by hand",
+    rebuilt:
+      "Rebuilt from memory or screenshots (the original veteran is gone)",
+  };
+  // ids 9xxxxx são as únicas herdadas (a versão que outra Uma aprende pelos pais)
+  const skillName = (id) =>
+    (SKILLS[id] ? SKILLS[id][0] : `Skill #${id}`) +
+    (id >= 900000 && id < 1000000 ? " (inherited)" : "");
+  const skillRarity = (id) => (SKILLS[id] ? SKILLS[id][1] : 1);
+  const skillClass = (id) => {
+    const r = skillRarity(id);
+    return r >= 3 ? "sk-uniq" : r === 2 ? "sk-gold" : "sk-white";
+  };
+  function factorName(key) {
+    if (key >= 100000) {
+      const u = UNIQUE_BY_CARD[key];
+      return u || `Unique (${CARD_NAME[key] || "Uma"})`;
+    }
+    return FACTORS[key] || `Spark #${key}`;
+  }
+  const stars = (n) => "★".repeat(n);
+  function sparkChip(id) {
+    const { key, stars: st } = L.splitFactor(id);
+    const kind = L.factorKind(key);
+    return `<span class="spark sp-${kind}" title="${esc(factorName(key))} ${st}★">${esc(factorName(key))} <b>${stars(st)}</b></span>`;
+  }
+  const vetTitle = (v) => v.n || (v.card && CARD_NAME[v.card]) || "No Uma";
+  const vetDate = (v) => (v.date ? fmtDate(v.date.slice(0, 10)) : "");
+  function sparkTotals(v) {
+    // soma de estrelas por fator na linhagem (a própria Uma + pais + avós)
+    const all = [v.fac, ...v.par.map((p) => p.fac)].flat();
+    const by = new Map();
+    for (const id of all) {
+      const { key, stars: st } = L.splitFactor(id);
+      const k = L.factorKind(key);
+      if (k !== "blue" && k !== "pink") continue;
+      by.set(key, (by.get(key) || 0) + st);
+    }
+    return [...by.entries()].sort((a, b) => a[0] - b[0]);
+  }
+
+  const vetFilter = { q: "", style: 0 };
+  function viewVets() {
+    setNav("vets");
+    pickerPvp = null;
+    pickerPvpId = null;
+    const q = vetFilter.q.toLowerCase();
+    const list = VETS.filter(
+      (v) =>
+        (!vetFilter.style || v.style === vetFilter.style) &&
+        (!q ||
+          vetTitle(v).toLowerCase().includes(q) ||
+          v.nick.toLowerCase().includes(q)),
+    ).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const card = (v) => {
+      const style = L.VET_STYLES[v.style];
+      return `<a class="panel vcard" href="#vet-${esc(v.id)}">
+      <span class="art">${charImg(vetTitle(v), true)}</span>
+      <span class="vinfo">
+        <b class="nm">${esc(vetTitle(v))}</b>
+        ${v.nick ? `<span class="nick">${esc(v.nick)}</span>` : ""}
+        <span class="tags">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}<span class="chip src-${v.src}" title="${esc(SRC_TIP[v.src])}">${SRC_LABEL[v.src]}</span></span>
+        <span class="vstats">${v.st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="num">${x || "–"}</b></span>`).join("")}</span>
+        <small class="muted">${esc(vetDate(v))}${v.sk.length ? ` · ${v.sk.length} skills` : ""}</small>
+      </span>
+    </a>`;
+    };
+    const styles = ["All", ...L.VET_STYLES.slice(1)]
+      .map(
+        (t, i) =>
+          `<button type="button" class="tog" data-vs="${i}" aria-pressed="${vetFilter.style === i}">${esc(t)}</button>`,
+      )
+      .join("");
+    $("#app").innerHTML = `
+  <section class="cmhead">
+    <div class="ttl"><div class="label">Trained Umas</div><h1>Veterans</h1></div>
+    <div class="meta"><span class="chip">${VETS.length} saved</span></div>
+    <div class="nav2">
+      <a class="btn primary" href="#vet-new">+ New veteran</a>
+      <label class="btn">Import JSON<input type="file" id="vet-file" accept=".json,application/json" hidden></label>
+    </div>
+  </section>
+  <p class="note">Import the veterans JSON from HorseACT to bring every trained Uma with stats, skills, sparks, parents and deck. Without the file, add one by hand — also useful to rebuild an ace you no longer have.</p>
+  <div class="vfilters">
+    <input type="search" id="vet-q" placeholder="Search by name or nickname" value="${esc(vetFilter.q)}">
+    <div class="seg">${styles}</div>
+  </div>
+  <section class="vgrid">${list.map(card).join("") || `<p class="note">${VETS.length ? "No veteran matches the filter." : "No veterans yet."}</p>`}</section>`;
+    $("#vet-q").addEventListener("input", (e) => {
+      vetFilter.q = e.target.value;
+      const pos = e.target.selectionStart;
+      viewVets();
+      const inp = $("#vet-q");
+      inp.focus();
+      inp.setSelectionRange(pos, pos);
+    });
+    document.querySelectorAll("[data-vs]").forEach((b) =>
+      b.addEventListener("click", () => {
+        vetFilter.style = +b.dataset.vs;
+        viewVets();
+      }),
+    );
+    $("#vet-file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const raw = JSON.parse(await file.text());
+        const list = Array.isArray(raw)
+          ? raw
+          : raw && Array.isArray(raw.data)
+            ? raw.data
+            : null;
+        if (!list || !list.length || !("trained_chara_id" in list[0]))
+          throw new Error("This file is not a veterans JSON.");
+        const incoming = list.map((x) =>
+          L.vetFromGame(x, (c) => CARD_NAME[c] || null),
+        );
+        const r = L.mergeVets(VETS, incoming, newVetId);
+        VETS = r.vets;
+        saveVets();
+        status(`Imported: ${r.added} new, ${r.updated} updated`);
+        viewVets();
+      } catch (err) {
+        status(err.message || "Could not read this file.", true);
+      }
+    });
+  }
+
+  let vetSkillQ = "";
+  let vetSparkKind = "blue";
+  function viewVet(id) {
+    setNav("vets");
+    pickerPvp = null;
+    pickerPvpId = null;
+    runnerBlocked = null;
+    if (id === "new") {
+      const v = { ...L.blankVet(), id: newVetId(), src: "manual" };
+      v.date = new Date().toISOString().slice(0, 10);
+      VETS.push(v);
+      saveVets();
+      location.replace("#vet-" + v.id);
+      return;
+    }
+    const v = vetById(id);
+    if (!v) {
+      location.replace("#vets");
+      return;
+    }
+    const style = L.VET_STYLES[v.style];
+    const aptSel = (i) =>
+      `<select data-apt="${i}">${L.APT_LETTERS.map((t, k) => `<option value="${k}" ${v.apt[i] === k ? "selected" : ""}>${t || "–"}</option>`).join("")}</select>`;
+    const apts = APT_GROUPS.map(
+      ([g, idx, names]) =>
+        `<div class="aptg"><div class="label">${g}</div>${idx.map((i, j) => `<label class="apt">${names[j]}${aptSel(i)}</label>`).join("")}</div>`,
+    ).join("");
+    const uniqueLevel = (sid, lv) =>
+      `<select data-sklv="${sid}" title="Unique skill level">${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === lv ? "selected" : ""}>${n}</option>`).join("")}</select>`;
+    const skills = v.sk
+      .slice()
+      .sort((a, b) => skillRarity(b[0]) - skillRarity(a[0]))
+      .map(
+        ([sid, lv]) =>
+          `<span class="skill ${skillClass(sid)}">${esc(skillName(sid))}${skillRarity(sid) >= 3 && skillRarity(sid) <= 5 ? ` <small>Lv</small>${uniqueLevel(sid, lv)}` : ""}<button type="button" data-skrm="${sid}" aria-label="Remove ${esc(skillName(sid))}">✕</button></span>`,
+      )
+      .join("");
+    const sparkKinds = [
+      ["blue", "Blue"],
+      ["pink", "Pink"],
+      ["green", "Green"],
+      ["white", "White"],
+    ];
+    const ownSparks = v.fac
+      .map(
+        (fid) =>
+          `<span class="sparkw">${sparkChip(fid)}<button type="button" data-facrm="${fid}" aria-label="Remove spark">✕</button></span>`,
+      )
+      .join("");
+    const posName = { 10: "Parent 1", 20: "Parent 2" };
+    const parents = v.par.length
+      ? [10, 20]
+          .map((root) => {
+            const grp = v.par.filter(
+              (p) => Math.floor(p.pos / 10) === root / 10,
+            );
+            return `<div class="vpar">${grp
+              .map(
+                (p) => `<div class="vp ${p.pos === root ? "main" : ""}">
+                <span class="av">${charImg(p.n, true)}</span>
+                <div><b>${esc(p.n || "Unknown")}</b><small class="muted">${p.pos === root ? posName[root] : "Grandparent"}</small>
+                <div class="sparks">${p.fac.map(sparkChip).join("")}</div></div></div>`,
+              )
+              .join("")}</div>`;
+          })
+          .join("")
+      : '<p class="note">No parents saved. Importing from JSON fills them in; editing them by hand comes with the parents bank.</p>';
+    const totals = sparkTotals(v);
+    const deck = v.deck.length
+      ? `<div class="deck vdeck">${v.deck
+          .map(([cid, lb]) => {
+            const c = CARD_BY_ID.get(String(cid));
+            return `<div class="slot">${c ? cardImg(c.k) : `<span class="ph">#${cid}</span>`}<small class="lbtag">${L.LB_LABELS[lb]}</small></div>`;
+          })
+          .join("")}</div>`
+      : '<p class="note">No deck saved.</p>';
+    $("#app").innerHTML = `
+  <section class="cmhead vhead">
+    <button type="button" class="vart" id="vet-uma" title="Choose the Uma">${v.n ? charImg(v.n, true) : '<span class="plus">+</span>'}</button>
+    <div class="ttl"><div class="label">Veteran</div><h1>${esc(vetTitle(v))}</h1>
+      <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}<span class="chip src-${v.src}" title="${esc(SRC_TIP[v.src])}">${SRC_LABEL[v.src]}</span>${v.score ? `<span class="chip">Score ${v.score.toLocaleString("en")}</span>` : ""}</div>
+    </div>
+  </section>
+  <section class="panel vform">
+    <label>Nickname<input id="vet-nick" maxlength="40" value="${esc(v.nick)}" placeholder="e.g. CM23 ace"></label>
+    <label>Date<input id="vet-date" type="date" value="${esc(v.date.slice(0, 10))}"></label>
+    <label>Running style<select id="vet-style">${L.VET_STYLES.map((t, i) => `<option value="${i}" ${v.style === i ? "selected" : ""}>${t || "–"}</option>`).join("")}</select></label>
+    <label>Source<select id="vet-src" ${v.src === "json" ? "disabled" : ""}>${v.src === "json" ? '<option value="json">Imported</option>' : ""}<option value="manual" ${v.src === "manual" ? "selected" : ""}>Manual</option><option value="rebuilt" ${v.src === "rebuilt" ? "selected" : ""}>Rebuilt (veteran is gone)</option></select></label>
+  </section>
+  <section class="panel">
+    <div class="label">Stats</div>
+    <div class="vstatin">${STAT_NAMES.map((t, i) => `<label>${t}<input type="number" inputmode="numeric" min="0" max="${L.STAT_MAX}" data-stat="${i}" value="${v.st[i] || ""}" placeholder="0"></label>`).join("")}</div>
+  </section>
+  <section class="panel">
+    <div class="label">Aptitudes</div>
+    <div class="vapts">${apts}</div>
+  </section>
+  <section class="panel">
+    <div class="label">Skills (${v.sk.length})</div>
+    <div class="skills">${skills || '<span class="muted">No skills yet.</span>'}</div>
+    <div class="vadd">
+      <input type="search" id="sk-q" placeholder="Add a skill: type its name" value="${esc(vetSkillQ)}" autocomplete="off">
+      <div class="sugg" id="sk-sugg"></div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="label">Sparks</div>
+    <div class="sparks own">${ownSparks || '<span class="muted">No sparks yet.</span>'}</div>
+    <div class="vadd">
+      <div class="seg">${sparkKinds.map(([k, t]) => `<button type="button" class="tog" data-spk="${k}" aria-pressed="${vetSparkKind === k}">${t}</button>`).join("")}</div>
+      <div class="sugg spsugg" id="sp-sugg"></div>
+    </div>
+    ${totals.length ? `<div class="label sub">Blue and pink in the lineage</div><div class="sparks">${totals.map(([k, n]) => `<span class="spark sp-${L.factorKind(k)}">${esc(factorName(k))} <b>${n}★</b></span>`).join("")}</div>` : ""}
+  </section>
+  <section class="panel">
+    <div class="label">Parents</div>
+    ${parents}
+  </section>
+  <section class="panel">
+    <div class="label">Deck used in training</div>
+    ${deck}
+  </section>
+  <section class="panel">
+    <div class="label">Note</div>
+    <textarea id="vet-note" rows="3" maxlength="500" placeholder="Where it was used, what worked…">${esc(v.note)}</textarea>
+  </section>
+  <div class="toptbar"><button type="button" class="btn danger" id="vet-del">Delete veteran</button></div>`;
+
+    const keep = (fn, rerender = false) => {
+      fn();
+      saveVets();
+      if (rerender) viewVet(id);
+    };
+    $("#vet-uma").addEventListener("click", () =>
+      openPicker("char", v.n, "Uma", (n) =>
+        keep(() => {
+          v.n = n || null;
+          v.card = (n && CARD_OF_NAME.get(n)) || null;
+        }, true),
+      ),
+    );
+    $("#vet-nick").addEventListener("input", (e) =>
+      keep(() => (v.nick = e.target.value.slice(0, 40))),
+    );
+    $("#vet-date").addEventListener("change", (e) =>
+      keep(() => (v.date = e.target.value)),
+    );
+    $("#vet-style").addEventListener("change", (e) =>
+      keep(() => (v.style = +e.target.value), true),
+    );
+    $("#vet-src").addEventListener("change", (e) =>
+      keep(() => (v.src = e.target.value), true),
+    );
+    $("#vet-note").addEventListener("input", (e) =>
+      keep(() => (v.note = e.target.value.slice(0, 500))),
+    );
+    document.querySelectorAll("[data-stat]").forEach((inp) =>
+      inp.addEventListener("change", () =>
+        keep(() => {
+          const n = Math.round(+inp.value);
+          v.st[+inp.dataset.stat] = Number.isFinite(n)
+            ? Math.min(L.STAT_MAX, Math.max(0, n))
+            : 0;
+          inp.value = v.st[+inp.dataset.stat] || "";
+        }),
+      ),
+    );
+    document
+      .querySelectorAll("[data-apt]")
+      .forEach((sel) =>
+        sel.addEventListener("change", () =>
+          keep(() => (v.apt[+sel.dataset.apt] = +sel.value)),
+        ),
+      );
+    document
+      .querySelectorAll("[data-skrm]")
+      .forEach((b) =>
+        b.addEventListener("click", () =>
+          keep(
+            () => (v.sk = v.sk.filter((x) => x[0] !== +b.dataset.skrm)),
+            true,
+          ),
+        ),
+      );
+    document.querySelectorAll("[data-sklv]").forEach((sel) =>
+      sel.addEventListener("change", () =>
+        keep(() => {
+          const s = v.sk.find((x) => x[0] === +sel.dataset.sklv);
+          if (s) s[1] = +sel.value;
+        }),
+      ),
+    );
+    document.querySelectorAll("[data-facrm]").forEach((b) =>
+      b.addEventListener("click", () =>
+        keep(() => {
+          const i = v.fac.indexOf(+b.dataset.facrm);
+          if (i >= 0) v.fac.splice(i, 1);
+        }, true),
+      ),
+    );
+    $("#vet-del").addEventListener("click", () => {
+      if (!confirm(`Delete this veteran (${vetTitle(v)})?`)) return;
+      VETS = VETS.filter((x) => x.id !== v.id);
+      saveVets();
+      location.replace("#vets");
+    });
+
+    // busca de skills: só nomes do Global; mostra as 8 primeiras
+    const SKILL_LIST = Object.entries(SKILLS);
+    const renderSkillSugg = () => {
+      const q = vetSkillQ.trim().toLowerCase();
+      const box = $("#sk-sugg");
+      if (!q) {
+        box.innerHTML = "";
+        return;
+      }
+      const has = new Set(v.sk.map((x) => x[0]));
+      const hits = SKILL_LIST.filter(
+        ([sid, [n]]) => !has.has(+sid) && n.toLowerCase().includes(q),
+      )
+        .map(([sid, r]) => [sid, [skillName(+sid), r[1]]])
+        .sort(
+          (a, b) =>
+            !a[1][0].toLowerCase().startsWith(q) -
+              !b[1][0].toLowerCase().startsWith(q) || a[1][1] - b[1][1],
+        )
+        .slice(0, 8);
+      box.innerHTML = hits.length
+        ? hits
+            .map(
+              ([sid, [n]]) =>
+                `<button type="button" class="skill ${skillClass(+sid)}" data-skadd="${sid}">${esc(n)}</button>`,
+            )
+            .join("")
+        : '<span class="muted">No skill with that name.</span>';
+      box.querySelectorAll("[data-skadd]").forEach((b) =>
+        b.addEventListener("click", () =>
+          keep(() => {
+            v.sk.push([+b.dataset.skadd, 1]);
+            vetSkillQ = "";
+          }, true),
+        ),
+      );
+    };
+    $("#sk-q").addEventListener("input", (e) => {
+      vetSkillQ = e.target.value;
+      renderSkillSugg();
+    });
+    renderSkillSugg();
+
+    // sparks: escolhe o tipo, depois o fator e as estrelas
+    const renderSparkSugg = () => {
+      const box = $("#sp-sugg");
+      let keys;
+      if (vetSparkKind === "green") {
+        keys = v.card ? [v.card] : [];
+      } else {
+        keys = Object.keys(FACTORS)
+          .map(Number)
+          .filter((k) => {
+            const kind = L.factorKind(k);
+            return vetSparkKind === "white"
+              ? kind === "race" || kind === "skill" || kind === "scenario"
+              : kind === vetSparkKind;
+          });
+      }
+      const white = vetSparkKind === "white";
+      box.innerHTML =
+        (white
+          ? `<input type="search" id="sp-q" placeholder="Search a white spark (race, skill or scenario)" autocomplete="off">`
+          : "") +
+        `<div class="sprows" id="sp-rows"></div>` +
+        (vetSparkKind === "green" && !keys.length
+          ? '<span class="muted">Choose the Uma first.</span>'
+          : "");
+      const rows = (q) => {
+        const list = keys
+          .filter((k) => !q || factorName(k).toLowerCase().includes(q))
+          .slice(0, white ? 8 : 20);
+        $("#sp-rows").innerHTML = list
+          .map(
+            (k) =>
+              `<div class="sprow"><span class="spark sp-${L.factorKind(k)}">${esc(factorName(k))}</span>${[1, 2, 3].map((st) => `<button type="button" class="tog" data-spadd="${k * 100 + st}">${stars(st)}</button>`).join("")}</div>`,
+          )
+          .join("");
+        $("#sp-rows")
+          .querySelectorAll("[data-spadd]")
+          .forEach((b) =>
+            b.addEventListener("click", () =>
+              keep(() => v.fac.push(+b.dataset.spadd), true),
+            ),
+          );
+      };
+      if (white) {
+        $("#sp-q").addEventListener("input", (e) =>
+          rows(e.target.value.trim().toLowerCase()),
+        );
+        rows("~"); // começa vazio até digitar
+        $("#sp-rows").innerHTML = "";
+      } else rows("");
+    };
+    document.querySelectorAll("[data-spk]").forEach((b) =>
+      b.addEventListener("click", () => {
+        vetSparkKind = b.dataset.spk;
+        document
+          .querySelectorAll("[data-spk]")
+          .forEach((x) => x.setAttribute("aria-pressed", x === b));
+        renderSparkSugg();
+      }),
+    );
+    renderSparkSugg();
   }
 
   /* ---------- Resumo ---------- */
@@ -2520,7 +3004,7 @@
 
   $("#bk-down").addEventListener("click", async () => {
     if (saveTimer) flush();
-    const backup = L.makeBackup(DATA);
+    const backup = L.makeBackup(DATA, new Date(), VETS);
     if (getName()) backup.name = getName();
     const text = JSON.stringify(backup, null, 1);
     if (window.showSaveFilePicker) {
@@ -2542,6 +3026,7 @@
     try {
       const text = await file.text();
       const data = L.parseBackup(text);
+      const vets = L.backupVets(text);
       const name = JSON.parse(text).name;
       const n = Object.keys(data).length;
       const hasData = Object.keys(L.serialize(DATA).data).length > 0;
@@ -2553,6 +3038,10 @@
       )
         return;
       DATA = data;
+      if (vets.length || !VETS.length) {
+        VETS = vets;
+        saveVets();
+      }
       if (typeof name === "string" && name && !getName()) {
         setName(name);
         showName();
@@ -2572,6 +3061,7 @@
     const uma = /^#uma-(.+)-\d$/.exec(hash);
     if (uma) return "cm-" + uma[1];
     if (hash.startsWith("#rank-")) return "resumo";
+    if (hash.startsWith("#vet-")) return "vets";
     const opt = /^#opt-(.+)-\d$/.exec(hash);
     if (TOUR && opt) return "race-" + opt[1];
     if (TOUR && hash.startsWith("#race-")) return TOUR.id;

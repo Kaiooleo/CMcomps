@@ -2812,3 +2812,339 @@ select[name="st"] option {
 .tplan .po.bad {
   color: var(--loh);
 }
+
+/* ---------- Veterans ---------- */
+.vfilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 12px 0 16px;
+}
+.vfilters input[type="search"] {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+.vgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+.vcard {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  text-decoration: none;
+  color: var(--fg);
+}
+.vcard:hover {
+  border-color: var(--accent);
+}
+.vcard .art,
+.vart {
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.vinfo {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.vinfo .nm {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vinfo .nick {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.vinfo .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.vstats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 2px;
+}
+.vstats span {
+  display: grid;
+  text-align: center;
+  padding: 3px 0;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.vstats small {
+  color: var(--muted);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+.vstats b {
+  font-size: 13px;
+}
+.chip.src-json {
+  color: var(--accent);
+}
+.chip.src-rebuilt {
+  color: var(--gold);
+}
+.vhead {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.vart {
+  width: 88px;
+  height: 88px;
+  padding: 0;
+  border: 1px dashed var(--line);
+  cursor: pointer;
+}
+.vart .plus {
+  font-size: 32px;
+  color: var(--muted);
+}
+.vform {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.vform label,
+.vstatin label,
+.apt {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.vform input,
+.vform select,
+.vstatin input,
+.apt select,
+.vadd input,
+#vet-note {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+}
+.vstatin {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.vstatin input {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.vapts {
+  display: grid;
+  grid-template-columns: 2fr 4fr 4fr;
+  gap: 16px;
+  margin-top: 8px;
+}
+.aptg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+  gap: 6px;
+  align-content: start;
+}
+.aptg .label {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.apt select {
+  text-align: center;
+  font-weight: 700;
+}
+.skills,
+.sparks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.skill,
+.spark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+button.skill {
+  cursor: pointer;
+}
+.skill button,
+.sparkw button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0 0 0 4px;
+}
+.skill select {
+  padding: 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12px;
+}
+.sk-gold {
+  border-color: color-mix(in oklab, var(--gold) 60%, transparent);
+  background: color-mix(in oklab, var(--gold) 14%, var(--surface));
+}
+.sk-uniq {
+  border-color: color-mix(in oklab, var(--t-group) 60%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--t-speed) 14%, var(--surface)),
+    color-mix(in oklab, var(--t-group) 16%, var(--surface)),
+    color-mix(in oklab, var(--pink) 14%, var(--surface))
+  );
+}
+.spark b {
+  color: var(--gold);
+  letter-spacing: -1px;
+}
+.sparkw {
+  display: inline-flex;
+  align-items: center;
+}
+.sp-blue {
+  background: color-mix(in oklab, var(--t-speed) 16%, var(--surface));
+  border-color: color-mix(in oklab, var(--t-speed) 45%, transparent);
+}
+.sp-pink {
+  background: color-mix(in oklab, var(--pink) 16%, var(--surface));
+  border-color: color-mix(in oklab, var(--pink) 45%, transparent);
+}
+.sp-green {
+  background: color-mix(in oklab, var(--t-wit) 16%, var(--surface));
+  border-color: color-mix(in oklab, var(--t-wit) 45%, transparent);
+}
+.sp-race,
+.sp-skill,
+.sp-scenario {
+  background: var(--surface);
+}
+.vadd {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.sugg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.spsugg {
+  display: grid;
+}
+.sprows {
+  display: grid;
+  gap: 6px;
+}
+.sprow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sprow .spark {
+  min-width: 150px;
+}
+.label.sub {
+  margin-top: 14px;
+}
+.vpar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.vp {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+  align-content: start;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.vp.main {
+  border-color: var(--accent);
+}
+.vp .av {
+  width: 44px;
+  height: 44px;
+}
+.vp b,
+.vp small {
+  display: block;
+}
+.vp .sparks {
+  gap: 4px;
+  margin-top: 6px;
+}
+.vp .spark {
+  padding: 2px 6px;
+  font-size: 11px;
+}
+.vdeck {
+  grid-template-columns: repeat(6, minmax(0, 96px));
+  margin-top: 8px;
+}
+.vdeck .slot {
+  position: relative;
+}
+.lbtag {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .vapts,
+  .vpar {
+    grid-template-columns: 1fr;
+  }
+  .vstatin {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .vdeck {
+    grid-template-columns: repeat(3, minmax(0, 96px));
+  }
+}
