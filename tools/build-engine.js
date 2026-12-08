@@ -1,0 +1,68 @@
+// Monta raceengine.js: o motor de corrida (engine/, TypeScript) num arquivo só para o navegador.
+// Usa só o TypeScript (tira os tipos de cada arquivo) e junta os módulos com um require simples.
+// Rodar: node tools/build-engine.js   (precisa do pacote typescript)
+const fs = require("fs");
+const path = require("path");
+const ts = require("typescript");
+
+const root = path.join(__dirname, "..");
+const dir = path.join(root, "engine");
+const files = [
+  "race.ts",
+  ...fs
+    .readdirSync(path.join(dir, "vendor"))
+    .filter((f) => f.endsWith(".ts"))
+    .sort()
+    .map((f) => "vendor/" + f),
+];
+const mods = files.map((f) => {
+  const src = fs.readFileSync(path.join(dir, f), "utf8");
+  const out = ts.transpileModule(src, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      isolatedModules: true,
+      esModuleInterop: false,
+    },
+    fileName: f,
+  }).outputText;
+  const id = f.replace(/\.ts$/, "");
+  return `${JSON.stringify(id)}: function (require, module, exports) {\n${out}\n}`;
+});
+const json = (f) =>
+  JSON.stringify(
+    JSON.parse(fs.readFileSync(path.join(dir, "data", f), "utf8")),
+  );
+const bundle = `/*! Motor de corrida: uma-skill-tools / uma-tools (alpha123) e uma-course-skill-ranker (thdabezt),
+ * adaptado para este site. GPL-3.0-or-later: veja LICENSE e engine/.
+ * Arquivo gerado por tools/build-engine.js a partir de engine/ — não edite à mão. */
+(function () {
+  "use strict";
+  var COURSE_DATA = ${json("course_data.json")};
+  var SKILL_DATA = ${json("skill_data.json")};
+  var defs = {
+${mods.join(",\n")}
+  };
+  var cache = {};
+  function resolve(from, req) {
+    var parts = from.split("/");
+    parts.pop();
+    req.split("/").forEach(function (p) {
+      if (p === "..") parts.pop();
+      else if (p !== ".") parts.push(p);
+    });
+    return parts.join("/");
+  }
+  function load(id) {
+    if (cache[id]) return cache[id].exports;
+    var module = (cache[id] = { exports: {} });
+    defs[id].call(null, function (r) {
+      return load(resolve(id, r));
+    }, module, module.exports);
+    return module.exports;
+  }
+  window.CMRace = load("race");
+})();
+`;
+fs.writeFileSync(path.join(root, "raceengine.js"), bundle);
+console.log("raceengine.js", Math.round(bundle.length / 1024), "KB");

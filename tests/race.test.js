@@ -46,3 +46,54 @@ test("recuperação ajuda e stamina mínima fecha o spurt", () => {
   const ok = L.raceSim({ ...base, st: [1200, r.staNeeded, 1000, 600, 1000] });
   assert.ok(ok.ok);
 });
+
+// Motor do Umalator (raceengine.js)
+global.window = global.window || {};
+require("../raceengine.js");
+const R = global.window.CMRace;
+const run = (over = {}) =>
+  R.simulate({
+    courseId: 10506,
+    ground: 0,
+    mood: 2,
+    style: "Pace Chaser",
+    st: [1150, 700, 1000, 450, 900],
+    distApt: "A",
+    surfApt: "A",
+    styleApt: "A",
+    skills: [],
+    samples: 60,
+    ...over,
+  });
+
+test("motor: mesma entrada, mesmo resultado", () => {
+  const a = run(),
+    b = run();
+  assert.strictEqual(a.balance.median, b.balance.median);
+  assert.strictEqual(a.time.median, b.time.median);
+});
+
+test("motor: HP máximo e recuperação", () => {
+  const a = run();
+  // 0.8 × 0.89 × (700 × 1.04) + 2500 m
+  assert.ok(Math.abs(a.maxHp - (0.8 * 0.89 * 700 * 1.04 + 2500)) < 0.01);
+  const b = run({ skills: ["200351"] }); // Breath of Fresh Air (gold, 5,5%)
+  assert.ok(b.balance.median > a.balance.median);
+  assert.ok(b.skills["200351"].rate > 0.8);
+});
+
+test("motor: skill de outro estilo nunca ativa", () => {
+  const r = run({ skills: ["200642"] }); // Straightaway Spurt (End Closer)
+  assert.strictEqual(r.skills["200642"].rate, 0);
+});
+
+test("motor: Fully Charged só com Power acima de 1200", () => {
+  assert.strictEqual(run().charged, 0);
+  assert.ok(run({ st: [1150, 700, 1300, 450, 900] }).charged > 0);
+});
+
+test("motor: stamina necessária fecha o spurt", () => {
+  const a = run();
+  const b = run({ st: [1150, a.staminaFor[100] + 50, 1000, 450, 900] });
+  assert.ok(b.fullSpurt > 0.95);
+});

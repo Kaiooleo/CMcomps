@@ -24,6 +24,7 @@ Site para montar e acompanhar times de Champions Meeting e League of Heroes de U
 | `manifest.webmanifest` | Nome, cores e ícones do app instalado                                                    |
 | `icons/`, `og.jpg`     | Ícones e imagem da prévia do link (Discord etc.)                                         |
 | `tests/`               | Testes automáticos                                                                       |
+| `engine/`              | Motor de corrida (TypeScript), base do Umalator; `raceengine.js` é gerado a partir dele  |
 
 ## Formato dos dados salvos
 
@@ -38,6 +39,14 @@ npx playwright install chromium
 npm test              # testes dos cálculos + teste do site no navegador
 npm run format        # formata com Prettier
 npm run lint          # procura erros comuns com ESLint
+npm run build:engine  # gera raceengine.js a partir de engine/ (depois de mexer no motor)
 ```
 
 A cada envio para o GitHub, o **GitHub Actions** (`.github/workflows/ci.yml`) confere a formatação, procura erros comuns (ESLint) e roda os testes. Se algo falhar, o commit fica com um X vermelho.
+
+## Licença e créditos
+
+O site é distribuído sob a **GPL-3.0-or-later** (veja `LICENSE`), porque a aba Race usa o motor de corrida do
+[Umalator](https://github.com/alpha123/uma-tools) ([uma-skill-tools](https://github.com/alpha123/uma-skill-tools), de alpha123),
+na adaptação ao Global do [uma-course-skill-ranker](https://github.com/thdabezt/uma-course-skill-ranker) (thdabezt).
+Os dados de skills e pistas do motor (`engine/data/`) vêm do Umalator Global; os demais dados de skills, cartas e imagens, do GameTora.

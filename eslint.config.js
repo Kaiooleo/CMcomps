@@ -73,6 +73,8 @@ module.exports = [
       "skills.js",
       "skillinfo.js",
       "courses.js",
+      "raceengine.js",
+      "engine/",
       "node_modules/",
     ],
   },
@@ -96,7 +98,7 @@ module.exports = [
   },
   {
     // testes: o código dentro de page.evaluate roda no navegador
-    files: ["tests/**/*.js", "eslint.config.js"],
+    files: ["tests/**/*.js", "tools/**/*.js", "eslint.config.js"],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: "commonjs",

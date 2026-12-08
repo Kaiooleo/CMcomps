@@ -5022,3 +5022,17 @@ button.skill {
   justify-items: start;
   padding: 12px 0;
 }
+.rwait {
+  padding: 24px 0;
+}
+.rdead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.rcredit {
+  margin: 10px 0 0;
+  font-size: 11px;
+}

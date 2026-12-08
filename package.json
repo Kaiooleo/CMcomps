@@ -4,15 +4,18 @@
   "description": "Times de Champions Meeting e League of Heroes de Uma Musume",
   "scripts": {
     "test": "npm run test:unit && npm run test:e2e",
-    "test:unit": "node --test tests/logic.test.js",
+    "test:unit": "node --test tests/logic.test.js tests/race.test.js",
     "test:e2e": "node --test --test-concurrency=1 tests/site.test.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "build:engine": "node tools/build-engine.js"
   },
   "devDependencies": {
     "eslint": "10.1.0",
     "playwright": "1.63.0",
-    "prettier": "3.8.1"
-  }
+    "prettier": "3.8.1",
+    "typescript": "6.0.2"
+  },
+  "license": "GPL-3.0-or-later"
 }

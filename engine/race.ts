@@ -1,0 +1,290 @@
+/**
+ * Ponte entre o site e o motor de corrida do Umalator (versão Global).
+ *
+ * Roda a mesma corrida várias vezes, com os sorteios do jogo (chance de skill pela Wit,
+ * ponto de ativação, variação de velocidade por trecho, modo descida, rushed, pace down
+ * atrás de um Front Runner de referência, spot struggle e Fully Charged), e resume:
+ * sobra de HP na conta do spurt, % de corridas com spurt completo, stamina necessária,
+ * tempo e uma corrida típica para o gráfico.
+ *
+ * Baseado em uma-skill-tools / uma-tools (alpha123) e na adaptação ao Global de
+ * uma-course-skill-ranker (thdabezt). GPL-3.0-or-later.
+ */
+import { RaceSolverBuilder } from './vendor/RaceSolverBuilder';
+import { registerCourses, registerSkills } from './vendor/data';
+import { GameHpPolicy, type HpPolicy, type HpStatus } from './vendor/HpPolicy';
+import { CourseHelpers, type CourseData, type Phase } from './vendor/CourseData';
+import type { HorseParameters } from './vendor/HorseTypes';
+import type { GroundCondition, Mood } from './vendor/RaceParameters';
+import type { RaceSolver, RaceState } from './vendor/RaceSolver';
+import { Perspective } from './vendor/RaceSolver';
+import { Rule30CARng, type PRNG } from './vendor/Random';
+
+declare const COURSE_DATA: Record<string, CourseData>;
+declare const SKILL_DATA: Record<string, any>;
+
+registerCourses(COURSE_DATA);
+registerSkills(SKILL_DATA);
+
+const DT = 1 / 15;
+const LAST_LEG: HpStatus = { phase: 2 as Phase, isPaceDown: false, isDownhillMode: false, isItidoriarasoi: false, isKakari: false };
+const STRATEGY: Record<string, string> = {
+  'Front Runner': 'Nige',
+  'Pace Chaser': 'Senkou',
+  'Late Surger': 'Sasi',
+  'End Closer': 'Oikomi',
+  Runaway: 'Oonige',
+};
+// posição suposta por estilo, para condições de colocação (9 corredoras, como no Umalator)
+const ORDER: Record<string, [number, number]> = {
+  Nige: [1, 1],
+  Oonige: [1, 1],
+  Senkou: [2, 4],
+  Sasi: [5, 9],
+  Oikomi: [5, 9],
+};
+const HP_COEF: Record<string, number> = { Nige: 0.95, Senkou: 0.89, Sasi: 1.0, Oikomi: 0.995, Oonige: 0.86 };
+
+/** HP real, guardando o saldo que o próprio jogo calcula ao decidir o spurt. */
+class TrackedHp implements HpPolicy {
+  w: GameHpPolicy;
+  balance = NaN;
+  full = false;
+  downhillSave = 0;
+  constructor(course: CourseData, ground: GroundCondition, rng: PRNG) {
+    this.w = new GameHpPolicy(course, ground, rng);
+  }
+  init(h: HorseParameters) {
+    this.w.init(h);
+  }
+  tick(s: RaceState, dt: number) {
+    if (s.isDownhillMode)
+      this.downhillSave +=
+        (this.w.hpPerSecond({ ...s, isDownhillMode: false } as any, s.currentSpeed) - this.w.hpPerSecond(s as any, s.currentSpeed)) * dt;
+    this.w.tick(s, dt);
+  }
+  remainingHp() {
+    return this.w.remainingHp();
+  }
+  hpRatioRemaining() {
+    return this.w.hpRatioRemaining();
+  }
+  recover(m: number) {
+    this.w.recover(m);
+  }
+  getLastSpurtPair(s: RaceState, max: number, bts2: number): [number, number] {
+    const d = this.w.distance;
+    const secs = (d - CourseHelpers.phaseStart(d, 2) - 60) / max;
+    this.balance = this.w.hp - this.w.hpPerSecond(LAST_LEG, max) * secs;
+    this.full = this.balance >= 0;
+    return this.w.getLastSpurtPair(s, max, bts2);
+  }
+}
+
+/** Conta o HP que a corrida pede (com o spurt inteiro), a partir de zero. */
+class RequiredHp implements HpPolicy {
+  w: GameHpPolicy;
+  constructor(course: CourseData, ground: GroundCondition, rng: PRNG) {
+    this.w = new GameHpPolicy(course, ground, rng);
+  }
+  get used() {
+    return -this.w.hp;
+  }
+  init(h: HorseParameters) {
+    this.w.init(h);
+    this.w.hp = 0;
+  }
+  tick(s: RaceState, dt: number) {
+    this.w.tick(s, dt);
+  }
+  remainingHp() {
+    return this.w.maxHp;
+  }
+  hpRatioRemaining() {
+    return 1;
+  }
+  recover(m: number) {
+    this.w.recover(m);
+  }
+  getLastSpurtPair(_s: RaceState, max: number, _b: number): [number, number] {
+    const d = this.w.distance;
+    this.w.hp -= this.w.hpPerSecond(LAST_LEG, max) * ((d - CourseHelpers.phaseStart(d, 2) - 60) / max);
+    return [-1, max];
+  }
+}
+
+export interface SimInput {
+  courseId: number;
+  /** 0 Firm, 1 Good, 2 Soft, 3 Heavy */
+  ground: number;
+  /** -2 (Awful) … 2 (Great) */
+  mood: number;
+  style: string;
+  /** números da tela: Speed, Stamina, Power, Guts, Wit */
+  st: number[];
+  /** letras S…G */
+  distApt: string;
+  surfApt: string;
+  styleApt: string;
+  skills: string[];
+  uniqueLv?: number;
+  samples?: number;
+  seed?: number;
+}
+
+const sorted = (a: number[]) => a.slice().sort((x, y) => x - y);
+const pct = (s: number[], p: number) => (s.length ? s[Math.min(s.length - 1, Math.max(0, Math.ceil(s.length * p) - 1))] : 0);
+const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+
+/** HP máximo → stamina da tela (desfaz a metade acima de 1200 e o mood). */
+function hpToStamina(strategy: string, hp: number, d: number, mood: number) {
+  let s = (1.25 * (hp - d)) / HP_COEF[strategy] / (1 + 0.02 * mood);
+  if (s > 1200) s = 1200 + (s - 1200) * 2;
+  return Math.max(0, Math.ceil(s));
+}
+
+export function simulate(o: SimInput) {
+  const n = o.samples ?? 200;
+  const strategy = STRATEGY[o.style] || 'Senkou';
+  const course = CourseHelpers.getCourse(o.courseId);
+  const d = course.distance;
+  const mood = o.mood as Mood;
+  const horse = {
+    speed: o.st[0] || 1,
+    stamina: o.st[1] || 1,
+    power: o.st[2] || 1,
+    guts: o.st[3] || 1,
+    wisdom: o.st[4] || 1,
+    strategy,
+    distanceAptitude: o.distApt,
+    surfaceAptitude: o.surfApt,
+    strategyAptitude: o.styleApt,
+    mood,
+  };
+  const seed = o.seed ?? 20260708;
+  const b0 = new RaceSolverBuilder(n)
+    .seed(seed, 0)
+    .course(o.courseId)
+    .ground((o.ground + 1) as GroundCondition)
+    .mood(mood)
+    .order(...ORDER[strategy])
+    .numUmas(9);
+  b0.horse(horse as any).otherHorse(horse as any);
+  const wisdomSeeds = new Map<string, [number, number]>();
+  const wrng = new Rule30CARng(seed, 0);
+  for (let i = 0; i < 20; ++i) wrng.pair();
+  const known = o.skills.filter((id) => id in SKILL_DATA);
+  for (const id of known) {
+    wisdomSeeds.set(id, wrng.pair());
+    const unique = SKILL_DATA[id].rarity >= 3 && SKILL_DATA[id].rarity <= 5;
+    b0.addSkill(id, Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
+  }
+  b0.withAsiwotameru();
+  b0.useDefaultPacer();
+  b0.withItidoriarasoi();
+  b0.withWisdomChecks(wisdomSeeds);
+  const b1 = b0.fork().hpPolicyFactory((c, p, r) => new RequiredHp(c, p.groundCondition, r));
+  b0.hpPolicyFactory((c, p, r) => new TrackedHp(c, p.groundCondition, r));
+
+  // skills que ativaram nesta corrida: id → [início, fim]
+  let acts = new Map<string, [number, number]>();
+  let flags = { kakari: false, downhill: false, charged: false, struggle: false };
+  b0.onSkillActivate((s: RaceSolver, id: string, p: Perspective) => {
+    if (p !== Perspective.Self) return;
+    if (id === 'kakari') flags.kakari = true;
+    else if (id === 'downhill') flags.downhill = true;
+    else if (id === 'asitame') flags.charged = true;
+    else if (id === 'itidoriarasoi') flags.struggle = true;
+    else if (!acts.has(id)) acts.set(id, [s.pos, -1]);
+  });
+  b0.onSkillDeactivate((s: RaceSolver, id: string, p: Perspective) => {
+    const a = p === Perspective.Self && acts.get(id);
+    if (a && a[1] < 0) a[1] = Math.min(s.pos, d);
+  });
+
+  const g0 = b0.build();
+  const g1 = b1.build();
+  const runs: any[] = [];
+  const required: number[] = [];
+  let maxHp = 0;
+  for (let i = 0; i < n; ++i) {
+    acts = new Map();
+    flags = { kakari: false, downhill: false, charged: false, struggle: false };
+    const s = g0.next().value as RaceSolver;
+    const hp = s.hp as TrackedHp;
+    const curve: number[][] = [[0, 0, 3]];
+    let next = d / 120;
+    let t2 = -1,
+      tTop = -1;
+    while (s.pos < d) {
+      s.step(DT);
+      if (t2 < 0 && s.phase >= 2) t2 = s.accumulatetime.t;
+      if (t2 >= 0 && tTop < 0 && s.currentSpeed >= s.lastSpurtSpeed - 0.01) tTop = s.accumulatetime.t - t2;
+      if (s.pos >= next) {
+        curve.push([Math.min(d, s.pos), hp.w.hp, s.currentSpeed]);
+        next += d / 120;
+      }
+    }
+    s.cleanup();
+    maxHp = hp.w.maxHp;
+    curve[0][1] = maxHp;
+    runs.push({
+      time: s.accumulatetime.t,
+      // HP que sobra na chegada com o spurt inteiro (como o Umalator): se faltou, o que faltou
+      balance: hp.full ? Math.min(hp.balance, hp.w.hp) : hp.balance,
+      full: hp.full,
+      hpEnd: hp.w.hp,
+      downhillSave: hp.downhillSave,
+      spurt: s.lastSpurtSpeed,
+      toTop: tTop,
+      acts,
+      ...flags,
+      curve,
+    });
+    const r = g1.next().value as RaceSolver;
+    while (r.pos < d) {
+      r.step(DT);
+      if (r.isLastSpurt) break;
+    }
+    required.push((r.hp as RequiredHp).used);
+  }
+
+  const bal = sorted(runs.map((r) => r.balance));
+  const times = sorted(runs.map((r) => r.time));
+  const req = sorted(required);
+  const median = pct(times, 0.5);
+  const typical = runs.reduce((a, b) => (Math.abs(b.time - median) < Math.abs(a.time - median) ? b : a));
+  const skillStats: Record<string, { rate: number; at: number; end: number }> = {};
+  for (const id of known) {
+    const hits = runs.map((r) => r.acts.get(id)).filter(Boolean) as [number, number][];
+    skillStats[id] = {
+      rate: hits.length / n,
+      at: hits.length ? pct(sorted(hits.map((h) => h[0])), 0.5) : -1,
+      end: hits.length ? pct(sorted(hits.map((h) => (h[1] < 0 ? d : h[1]))), 0.5) : -1,
+    };
+  }
+  const rate = (k: string) => runs.filter((r) => r[k]).length / n;
+  return {
+    samples: n,
+    maxHp,
+    balance: { median: pct(bal, 0.5), worst: pct(bal, 0.1), min: bal[0], max: bal[bal.length - 1] },
+    fullSpurt: rate('full'),
+    staminaFor: {
+      50: hpToStamina(strategy, pct(req, 0.5), d, o.mood),
+      80: hpToStamina(strategy, pct(req, 0.8), d, o.mood),
+      90: hpToStamina(strategy, pct(req, 0.9), d, o.mood),
+      100: hpToStamina(strategy, req[req.length - 1], d, o.mood),
+    },
+    time: { median, best: times[0], worst: times[times.length - 1] },
+    rushed: rate('kakari'),
+    downhill: rate('downhill'),
+    downhillSave: avg(runs.map((r) => r.downhillSave)),
+    charged: rate('charged'),
+    struggle: rate('struggle'),
+    spurt: typical.spurt,
+    toTop: typical.toTop,
+    skills: skillStats,
+    curve: typical.curve.map(([m, h, v]: number[]) => [Math.round(m), Math.round(h), Math.round(v * 100) / 100]),
+    typicalActs: [...typical.acts].map(([id, [a, b]]: [string, [number, number]]) => [id, Math.round(a), Math.round(b < 0 ? d : b)]),
+  };
+}
