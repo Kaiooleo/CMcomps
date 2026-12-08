@@ -208,8 +208,8 @@ const APT_NAMES = "Turf Dirt Sprint Mile Medium Long Front Pace Late End".split(
 function miniBuildHtml(t, course) {
   const v = t.vet && vetById(t.vet);
   const b = v ? v : t.plan;
-  if (!b || !(b.st.some(Boolean) || b.apt.some(Boolean) || b.sk.length))
-    return "";
+  // só aparece com algum status ou skill (o plano recém-criado já vem com as aptidões base)
+  if (!b || !(b.st.some(Boolean) || b.sk.length)) return "";
   const ai = [];
   if (course) {
     const su = ["Turf", "Dirt"].indexOf(course.su);

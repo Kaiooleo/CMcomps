@@ -203,9 +203,32 @@ async function renderShare(id) {
       const b = (t.vet && vetById(t.vet)) || t.plan;
       return b && (b.st.some(Boolean) || b.sk.length);
     });
+  // só entram as partes que alguma das 3 Umas preencheu (pais, affinity, deck)
+  const three = d.team.slice(0, 3);
+  const affOf = (t) =>
+    L.affinity(
+      charaIdOf(t.n),
+      t.p.map(charaIdOf),
+      window.CM_AFFINITY,
+      t.pw,
+      G1_SADDLES,
+    );
+  const hasPar = three.some((t) => t.n && t.p.some(Boolean));
+  const hasAff = three.some(
+    (t) => t.n && affOf(t).parts.some((x) => x.value !== null),
+  );
+  const hasDeck = three.some((t) => t.n && t.d.some(Boolean));
+  const chh =
+    200 +
+    (anyBuild ? 100 : 0) +
+    (hasPar ? 106 : 0) +
+    (hasAff ? 78 : 0) +
+    (hasDeck ? 146 : 0);
   const H =
-    (d.team.slice(L.TEAM_SIZE).some((t) => t.n) ? 932 : 840) +
-    (anyBuild ? 100 : 0);
+    216 +
+    Math.max(chh, 230) +
+    (d.team.slice(L.TEAM_SIZE).some((t) => t.n) ? 92 : 0) +
+    94;
   const cv = document.createElement("canvas");
   cv.width = W;
   cv.height = H;
@@ -300,7 +323,6 @@ async function renderShare(id) {
   };
   const withBuild = shareOpts.build && d.team.slice(0, 3).some(buildOf);
   const BH = withBuild ? 100 : 0;
-  const chh = 530 + BH;
   const sprite = withBuild ? await loadImg("img/ranks.webp") : null;
   const drawRank = (r, x, y, size) => {
     const i = rankIdx(r);
@@ -327,7 +349,7 @@ async function renderShare(id) {
     const t = d.team[k];
     const x = P + k * (cw + gap);
     const isStar = star && star === t;
-    rrect(ctx, x, cy, cw, chh, 22);
+    rrect(ctx, x, cy, cw, Math.max(chh, 230), 22);
     ctx.fillStyle = SH.panel;
     ctx.fill();
     ctx.strokeStyle = isStar
@@ -410,83 +432,83 @@ async function renderShare(id) {
       py += BH;
     } else if (withBuild) py += BH;
     // parents: P grande com os dois avós ao lado
-    ctx.fillStyle = SH.muted;
-    ctx.font = SH.font(700, 14);
-    ctx.fillText("PARENTS", ix, py);
-    py += 14;
-    const half = (cw - 44) / 2;
-    for (const [side, base] of [
-      [0, 0],
-      [1, 3],
-    ]) {
-      const px = ix + side * half;
-      const pName = t.p[base];
-      await slot(
-        ctx,
-        pName && CHAR.get(pName) && CHAR.get(pName).i,
-        px,
-        py,
-        72,
-        72,
-        36,
-      );
-      // ligação do parent aos dois avós, como no site
-      const gy = py + 24;
-      const c1 = px + 80 + 24;
-      const c2 = px + 80 + 54 + 24;
-      ctx.save();
-      ctx.strokeStyle = "rgba(147,167,184,0.6)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(px + 66, gy - 9);
-      ctx.lineTo(c2 - 6, gy - 9);
-      ctx.arcTo(c2, gy - 9, c2, gy - 3, 6);
-      ctx.lineTo(c2, gy);
-      ctx.moveTo(c1, gy - 9);
-      ctx.lineTo(c1, gy);
-      ctx.stroke();
-      ctx.restore();
-      for (const g2 of [1, 2]) {
-        const gName = t.p[base + g2];
+    if (hasPar && !t.p.some(Boolean)) py += 106;
+    else if (hasPar) {
+      ctx.fillStyle = SH.muted;
+      ctx.font = SH.font(700, 14);
+      ctx.fillText("PARENTS", ix, py);
+      py += 14;
+      const half = (cw - 44) / 2;
+      for (const [side, base] of [
+        [0, 0],
+        [1, 3],
+      ]) {
+        const px = ix + side * half;
+        const pName = t.p[base];
         await slot(
           ctx,
-          gName && CHAR.get(gName) && CHAR.get(gName).i,
-          px + 80 + (g2 - 1) * 54,
-          py + 24,
-          48,
-          48,
-          24,
+          pName && CHAR.get(pName) && CHAR.get(pName).i,
+          px,
+          py,
+          72,
+          72,
+          36,
         );
+        // ligação do parent aos dois avós, como no site
+        const gy = py + 24;
+        const c1 = px + 80 + 24;
+        const c2 = px + 80 + 54 + 24;
+        ctx.save();
+        ctx.strokeStyle = "rgba(147,167,184,0.6)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px + 66, gy - 9);
+        ctx.lineTo(c2 - 6, gy - 9);
+        ctx.arcTo(c2, gy - 9, c2, gy - 3, 6);
+        ctx.lineTo(c2, gy);
+        ctx.moveTo(c1, gy - 9);
+        ctx.lineTo(c1, gy);
+        ctx.stroke();
+        ctx.restore();
+        for (const g2 of [1, 2]) {
+          const gName = t.p[base + g2];
+          await slot(
+            ctx,
+            gName && CHAR.get(gName) && CHAR.get(gName).i,
+            px + 80 + (g2 - 1) * 54,
+            py + 24,
+            48,
+            48,
+            24,
+          );
+        }
       }
+      py += 92;
     }
     // affinity
-    const aff = L.affinity(
-      charaIdOf(t.n),
-      t.p.map(charaIdOf),
-      window.CM_AFFINITY,
-      t.pw,
-      G1_SADDLES,
-    );
+    const aff = affOf(t);
     const anyAff = aff.parts.some((p) => p.value !== null);
-    py += 92;
-    rrect(ctx, ix, py, cw - 44, 54, 14);
-    ctx.fillStyle = SH.panel2;
-    ctx.fill();
-    ctx.fillStyle = SH.muted;
-    ctx.font = SH.font(700, 14);
-    ctx.fillText("AFFINITY", ix + 16, py + 33);
-    ctx.textAlign = "right";
-    ctx.fillStyle = SH.fg;
-    ctx.font = SH.font(800, 30);
-    ctx.fillText(
-      anyAff ? `${aff.total} ${aff.mark}` : "–",
-      ix + cw - 44 - 16,
-      py + 38,
-    );
-    ctx.textAlign = "left";
+    if (hasAff && anyAff) {
+      rrect(ctx, ix, py, cw - 44, 54, 14);
+      ctx.fillStyle = SH.panel2;
+      ctx.fill();
+      ctx.fillStyle = SH.muted;
+      ctx.font = SH.font(700, 14);
+      ctx.fillText("AFFINITY", ix + 16, py + 33);
+      ctx.textAlign = "right";
+      ctx.fillStyle = SH.fg;
+      ctx.font = SH.font(800, 30);
+      ctx.fillText(
+        anyAff ? `${aff.total} ${aff.mark}` : "–",
+        ix + cw - 44 - 16,
+        py + 38,
+      );
+      ctx.textAlign = "left";
+    }
+    if (hasAff) py += 78;
 
-    // deck 3×2 com o limit break
-    py += 78;
+    // deck com o limit break (só as cartas escolhidas)
+    if (!hasDeck || !t.d.some(Boolean)) continue;
     ctx.fillStyle = SH.muted;
     ctx.font = SH.font(700, 14);
     ctx.fillText("DECK", ix, py);
@@ -498,6 +520,7 @@ async function renderShare(id) {
       const card = key && CARD.get(key);
       const dx = ix + j * (dw + 10);
       const borrowed = j === L.BORROWED_SLOT;
+      if (!key) continue;
       await slot(
         ctx,
         card && card.im,
@@ -520,7 +543,7 @@ async function renderShare(id) {
 
   // Umas extras: fileira pequena de ícones, com o WR de cada uma
   const extras = d.team.slice(L.TEAM_SIZE).filter((t) => t.n);
-  let ey = cy + chh;
+  let ey = cy + Math.max(chh, 230);
   if (extras.length) {
     ey += 28;
     ctx.fillStyle = SH.muted;
@@ -609,7 +632,293 @@ async function renderShare(id) {
   return cv;
 }
 
-const shareOpts = { build: true }; // o que entra na imagem
+/**
+ * Formato vertical (1080 de largura): uma Uma por faixa, melhor no celular.
+ * Mesmas partes do formato largo; só entra o que foi preenchido.
+ */
+async function renderShareTall(id) {
+  themeShare();
+  const cm = CM_BY_ID.get(id);
+  const d = record(id);
+  const W = 1080;
+  const P = 44;
+  const three = d.team.slice(0, 3);
+  const hasPar = three.some((t) => t.n && t.p.some(Boolean));
+  const hasDeck = three.some((t) => t.n && t.d.some(Boolean));
+  const buildOf = (t) => {
+    const v = t.vet && vetById(t.vet);
+    const b = v || t.plan;
+    return b && (b.st.some(Boolean) || b.sk.length) ? b : null;
+  };
+  const withBuild = shareOpts.build && three.some(buildOf);
+  // cada faixa: arte à esquerda; nome, pais e deck à direita; a build embaixo, se houver
+  const rowH = (t) => 216 + (withBuild && buildOf(t) ? 58 : 0);
+  const extras = d.team.slice(L.TEAM_SIZE).filter((t) => t.n);
+  const HEAD = 250;
+  const rowsH = three.reduce((a, t) => a + rowH(t), 0) + 2 * 18;
+  const H = HEAD + rowsH + (extras.length ? 100 : 0) + 110;
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext("2d");
+  try {
+    await document.fonts.ready;
+  } catch (_) {
+    /* sem fontes da web */
+  }
+  ctx.fillStyle = SH.bg;
+  ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(200, 100, 0, 200, 100, 600);
+  g.addColorStop(0, `rgba(${hexRgb(SH.accent)},0.10)`);
+  g.addColorStop(1, `rgba(${hexRgb(SH.accent)},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // cabeçalho: nome do PvP, pista em duas linhas e o resultado embaixo
+  ctx.fillStyle = SH.muted;
+  ctx.font = SH.font(700, 18);
+  ctx.fillText([cm.sc, cm.nm].filter(Boolean).join(" · ").toUpperCase(), P, 66);
+  ctx.fillStyle = isLoh(cm.id) ? SH.loh : SH.fg;
+  ctx.font = SH.font(800, 64);
+  ctx.fillText(cm.id, P, 132);
+  const name = getName();
+  if (name) {
+    const idW = ctx.measureText(cm.id).width;
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(600, 26);
+    ctx.fillText(`· ${name}`, P + idW + 16, 130);
+  }
+  ctx.fillStyle = SH.muted;
+  ctx.font = SH.font(500, 22);
+  ctx.fillText(
+    [cm.tr, cm.m ? cm.m + "m" : "", cm.su, distOf(cm), cm.dir]
+      .filter(Boolean)
+      .join(" · "),
+    P,
+    170,
+  );
+  ctx.fillText([cm.se, cm.we, cm.gr].filter(Boolean).join(" · "), P, 200);
+  const lohMode = isLoh(id);
+  const score = lohMode ? (d.rc ? L.lohWr(d) : 0) : L.ratingScore(d.rat);
+  const tot = lohMode
+    ? { wins: L.teamWins(d), races: d.rc || 0 }
+    : L.roundTotals(d.rat);
+  const badge = lohMode ? L.lohRank(d.ls) : d.pl;
+  ctx.textAlign = "right";
+  if (score) {
+    ctx.fillStyle = SH.fg;
+    ctx.font = SH.font(800, 56);
+    ctx.fillText(pct(score), W - P, 128);
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(600, 19);
+    ctx.fillText(`WR · ${tot.wins} / ${tot.races} wins`, W - P, 160);
+  }
+  ctx.textAlign = "left";
+  if (badge) {
+    ctx.font = SH.font(800, 24);
+    const w = ctx.measureText(badge).width + 32;
+    const x = W - P - w;
+    const y = score ? 178 : 92;
+    rrect(ctx, x, y, w, 44, 22);
+    ctx.fillStyle = lohMode
+      ? SH.tier[badge.split(" ")[0]] || SH.accent
+      : SH.place[d.pl] || SH.accent;
+    ctx.fill();
+    ctx.fillStyle = "#0b0f14";
+    ctx.textBaseline = "middle";
+    ctx.fillText(badge, x + 16, y + 23);
+    ctx.textBaseline = "alphabetic";
+  }
+
+  const star = isLoh(id)
+    ? d.ti && d.team.find((t) => t.n === d.ti)
+    : L.finalWinner(d, id);
+  const starColor = isLoh(id) ? SH.tier.Platinum : SH.place["1st"];
+  const starLabel = isLoh(id) ? "TITLE" : "WINNER";
+  const sprite = withBuild ? await loadImg("img/ranks.webp") : null;
+  const drawRank = (r, x, y, size) => {
+    const i = rankIdx(r);
+    if (!sprite || i < 0) return;
+    ctx.drawImage(
+      sprite,
+      (i % 10) * 50,
+      Math.floor(i / 10) * 50,
+      50,
+      50,
+      x,
+      y,
+      size,
+      size,
+    );
+  };
+  const total = L.pvpRaces(d, id);
+  let y = HEAD;
+  for (let k = 0; k < 3; k++) {
+    const t = d.team[k];
+    const RH = rowH(t);
+    if (k) y += rowH(d.team[k - 1]) + 18;
+    const isStar = star && star === t;
+    rrect(ctx, P, y, W - 2 * P, RH, 22);
+    ctx.fillStyle = SH.panel;
+    ctx.fill();
+    ctx.strokeStyle = isStar
+      ? starColor
+      : t.ro === "Debuffer"
+        ? SH.loh + "aa"
+        : SH.line;
+    ctx.lineWidth = isStar ? 4 : t.ro === "Debuffer" ? 2 : 1;
+    ctx.stroke();
+    const ix = P + 22;
+    if (!t.n) {
+      ctx.fillStyle = SH.faint;
+      ctx.font = SH.font(600, 22);
+      ctx.fillText(`Uma ${k + 1} — empty`, ix, y + 50);
+      continue;
+    }
+    const c = CHAR.get(t.n);
+    rrect(ctx, ix, y + 22, 172, 172, 16);
+    ctx.fillStyle = SH.panel2;
+    ctx.fill();
+    await drawArt(ctx, c && (c.s || c.i), ix, y + 22, 172, 172, 16, true);
+    if (isStar) starPill(ctx, starLabel, ix + 86, y + 186, starColor);
+    const tx = ix + 196;
+    const tw = W - 2 * P - 44 - 196;
+    ctx.fillStyle = SH.fg;
+    fitText(ctx, t.n, tx, y + 60, tw - 160, 30, 700, 16);
+    let chx = tx;
+    chx +=
+      chip(ctx, t.ro, chx, y + 80, t.ro === "Debuffer" ? SH.loh : SH.accent) +
+      8;
+    if (t.st) chip(ctx, t.st, chx, y + 80, SH.style[t.st] || SH.muted);
+    // WR à direita do nome
+    ctx.textAlign = "right";
+    ctx.fillStyle = SH.fg;
+    ctx.font = SH.font(800, 40);
+    ctx.fillText(umaWr(t, total), W - P - 22, y + 66);
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(600, 15);
+    ctx.fillText(
+      t.w != null ? `WR · ${t.w} / ${t.r || total}` : "WR",
+      W - P - 22,
+      y + 90,
+    );
+    ctx.textAlign = "left";
+    // affinity ao lado das tags
+    const aff = L.affinity(
+      charaIdOf(t.n),
+      t.p.map(charaIdOf),
+      window.CM_AFFINITY,
+      t.pw,
+      G1_SADDLES,
+    );
+    if (aff.parts.some((p) => p.value !== null)) {
+      ctx.font = SH.font(700, 14);
+      const ax = chx + (t.st ? ctx.measureText(t.st).width + 40 : 0);
+      ctx.fillStyle = SH.muted;
+      ctx.fillText("AFFINITY", ax, y + 101);
+      ctx.fillStyle = SH.fg;
+      ctx.font = SH.font(800, 22);
+      ctx.fillText(`${aff.total} ${aff.mark}`, ax + 80, y + 103);
+    }
+    // pais (P e os dois avós, duas vezes) e as cartas, à direita da arte
+    let x = tx;
+    const ry = y + 118;
+    if (hasPar && t.p.some(Boolean)) {
+      for (let j = 0; j < 6; j++) {
+        const nm = t.p[j];
+        const big = j === 0 || j === 3;
+        const sz = big ? 56 : 38;
+        await slot(
+          ctx,
+          nm && CHAR.get(nm) && CHAR.get(nm).i,
+          x,
+          ry + (big ? 6 : 24),
+          sz,
+          sz,
+          sz / 2,
+        );
+        x += sz + (j === 2 ? 18 : 4);
+      }
+      x += 16;
+    }
+    if (hasDeck)
+      for (const [key, j] of t.d
+        .map((key, j) => [key, j])
+        .filter(([key]) => key)) {
+        const card = CARD.get(key);
+        await slot(
+          ctx,
+          card && card.im,
+          x,
+          ry,
+          56,
+          56 * (4 / 3),
+          8,
+          j === L.BORROWED_SLOT ? "borrow" : "card",
+        );
+        x += 62;
+      }
+    // build embaixo: status com o rank
+    const b = withBuild && buildOf(t);
+    if (b) {
+      const py = y + 212;
+      const sw = (W - 2 * P - 44) / 5;
+      b.st.forEach((v, i) => {
+        const sx = ix + i * sw;
+        drawRank(L.statRank(v), sx, py, 30);
+        ctx.fillStyle = SH.fg;
+        ctx.font = SH.font(800, 22);
+        ctx.fillText(v ? String(v) : "–", sx + 36, py + 23);
+      });
+    }
+  }
+  let ey = HEAD + rowsH;
+  if (extras.length) {
+    ey += 24;
+    ctx.fillStyle = SH.muted;
+    ctx.font = SH.font(700, 14);
+    ctx.fillText("EXTRA UMAS", P, ey + 38);
+    let ex = P + 120;
+    for (const t of extras) {
+      const c = CHAR.get(t.n);
+      rrect(ctx, ex, ey, 64, 64, 14);
+      ctx.fillStyle = SH.panel2;
+      ctx.fill();
+      await drawArt(ctx, c && (c.s || c.i), ex, ey, 64, 64, 14, true);
+      ctx.fillStyle = SH.fg;
+      ctx.font = SH.font(800, 20);
+      ctx.fillText(umaWr(t, total), ex + 76, ey + 40);
+      ex += 76 + 90;
+    }
+    ey += 76;
+  }
+  // rodadas e endereço
+  const fy = ey + 58;
+  ctx.font = SH.font(600, 17);
+  let fx = P;
+  const labels = ["R1 D1", "R1 D2", "R2 D1", "R2 D2"];
+  if (!lohMode)
+    d.rat.forEach((r, k) => {
+      const p = L.parseRound(r);
+      if (!p) return;
+      const txt = `${labels[k]}  ${r}`;
+      ctx.fillStyle = SH.panel2;
+      const w = ctx.measureText(txt).width + 22;
+      rrect(ctx, fx, fy - 23, w, 34, 17);
+      ctx.fill();
+      ctx.fillStyle = SH.fg;
+      ctx.fillText(txt, fx + 11, fy);
+      fx += w + 8;
+    });
+  ctx.textAlign = "right";
+  ctx.fillStyle = SH.faint;
+  ctx.font = SH.font(600, 17);
+  ctx.fillText("kaiooleo.github.io/CMcomps", W - P, fy + 44);
+  ctx.textAlign = "left";
+  return cv;
+}
+
+const shareOpts = { build: true, tall: false }; // o que entra na imagem
 async function openShare(id) {
   const dlg = $("#share-dlg");
   const img = $("#share-img");
@@ -627,7 +936,18 @@ async function openShare(id) {
     shareOpts.build = cb.checked;
     openShare(id);
   };
-  const cv = await renderShare(id);
+  const fmt = $("#share-fmt");
+  fmt.querySelectorAll("[data-fmt]").forEach((b) => {
+    b.setAttribute(
+      "aria-pressed",
+      String((b.dataset.fmt === "tall") === shareOpts.tall),
+    );
+    b.onclick = () => {
+      shareOpts.tall = b.dataset.fmt === "tall";
+      openShare(id);
+    };
+  });
+  const cv = await (shareOpts.tall ? renderShareTall(id) : renderShare(id));
   const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
   img.src = URL.createObjectURL(blob);
   $("#share-msg").textContent = "";
