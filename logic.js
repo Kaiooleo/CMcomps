@@ -378,6 +378,7 @@
       lb: Array(SLOTS).fill(null), // limit break de cada carta: 0–4 (4 = MLB) ou null
       vet: null, // veteran ligada a essa Uma (id da lista de veterans)
       pf: Array.from({ length: SLOTS }, () => []), // sparks de cada pai/avó (ids de fator)
+      pw: Array(SLOTS).fill(null), // selas de vitória de cada pai/avó (null = desconhecido)
     };
   }
 
@@ -466,6 +467,14 @@
               .map((f) => Math.round(Number(f)))
               .filter((f) => Number.isFinite(f) && f > 0)
               .slice(0, 60),
+          ),
+          pw: fit(t.pw, SLOTS, null, (x) =>
+            Array.isArray(x)
+              ? x
+                  .map((f) => Math.round(Number(f)))
+                  .filter((f) => Number.isFinite(f) && f > 0)
+                  .slice(0, 300)
+              : null,
           ),
         };
       },
@@ -709,7 +718,8 @@
       style: 0, // 1 front … 4 end
       sk: [], // [[id da skill, nível]]
       fac: [], // ids dos fatores (chave × 100 + estrelas)
-      par: [], // pais e avós: [{ pos, card, n, fac }]
+      win: null, // selas de vitória (ids); null = desconhecido
+      par: [], // pais e avós: [{ pos, card, n, fac, win }]
       deck: [], // [[id da carta, LB]]
       score: 0,
       scen: 0,
@@ -736,6 +746,7 @@
       .map((x) => [Math.round(+x[0]), clampInt(x[1], 1, 6, 1)])
       .slice(0, 80);
     b.fac = intList(v.fac, 60);
+    b.win = Array.isArray(v.win) ? intList(v.win, 300) : null;
     b.par = (Array.isArray(v.par) ? v.par : [])
       .filter((p) => p && typeof p === "object")
       .map((p) => ({
@@ -743,6 +754,7 @@
         card: Number.isFinite(+p.card) && +p.card > 0 ? +p.card : null,
         n: typeof p.n === "string" && p.n ? p.n.slice(0, 80) : null,
         fac: intList(p.fac, 60),
+        win: Array.isArray(p.win) ? intList(p.win, 300) : null,
       }))
       .slice(0, 6);
     b.deck = (Array.isArray(v.deck) ? v.deck : [])
@@ -799,11 +811,13 @@
       style: x.running_style,
       sk: (x.skill_array || []).map((s) => [s.skill_id, s.level]),
       fac: facs(x.factor_info_array),
+      win: x.win_saddle_id_array || [],
       par: (x.succession_chara_array || []).map((p) => ({
         pos: p.position_id,
         card: p.card_id,
         n: nameOf(p.card_id),
         fac: facs(p.factor_info_array),
+        win: p.win_saddle_id_array || [],
       })),
       deck: (x.support_card_list || [])
         .slice()
@@ -902,6 +916,14 @@
     { label: "Uma · P2 · GP2.2", ids: [-1, 3, 5] },
   ];
 
+  const RACE_G1_BONUS = 3; // por G1 em comum (G2/G3 não contam desde o 2º aniversário)
+  const RACE_PAIRS = [
+    [0, 1, "G1s · P1 · GP1.1"],
+    [0, 2, "G1s · P1 · GP1.2"],
+    [3, 4, "G1s · P2 · GP2.1"],
+    [3, 5, "G1s · P2 · GP2.2"],
+  ];
+
   /** △ abaixo de 51, ○ de 51 a 150, ◎ a partir de 151. */
   function affinityMark(total) {
     return total >= 151 ? "◎" : total >= 51 ? "○" : "△";
@@ -930,7 +952,7 @@
    * `main` e `parents` são ids de personagem (ou null quando vazio).
    * Cada segmento vem com `value: null` se falta alguém nele.
    */
-  function affinity(main, parents, aff) {
+  function affinity(main, parents, aff, wins = null, g1 = null) {
     const who = (i) => (i < 0 ? main : parents[i]);
     const parts = AFF_SEGMENTS.map((s) => {
       const chars = s.ids.map(who);
@@ -940,6 +962,23 @@
         value: aff && chars.every(Boolean) ? affinityOf(chars, aff) : null,
       };
     });
+    // bônus de corrida: cada G1 vencida pelo parent e pelo avô dele soma RACE_G1_BONUS
+    if (wins && g1) {
+      for (const [pa, gp, label] of RACE_PAIRS) {
+        const a = wins[pa],
+          b = wins[gp];
+        if (!parents[pa] || !parents[gp] || !a || !b) continue;
+        const sb = new Set(b);
+        const shared = [...new Set(a)].filter((x) => g1.has(x) && sb.has(x));
+        parts.push({
+          label,
+          ids: [pa, gp],
+          race: true,
+          shared: shared.length,
+          value: shared.length * RACE_G1_BONUS,
+        });
+      }
+    }
     const total = parts.reduce((a, p) => a + (p.value || 0), 0);
     return { total, mark: affinityMark(total), parts };
   }

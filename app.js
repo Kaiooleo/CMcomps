@@ -1950,7 +1950,8 @@
           (v) =>
             change(() => {
               t.p[j] = v;
-              t.pf[j] = []; // personagem escolhida à mão: sparks desconhecidos
+              t.pf[j] = []; // personagem escolhida à mão: sparks e vitórias desconhecidos
+              t.pw[j] = null;
             }),
           score,
           // como no jogo (contando qualquer versão da personagem):
@@ -2047,12 +2048,14 @@
       charaIdOf(t.n),
       t.p.map(charaIdOf),
       window.CM_AFFINITY,
+      t.pw,
+      G1_SADDLES,
     );
     const any = a.parts.some((p) => p.value !== null);
     const rows = a.parts
       .map(
         (p) =>
-          `<li class="${p.value === null ? "off" : ""}"><span>${esc(p.label)}</span><b class="num">${p.value ?? "—"}</b></li>`,
+          `<li class="${p.value === null ? "off" : ""} ${p.race ? "race" : ""}"><span>${esc(p.label)}${p.race ? ` <small>(${p.shared} shared)</small>` : ""}</span><b class="num">${p.value ?? "—"}</b></li>`,
       )
       .join("");
     return `<section class="affinity" aria-label="Affinity">
@@ -2063,6 +2066,7 @@
 
   /* ---------- veteran ligada à Uma do PvP e sparks dos pais ---------- */
   const POS_SLOT = { 10: 0, 11: 1, 12: 2, 20: 3, 21: 4, 22: 5 };
+  const G1_SADDLES = new Set(window.CM_G1_SADDLES || []);
   function linkVet(t, v) {
     t.vet = v.id;
     if (v.n) t.n = v.n;
@@ -2075,11 +2079,13 @@
       if (v.par.length) {
         t.p = Array(6).fill(null);
         t.pf = Array.from({ length: 6 }, () => []);
+        t.pw = Array(6).fill(null);
         for (const p of v.par) {
           const j = POS_SLOT[p.pos];
           if (j == null) continue;
           t.p[j] = p.n;
           t.pf[j] = p.fac.slice();
+          t.pw[j] = p.win ? p.win.slice() : null;
         }
       }
       if (v.deck.length) {
@@ -2095,11 +2101,13 @@
   function useVetAsParent(t, j, v) {
     t.p[j] = vetTitle(v);
     t.pf[j] = v.fac.slice();
+    t.pw[j] = v.win ? v.win.slice() : null;
     for (const p of v.par) {
       if (p.pos !== 10 && p.pos !== 20) continue;
       const g = j + (p.pos === 10 ? 1 : 2);
       t.p[g] = p.n;
       t.pf[g] = p.fac.slice();
+      t.pw[g] = p.win ? p.win.slice() : null;
     }
   }
   const APT_SHORT = [
