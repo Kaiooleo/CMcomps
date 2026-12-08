@@ -2030,8 +2030,21 @@
   const hintSel = (attr, id, hint) =>
     `<select ${attr}="${id}" aria-label="Hint level">${HINT_LABELS.map((h, i) => `<option value="${i}" ${hint === i ? "selected" : ""}>${h}</option>`).join("")}</select>`;
   /** Evoluções da versão da Uma: skill base → skill evoluída. */
+  // skills mostradas: só as do Global (padrão) ou todas (base do JP)
+  const SKILL_SRC_KEY = "cmcomps:skillsrc";
+  let skillSrc = "global";
+  try {
+    if (localStorage.getItem(SKILL_SRC_KEY) === "all") skillSrc = "all";
+  } catch {
+    /* sem localStorage */
+  }
+  const skillOk = (id) => skillSrc === "all" || !(SKILLS[id] && SKILLS[id][5]);
   const evoOf = (t) =>
-    new Map((window.CM_EVO || {})[CARD_OF_NAME.get(t.n)] || []);
+    new Map(
+      ((window.CM_EVO || {})[CARD_OF_NAME.get(t.n)] || []).filter(
+        ([base, to]) => skillOk(base) && skillOk(to),
+      ),
+    );
   /** Janela com as condições de uma evolução, como o "!" do jogo. */
   function evoPopup(anchor, from, to) {
     document.querySelector(".evopop")?.remove();
@@ -2113,6 +2126,7 @@
       <div class="papts">${apts}</div>
       <div class="pskhead">
         <div class="pq"><input type="search" id="plan-q" placeholder="Add a skill…" autocomplete="off" aria-label="Search skills"><ul class="pres" hidden></ul></div>
+        <div class="seg psrc" role="group" aria-label="Skills shown"><button type="button" class="tog" data-src="global" aria-pressed="${skillSrc === "global"}">Global</button><button type="button" class="tog" data-src="all" aria-pressed="${skillSrc === "all"}">All (JP)</button></div>
         <label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label>
       </div>
       <ol class="pskills">${uniqueRow(t)}${p.sk.map((x) => planRowHtml(p, x, evo)).join("") || '<li class="muted pnone">No skills yet.</li>'}</ol>
@@ -2162,6 +2176,17 @@
       sel.addEventListener("change", () => {
         const row = p.sk.find(([id]) => id === +sel.dataset.whint);
         if (row) row[2] = +sel.value;
+        redraw();
+      }),
+    );
+    box.querySelectorAll("[data-src]").forEach((b) =>
+      b.addEventListener("click", () => {
+        skillSrc = b.dataset.src;
+        try {
+          localStorage.setItem(SKILL_SRC_KEY, skillSrc);
+        } catch {
+          /* sem localStorage */
+        }
         redraw();
       }),
     );
@@ -2222,7 +2247,10 @@
             `<li><button type="button" class="skill sk-evo" data-add="${base}" data-evolve="1">${esc(skillName(to))} <small class="muted">from ${esc(skillName(base))} · ${SKILLS[base][3]} SP</small></button></li>`,
         );
       const hits = SKILL_LIST.filter(
-        ([id, x]) => !have.has(id) && skillName(id).toLowerCase().includes(s),
+        ([id]) =>
+          !have.has(id) &&
+          skillOk(id) &&
+          skillName(id).toLowerCase().includes(s),
       )
         .sort((a, b) => b[1][1] - a[1][1] || a[1][0].localeCompare(b[1][0]))
         .slice(0, 10 - evoHits.length);
