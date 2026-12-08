@@ -774,7 +774,6 @@
   }
 
   let vetSkillQ = "";
-  let vetSparkKind = "blue";
   function viewVet(id) {
     setNav("vets");
     pickerPvp = null;
@@ -810,18 +809,7 @@
           `<span class="skill ${skillClass(sid)}">${esc(skillName(sid))}${skillRarity(sid) >= 3 && skillRarity(sid) <= 5 ? ` <small>Lv</small>${uniqueLevel(sid, lv)}` : ""}<button type="button" data-skrm="${sid}" aria-label="Remove ${esc(skillName(sid))}">✕</button></span>`,
       )
       .join("");
-    const sparkKinds = [
-      ["blue", "Blue"],
-      ["pink", "Pink"],
-      ["green", "Green"],
-      ["white", "White"],
-    ];
-    const ownSparks = v.fac
-      .map(
-        (fid) =>
-          `<span class="sparkw">${sparkChip(fid)}<button type="button" data-facrm="${fid}" aria-label="Remove spark">✕</button></span>`,
-      )
-      .join("");
+    const ownSparks = v.fac.map((fid) => sparkChip(fid)).join("");
     const posName = { 10: "Parent 1", 20: "Parent 2" };
     const parents = v.par.length
       ? [10, 20]
@@ -839,7 +827,7 @@
               .join("")}</div>`;
           })
           .join("")
-      : '<p class="note">No parents saved. Importing from JSON fills them in; editing them by hand comes with the parents bank.</p>';
+      : "";
     const totals = sparkTotals(v);
     const deck = v.deck.length
       ? `<div class="deck vdeck">${v.deck
@@ -878,23 +866,18 @@
       <div class="sugg" id="sk-sugg"></div>
     </div>
   </section>
-  <section class="panel">
+  ${
+    // sparks, pais e deck só existem nas importadas (JSON); à mão é só a build da ace
+    v.fac.length || v.par.length
+      ? `<section class="panel">
     <div class="label">Sparks</div>
-    <div class="sparks own">${ownSparks || '<span class="muted">No sparks yet.</span>'}</div>
-    <div class="vadd">
-      <div class="seg">${sparkKinds.map(([k, t]) => `<button type="button" class="tog" data-spk="${k}" aria-pressed="${vetSparkKind === k}">${t}</button>`).join("")}</div>
-      <div class="sugg spsugg" id="sp-sugg"></div>
-    </div>
+    <div class="sparks own">${ownSparks || '<span class="muted">No sparks.</span>'}</div>
     ${totals.length ? `<div class="label sub">Blue and pink in the lineage</div><div class="sparks">${totals.map(([k, n]) => `<span class="spark sp-${L.factorKind(k)}">${esc(factorName(k))} <b>${n}★</b></span>`).join("")}</div>` : ""}
-  </section>
-  <section class="panel">
-    <div class="label">Parents</div>
-    ${parents}
-  </section>
-  <section class="panel">
-    <div class="label">Deck used in training</div>
-    ${deck}
-  </section>
+  </section>`
+      : ""
+  }
+  ${v.par.length ? `<section class="panel"><div class="label">Parents</div>${parents}</section>` : ""}
+  ${v.deck.length ? `<section class="panel"><div class="label">Deck used in training</div>${deck}</section>` : ""}
   <section class="panel">
     <div class="label">Note</div>
     <textarea id="vet-note" rows="3" maxlength="500" placeholder="Where it was used, what worked…">${esc(v.note)}</textarea>
@@ -965,14 +948,6 @@
         }),
       ),
     );
-    document.querySelectorAll("[data-facrm]").forEach((b) =>
-      b.addEventListener("click", () =>
-        keep(() => {
-          const i = v.fac.indexOf(+b.dataset.facrm);
-          if (i >= 0) v.fac.splice(i, 1);
-        }, true),
-      ),
-    );
     $("#vet-del").addEventListener("click", () => {
       if (!confirm(`Delete this veteran (${vetTitle(v)})?`)) return;
       VETS = VETS.filter((x) => x.id !== v.id);
@@ -1022,68 +997,6 @@
       renderSkillSugg();
     });
     renderSkillSugg();
-
-    // sparks: escolhe o tipo, depois o fator e as estrelas
-    const renderSparkSugg = () => {
-      const box = $("#sp-sugg");
-      let keys;
-      if (vetSparkKind === "green") {
-        keys = v.card ? [v.card] : [];
-      } else {
-        keys = Object.keys(FACTORS)
-          .map(Number)
-          .filter((k) => {
-            const kind = L.factorKind(k);
-            return vetSparkKind === "white"
-              ? kind === "race" || kind === "skill" || kind === "scenario"
-              : kind === vetSparkKind;
-          });
-      }
-      const white = vetSparkKind === "white";
-      box.innerHTML =
-        (white
-          ? `<input type="search" id="sp-q" placeholder="Search a white spark (race, skill or scenario)" autocomplete="off">`
-          : "") +
-        `<div class="sprows" id="sp-rows"></div>` +
-        (vetSparkKind === "green" && !keys.length
-          ? '<span class="muted">Choose the Uma first.</span>'
-          : "");
-      const rows = (q) => {
-        const list = keys
-          .filter((k) => !q || factorName(k).toLowerCase().includes(q))
-          .slice(0, white ? 8 : 20);
-        $("#sp-rows").innerHTML = list
-          .map(
-            (k) =>
-              `<div class="sprow"><span class="spark sp-${L.factorKind(k)}">${esc(factorName(k))}</span>${[1, 2, 3].map((st) => `<button type="button" class="tog" data-spadd="${k * 100 + st}">${stars(st)}</button>`).join("")}</div>`,
-          )
-          .join("");
-        $("#sp-rows")
-          .querySelectorAll("[data-spadd]")
-          .forEach((b) =>
-            b.addEventListener("click", () =>
-              keep(() => v.fac.push(+b.dataset.spadd), true),
-            ),
-          );
-      };
-      if (white) {
-        $("#sp-q").addEventListener("input", (e) =>
-          rows(e.target.value.trim().toLowerCase()),
-        );
-        rows("~"); // começa vazio até digitar
-        $("#sp-rows").innerHTML = "";
-      } else rows("");
-    };
-    document.querySelectorAll("[data-spk]").forEach((b) =>
-      b.addEventListener("click", () => {
-        vetSparkKind = b.dataset.spk;
-        document
-          .querySelectorAll("[data-spk]")
-          .forEach((x) => x.setAttribute("aria-pressed", x === b));
-        renderSparkSugg();
-      }),
-    );
-    renderSparkSugg();
   }
 
   /* ---------- Resumo ---------- */
@@ -2297,7 +2210,7 @@
     if (vets) {
       fil.innerHTML =
         (kind === "char"
-          ? `<button type="button" class="tog" data-mode="chars" aria-pressed="true">Characters</button><button type="button" class="tog" data-mode="vets" aria-pressed="false">My veterans (${VETS.length})</button>`
+          ? `<button type="button" class="tog" data-mode="chars" aria-pressed="true">Characters</button><button type="button" class="tog" data-mode="vets" aria-pressed="false">My veterans (${VETS.filter((v) => v.fac.length || v.par.length).length})</button>`
           : "") +
         (vets.base
           ? `<button type="button" class="tog" data-same aria-pressed="true">Only ${esc(L.baseName(vets.base))}</button>`
@@ -2417,8 +2330,11 @@
   /** Lista de veterans no seletor (ligar à Uma do PvP ou usar como parent). */
   function renderVetPicker(q, list) {
     const base = picker.vets.base ? L.baseName(picker.vets.base) : null;
+    // como parent só servem as importadas (têm sparks e os próprios pais)
+    const asParent = picker.kind === "char";
     const rows = VETS.filter(
       (v) =>
+        (!asParent || v.fac.length || v.par.length) &&
         (!pickerState.sameOnly || !base || L.baseName(vetTitle(v)) === base) &&
         (!q ||
           vetTitle(v).toLowerCase().includes(q) ||
@@ -2447,7 +2363,7 @@
       });
     list.innerHTML = rows.length
       ? rows.join("")
-      : `<p class="empty">${VETS.length ? "No veteran matches." : "No veterans yet. Add them in the Veterans tab."}</p>`;
+      : `<p class="empty">${VETS.length ? "No veteran matches." : "No veterans yet. Add them in the Veterans tab."}${asParent ? " Only veterans imported from the game JSON can be parents." : ""}</p>`;
     list.querySelectorAll("[data-vid]").forEach((b) =>
       b.addEventListener("click", () => {
         const v = vetById(b.dataset.vid);
