@@ -2,6 +2,8 @@
 const COURSES = window.CM_COURSES || [];
 /** Dados da pista do PvP (curvas, retas, subidas), se o Umalator tiver. */
 function courseData(cm) {
+  // Race lab: o traçado escolhido (id do curso)
+  if (cm && cm.cid) return COURSES.find((c) => c[8] === cm.cid) || null;
   if (!cm || !cm.tr || !cm.m) return null;
   const su = cm.su === "Dirt" ? 2 : 1;
   const m = COURSES.filter(
@@ -24,7 +26,7 @@ function raceInput(t, b, cm) {
   return {
     dist: cm.m,
     surface: cm.su,
-    ground: raceGround || cm.gr,
+    ground: (!cm.lab && raceGround) || cm.gr,
     style: t.st,
     st: b.st,
     distApt: dIdx >= 0 ? b.apt[dIdx + 2] || 7 : 7,
@@ -80,11 +82,17 @@ function engineInput(t, b, cm) {
   );
   const u = uniqueOf(t);
   if (u && !ids.includes(u)) ids.unshift(u);
+  const WEATHER = { Sunny: 1, Cloudy: 2, Rain: 3, Rainy: 3, Snow: 4, Snowy: 4 };
+  const SEASON = { Spring: 1, Summer: 2, Autumn: 3, Fall: 3, Winter: 4 };
   return {
     courseId: cd[8],
+    weather: WEATHER[cm.we] || 1,
+    season: SEASON[cm.se] || 1,
     ground: Math.max(
       0,
-      ["Firm", "Good", "Soft", "Heavy"].indexOf(raceGround || cm.gr),
+      ["Firm", "Good", "Soft", "Heavy"].indexOf(
+        (!cm.lab && raceGround) || cm.gr,
+      ),
     ),
     mood: Math.round((L.MOODS[hpMood][1] - 1) / 0.02),
     style: t.st || "Pace Chaser",
@@ -231,9 +239,12 @@ function raceTabHtml(t) {
   const b = buildOfT(t);
   if (!cm || !cm.m) return "";
   if (!b)
-    return `<div class="racetab rempty"><p class="muted">Link a veteran or plan a build to test it on this course.</p><button type="button" class="btn primary" data-goplan>Plan a build</button></div>`;
+    return cm.lab
+      ? '<div class="racetab rempty"><p class="muted">Fill in the stats to run the race.</p></div>'
+      : `<div class="racetab rempty"><p class="muted">Link a veteran or plan a build to test it on this course.</p><button type="button" class="btn primary" data-goplan>Plan a build</button></div>`;
   raceT = t;
   const cd = courseData(cm);
+  const lab = !!cm.lab; // Race lab: pista e condições vêm do painel da página
   const redraw = () => {
     const w = document.querySelector('.ctab[data-tab="race"]:not([hidden])');
     if (w && raceT === t) w.innerHTML = raceTabHtml(t);
@@ -244,7 +255,7 @@ function raceTabHtml(t) {
   const inp = engineInput(t, b, cm);
   const r = inp && engineRun(inp, redraw);
   // build para comparar
-  const team = pickerPvpId ? record(pickerPvpId).team : [];
+  const team = pickerPvpId && !lab ? record(pickerPvpId).team : [];
   const planB = t.vet && t.plan && t.plan.st.some(Boolean) ? t.plan : null;
   const opts = [
     ["c:copy", "Edited copy of this build"],
@@ -292,10 +303,11 @@ function raceTabHtml(t) {
   const grounds = ["Firm", "Good", "Soft", "Heavy"];
   const head = `<div class="rhead">
       <label>Mood <select data-mood>${L.MOODS.map(([n], i) => `<option value="${i}" ${i === hpMood ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-      <label>Ground <select data-ground>${grounds.map((g) => `<option ${(raceGround || cm.gr) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>
+      ${lab ? "" : `<label>Ground <select data-ground>${grounds.map((g) => `<option ${(raceGround || cm.gr) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>`}
       <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
       <small class="muted">${esc(t.st || "Pace Chaser")} · ${esc(courseLine(cm))}</small>
+      ${lab ? "" : '<button type="button" class="btn sm" data-tolab>Open in Race lab</button>'}
     </div>`;
   if (!cd)
     return `<div class="racetab">${head}<p class="muted">No course data for ${esc(cm.tr || "this track")} yet.</p></div>`;

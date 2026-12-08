@@ -13,7 +13,7 @@ const dir = path.join(root, "src", "app");
   const header = fs.readFileSync(path.join(dir, "_header.txt"), "utf8");
   const parts = fs
     .readdirSync(dir)
-    .filter((f) => /^\d+-.*\.js$/.test(f))
+    .filter((f) => /^\d+[a-z]?-.*\.js$/.test(f))
     .sort()
     .map((f) =>
       fs

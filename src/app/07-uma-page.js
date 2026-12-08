@@ -53,34 +53,7 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
     if (redraw) rerender();
   };
   bindPlan(card, t, save);
-  card.addEventListener("change", (e) => {
-    const el = e.target;
-    if (el.matches("[data-mood]")) {
-      hpMood = +el.value;
-      try {
-        localStorage.setItem(MOOD_KEY, hpMood);
-      } catch {
-        /* sem localStorage */
-      }
-    } else if (el.matches("[data-ground]")) raceGround = el.value;
-    else if (el.matches("[data-cmp]")) raceCmp = el.value;
-    else if (el.matches("[data-rview]")) raceView = el.value;
-    else if (el.matches("[data-cst]") && raceCopy)
-      raceCopy.st[+el.dataset.cst] = Math.max(
-        1,
-        Math.min(2000, +el.value || 1),
-      );
-    else if (el.matches("[data-ulv]")) {
-      uniqueLv = t.ulv = +el.value;
-      save();
-      try {
-        localStorage.setItem("cmcomps:uniquelv", uniqueLv);
-      } catch {
-        /* sem localStorage */
-      }
-    } else return;
-    refreshHp(card, t);
-  });
+  bindRaceEvents(card, t, save);
   if (cardTab === "race") refreshHp(card, t);
   const spBox = card.querySelector(".lsparks");
   if (spBox) {
@@ -258,56 +231,6 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
     }),
   );
   card.addEventListener("click", (e) => {
-    const skb = e.target.closest("[data-skid]");
-    if (skb) {
-      const box = card.querySelector(".rskinfo");
-      if (box) {
-        const same = !box.hidden && box.dataset.id === skb.dataset.skid;
-        box.hidden = same;
-        box.dataset.id = skb.dataset.skid;
-        if (!same) box.innerHTML = skillDetailHtml(+skb.dataset.skid);
-      }
-      return;
-    }
-    if (raceCopy && e.target.closest("[data-crm]")) {
-      const id = +e.target.closest("[data-crm]").dataset.crm;
-      raceCopy.sk = raceCopy.sk.filter(([x]) => x !== id);
-      refreshHp(card, t);
-      return;
-    }
-    if (raceCopy && e.target.closest("[data-creset]")) {
-      raceCopy = null;
-      refreshHp(card, t);
-      return;
-    }
-    if (raceCopy && e.target.closest("[data-cadd]")) {
-      const c = raceCopy;
-      const blockedBy = (id) =>
-        c.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
-      openSkillPicker(t, {
-        add: (id, ev) => {
-          if (blockedBy(id)) return;
-          const had = c.sk.find(([x]) => x === id);
-          if (had) {
-            if (ev) had[3] = 1;
-            return;
-          }
-          const pre = L.skillPrereq(id, SKILLS);
-          c.sk = c.sk.filter(([x]) => x !== pre);
-          c.sk.push([id, 0, 0, ev ? 1 : 0]);
-        },
-        remove: (id) => (c.sk = c.sk.filter(([x]) => x !== id)),
-        blockedBy,
-        list: () => c.sk,
-        done: () => refreshHp(card, t),
-      });
-      return;
-    }
-    if (e.target.closest("[data-skclose]")) {
-      const box = card.querySelector(".rskinfo");
-      if (box) box.hidden = true;
-      return;
-    }
     if (e.target.closest("[data-goplan]")) {
       cardTab = "build";
       change(() => (t.plan = t.plan || newPlan(t)));
@@ -531,4 +454,96 @@ function runnerVetHtml(t) {
     <div class="label rvhead"><span>Veteran${v.nick ? ` · ${esc(v.nick)}` : ""}</span><span><a class="btn" href="#vet-${esc(v.id)}">Open</a><button type="button" class="btn" data-vact="link">Change</button><button type="button" class="btn" data-vact="unlink">Unlink</button></span></div>
     ${buildSummaryHtml(v.st, v.apt, v.sk)}
   </div>`;
+}
+
+/**
+ * Controles da aba Race (mood, terreno, nível da única, compare, cópia editável,
+ * detalhes da skill e "Open in Race lab"); valem na página da Uma e no Race lab.
+ */
+function bindRaceEvents(card, t, persist) {
+  card.addEventListener("change", (e) => {
+    const el = e.target;
+    if (!el.closest(".racetab")) return;
+    if (el.matches("[data-mood]")) {
+      hpMood = +el.value;
+      try {
+        localStorage.setItem(MOOD_KEY, hpMood);
+      } catch {
+        /* sem localStorage */
+      }
+    } else if (el.matches("[data-ground]")) raceGround = el.value;
+    else if (el.matches("[data-cmp]")) raceCmp = el.value;
+    else if (el.matches("[data-rview]")) raceView = el.value;
+    else if (el.matches("[data-cst]") && raceCopy)
+      raceCopy.st[+el.dataset.cst] = Math.max(
+        1,
+        Math.min(2000, +el.value || 1),
+      );
+    else if (el.matches("[data-ulv]")) {
+      uniqueLv = t.ulv = +el.value;
+      persist();
+      try {
+        localStorage.setItem("cmcomps:uniquelv", uniqueLv);
+      } catch {
+        /* sem localStorage */
+      }
+    } else return;
+    refreshHp(card, t);
+  });
+  card.addEventListener("click", (e) => {
+    const skb = e.target.closest("[data-skid]");
+    if (skb) {
+      const box = card.querySelector(".rskinfo");
+      if (box) {
+        const same = !box.hidden && box.dataset.id === skb.dataset.skid;
+        box.hidden = same;
+        box.dataset.id = skb.dataset.skid;
+        if (!same) box.innerHTML = skillDetailHtml(+skb.dataset.skid);
+      }
+      return;
+    }
+    if (raceCopy && e.target.closest("[data-crm]")) {
+      const id = +e.target.closest("[data-crm]").dataset.crm;
+      raceCopy.sk = raceCopy.sk.filter(([x]) => x !== id);
+      refreshHp(card, t);
+      return;
+    }
+    if (raceCopy && e.target.closest("[data-creset]")) {
+      raceCopy = null;
+      refreshHp(card, t);
+      return;
+    }
+    if (raceCopy && e.target.closest("[data-cadd]")) {
+      const c = raceCopy;
+      const blockedBy = (id) =>
+        c.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
+      openSkillPicker(t, {
+        add: (id, ev) => {
+          if (blockedBy(id)) return;
+          const had = c.sk.find(([x]) => x === id);
+          if (had) {
+            if (ev) had[3] = 1;
+            return;
+          }
+          const pre = L.skillPrereq(id, SKILLS);
+          c.sk = c.sk.filter(([x]) => x !== pre);
+          c.sk.push([id, 0, 0, ev ? 1 : 0]);
+        },
+        remove: (id) => (c.sk = c.sk.filter(([x]) => x !== id)),
+        blockedBy,
+        list: () => c.sk,
+        done: () => refreshHp(card, t),
+      });
+      return;
+    }
+    if (e.target.closest("[data-skclose]")) {
+      const box = card.querySelector(".rskinfo");
+      if (box) box.hidden = true;
+      return;
+    }
+    if (e.target.closest("[data-tolab]")) {
+      openInLab(t, buildOfT(t), pickerPvp);
+      return;
+    }
+  });
 }

@@ -155,6 +155,8 @@ function simulate(o) {
         .course(o.courseId)
         .ground((o.ground + 1))
         .mood(mood)
+        .weather((o.weather || 1))
+        .season((o.season || 1))
         .order(...ORDER[strategy])
         .numUmas(9);
     b0.horse(horse).otherHorse(horse);
@@ -341,6 +343,8 @@ function skillGain(o, id, samples = 100) {
             .course(o.courseId)
             .ground((o.ground + 1))
             .mood(mood)
+            .weather((o.weather || 1))
+            .season((o.season || 1))
             .order(...ORDER[strategy])
             .numUmas(9);
         b.horse(horse).otherHorse(horse);

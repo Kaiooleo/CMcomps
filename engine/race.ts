@@ -119,6 +119,10 @@ export interface SimInput {
   ground: number;
   /** -2 (Awful) … 2 (Great) */
   mood: number;
+  /** 1 Sunny, 2 Cloudy, 3 Rainy, 4 Snowy (condições de algumas skills) */
+  weather?: number;
+  /** 1 Spring, 2 Summer, 3 Autumn, 4 Winter */
+  season?: number;
   style: string;
   /** números da tela: Speed, Stamina, Power, Guts, Wit */
   st: number[];
@@ -176,6 +180,8 @@ export function simulate(o: SimInput) {
     .course(o.courseId)
     .ground((o.ground + 1) as GroundCondition)
     .mood(mood)
+    .weather((o.weather || 1) as any)
+    .season((o.season || 1) as any)
     .order(...ORDER[strategy])
     .numUmas(9);
   b0.horse(horse as any).otherHorse(horse as any);
@@ -356,6 +362,8 @@ export function skillGain(o: SimInput, id: string, samples = 100) {
       .course(o.courseId)
       .ground((o.ground + 1) as GroundCondition)
       .mood(mood)
+      .weather((o.weather || 1) as any)
+      .season((o.season || 1) as any)
       .order(...ORDER[strategy])
       .numUmas(9);
     b.horse(horse as any).otherHorse(horse as any);
