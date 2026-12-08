@@ -3435,3 +3435,97 @@ button.skill {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+.pskills .puniq small {
+  justify-self: end;
+}
+
+/* sparks dos pais, escolhidos à mão (azul, rosa e verde) */
+.lsparks .rvhead {
+  margin-top: 4px;
+}
+.spgrid {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.spgrid[hidden] {
+  display: none;
+}
+.sprow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "who green" "blue pink";
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.sprow .spwho {
+  grid-area: who;
+}
+.sprow .sp-blue {
+  grid-area: blue;
+}
+.sprow .sp-pink {
+  grid-area: pink;
+}
+.sprow .sp-green {
+  grid-area: green;
+  justify-self: end;
+}
+.spwho {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.spwho .av {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.spwho .av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.spwho > span:last-child {
+  display: grid;
+  min-width: 0;
+  font-size: 13px;
+}
+.spwho b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spwho small {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.spf {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.spf select {
+  min-width: 0;
+  padding: 3px 2px;
+  font-size: 12px;
+}
+.spf select:first-child {
+  flex: 1;
+}
+.spf small {
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+}

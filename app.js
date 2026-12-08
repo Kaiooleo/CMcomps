@@ -63,6 +63,7 @@
   }
   // a lista detalhada fica aberta/fechada entre uma tela e outra
   let rbOpen = false;
+  let sparkEdit = false; // editor de sparks dos pais aberto
   function rbListHtml(t) {
     const r = deckRb(t);
     if (!r) return "";
@@ -1661,6 +1662,42 @@
       if (redraw) rerender();
     };
     bindPlan(card, t, save);
+    const spBox = card.querySelector(".lsparks");
+    if (spBox) {
+      spBox.querySelector(".spedit").addEventListener("click", () => {
+        sparkEdit = !sparkEdit;
+        rerender();
+      });
+      spBox.querySelectorAll("[data-skey]").forEach((sel) =>
+        sel.addEventListener("change", () =>
+          change(() => {
+            const j = +sel.dataset.skey,
+              kind = sel.dataset.kind;
+            const cur = sparkOf(t, j, kind);
+            setSpark(
+              t,
+              j,
+              kind,
+              +sel.value,
+              sel.value ? (cur ? cur.stars : 1) : 0,
+            );
+          }),
+        ),
+      );
+      spBox.querySelectorAll("[data-sst]").forEach((sel) =>
+        sel.addEventListener("change", () =>
+          change(() => {
+            const j = +sel.dataset.sst,
+              kind = sel.dataset.kind;
+            const key =
+              kind === "green"
+                ? greenKeyOf(t.p[j])
+                : (sparkOf(t, j, kind) || {}).key;
+            if (key) setSpark(t, j, kind, key, +sel.value);
+          }),
+        ),
+      );
+    }
     const pickUma = () => {
       // Umas mais usadas no top do JP (LoH) aparecem primeiro, com o uso em %
       const m = META[pickerPvpId];
@@ -1929,6 +1966,12 @@
   const SKILL_LIST = Object.entries(SKILLS)
     .map(([id, x]) => [+id, x])
     .filter(([id, x]) => x[3] > 0 && !/×$/.test(x[0]) && id < 1000000);
+  // única de cada versão: nome da skill (rarity 3–5) → id
+  const UNIQUE_ID = new Map(
+    Object.entries(SKILLS)
+      .filter(([id, x]) => x[1] >= 3 && x[1] <= 5 && +id < 900000)
+      .map(([id, x]) => [x[0], +id]),
+  );
   function newPlan(t) {
     const card = CARD_OF_NAME.get(t.n);
     const base =
@@ -1953,6 +1996,12 @@
       <b class="num spc" title="${cost < full ? `${full} SP without discount` : ""}">${cost}<small> SP</small></b>
       <button type="button" class="x" data-rmsk="${id}" aria-label="Remove ${esc(skillName(id))}">×</button>
     </li>`;
+  }
+  function uniqueRow(t) {
+    const card = CARD_OF_NAME.get(t.n);
+    const id = card && UNIQUE_ID.get(UNIQUE_BY_CARD[card]);
+    if (!id) return "";
+    return `<li class="puniq"><span class="skill sk-uniq">${esc(skillName(id))}</span><small class="muted">Unique skill</small><b class="num spc">0<small> SP</small></b><span></span></li>`;
   }
   function planHtml(t) {
     const p = t.plan;
@@ -1983,7 +2032,7 @@
         <div class="pq"><input type="search" id="plan-q" placeholder="Add a skill…" autocomplete="off" aria-label="Search skills"><ul class="pres" hidden></ul></div>
         <label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label>
       </div>
-      <ol class="pskills">${p.sk.map((x) => planRowHtml(p, x)).join("") || '<li class="muted pnone">No skills yet. A gold skill brings its white version along.</li>'}</ol>
+      <ol class="pskills">${uniqueRow(t)}${p.sk.map((x) => planRowHtml(p, x)).join("") || '<li class="muted pnone">No skills yet. A gold skill brings its white version along.</li>'}</ol>
       <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span></div>
     </div>`;
   }
@@ -2072,9 +2121,33 @@
     });
   }
   /** Soma dos sparks azuis e rosas dos pais e avós + únicos e brancos. */
+  const BLUE_KEYS = [1, 2, 3, 4, 5];
+  const PINK_KEYS = [11, 12, 31, 32, 33, 34, 21, 22, 23, 24];
+  /** Carta (versão) de um parent, para o spark verde (a única dele). */
+  const greenKeyOf = (name) =>
+    name
+      ? CARD_OF_NAME.get(name) || CARD_OF_NAME.get(L.baseName(name)) || null
+      : null;
+  /** Spark de um tipo (blue/pink/green) num parent: { key, stars } ou null. */
+  function sparkOf(t, j, kind) {
+    for (const id of (t.pf && t.pf[j]) || []) {
+      const f = L.splitFactor(id);
+      if (L.factorKind(f.key) === kind) return f;
+    }
+    return null;
+  }
+  /** Troca o spark de um tipo num parent, mantendo os outros (brancos, corridas…). */
+  function setSpark(t, j, kind, key, st) {
+    const rest = (t.pf[j] || []).filter(
+      (id) => L.factorKind(L.splitFactor(id).key) !== kind,
+    );
+    t.pf[j] = key && st ? [...rest, key * 100 + st] : rest;
+  }
+  /** Soma dos sparks azuis e rosas dos pais e avós + únicos e brancos (e o editor deles). */
   function lineageSparksHtml(t) {
     const all = (t.pf || []).flat();
-    if (!all.length) return "";
+    const filled = [0, 1, 2, 3, 4, 5].filter((j) => t.p[j]);
+    if (!filled.length) return "";
     const by = new Map();
     let greens = 0,
       whites = 0;
@@ -2093,7 +2166,26 @@
           `<span class="spark sp-${L.factorKind(key)}">${esc(factorName(key))} <b>${n}★</b></span>`,
       )
       .join("");
-    return `<div class="lsparks"><div class="label">Sparks from parents</div><div class="sparks">${chips}${greens ? `<span class="spark sp-green">Unique <b>${greens}★</b></span>` : ""}${whites ? `<span class="spark sp-skill">${whites} white sparks</span>` : ""}</div></div>`;
+    const starSel = (j, kind, f) =>
+      `<select data-sst="${j}" data-kind="${kind}" aria-label="${kind} stars" ${kind !== "green" && !f ? "disabled" : ""}>${[0, 1, 2, 3].map((n) => `<option value="${n}" ${(f ? f.stars : 0) === n ? "selected" : ""}>${n ? "★".repeat(n) : "–"}</option>`).join("")}</select>`;
+    const typeSel = (j, kind, keys, f) =>
+      `<select data-skey="${j}" data-kind="${kind}" aria-label="${kind} spark">${["", ...keys].map((k) => `<option value="${k}" ${(f ? f.key : "") === k ? "selected" : ""}>${k ? esc(FACTORS[k]) : "–"}</option>`).join("")}</select>`;
+    const rows = filled
+      .map((j) => {
+        const blue = sparkOf(t, j, "blue"),
+          pink = sparkOf(t, j, "pink"),
+          green = sparkOf(t, j, "green");
+        return `<div class="sprow">
+          <span class="spwho"><span class="av">${charImg(t.p[j])}</span><span><small class="muted">${PAR[j]}</small><b>${esc(t.p[j])}</b></span></span>
+          <span class="spf sp-blue">${typeSel(j, "blue", BLUE_KEYS, blue)}${starSel(j, "blue", blue)}</span>
+          <span class="spf sp-pink">${typeSel(j, "pink", PINK_KEYS, pink)}${starSel(j, "pink", pink)}</span>
+          <span class="spf sp-green" ${greenKeyOf(t.p[j]) ? "" : 'title="Unknown version"'}><small>Unique</small>${starSel(j, "green", green)}</span>
+        </div>`;
+      })
+      .join("");
+    return `<div class="lsparks"><div class="label rvhead"><span>Sparks from parents</span><button type="button" class="btn spedit" aria-expanded="${sparkEdit}">${sparkEdit ? "Done" : "Edit sparks"}</button></div>
+      <div class="sparks">${chips}${greens ? `<span class="spark sp-green">Unique <b>${greens}★</b></span>` : ""}${whites ? `<span class="spark sp-skill">${whites} white sparks</span>` : ""}${all.length ? "" : '<span class="muted">No sparks yet. Pick a veteran as parent, or set the blue, pink and green ones.</span>'}</div>
+      <div class="spgrid" ${sparkEdit ? "" : "hidden"}>${rows}</div></div>`;
   }
 
   function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
