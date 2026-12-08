@@ -5000,12 +5000,17 @@ button.skill {
 .coimg {
   margin: 0;
 }
+.coimg a {
+  display: block;
+  padding: 12px;
+  border-radius: 12px;
+  background: #2f3133;
+}
 .coimg img {
   display: block;
   width: 100%;
-  max-width: 900px;
+  max-width: 760px;
   margin: 0 auto;
-  border-radius: 10px;
 }
 .coimg figcaption {
   margin-top: 4px;

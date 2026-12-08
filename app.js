@@ -2234,7 +2234,7 @@
   }
   /* ---------- gráfico da pista, no estilo do Umalator ---------- */
   const COURSE_IMG = (cd) =>
-    `https://media.gametora.com/umamusume/racetrack/history/pre_2_5th_anni/full/en/${cd[9]}/${cd[8]}.png`;
+    `https://media.gametora.com/umamusume/racetrack/history/pre_2_5th_anni/simple/en/${cd[9]}/${cd[8]}.png`;
   /** Números das curvas como no jogo: contando da chegada para trás, a última é a 4. */
   const cornerNums = (cd) =>
     cd[5].map((_, i) => 4 - ((cd[5].length - 1 - i) % 4));
@@ -2292,7 +2292,7 @@
     const slopes = cd[7]
       .map(
         ([s0, len, sl]) =>
-          `<span class="cc-sl ${sl > 0 ? "up" : "down"}" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="${sl > 0 ? "Uphill" : "Downhill"} ${sl / 10000}% · ${s0}–${s0 + len}m"><b>${sl > 0 ? "↗" : "↘"} ${Math.abs(sl / 10000)}%</b></span>`,
+          `<span class="cc-sl ${sl > 0 ? "up" : "down"}" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="${sl > 0 ? "Uphill" : "Downhill"} ${sl / 10000}% · ${s0}–${s0 + len}m"><b>${sl > 0 ? "↗" : "↘"}</b></span>`,
       )
       .join("");
     const nums = cornerNums(cd);
