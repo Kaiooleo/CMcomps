@@ -4063,3 +4063,41 @@ button.skill {
     padding: 8px 4px;
   }
 }
+
+/* card resumido: linha da build */
+.umacard .mbuild {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.umacard .mstats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+.umacard .mstats span {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 12px;
+}
+.umacard .mstats .rkimg {
+  width: 20px;
+  height: 20px;
+}
+.umacard .mapts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.umacard .mapt {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.umacard .mapt .rkimg {
+  width: 18px;
+  height: 18px;
+}

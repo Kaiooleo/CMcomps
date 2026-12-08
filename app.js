@@ -482,6 +482,41 @@
         .map(([n, why]) => [n, why.replace("Used in", "Chosen in")]),
     );
 
+  /**
+   * Linha "build" do card resumido (veteran ligada ou build planejada): status com rank,
+   * as aptidões que contam na pista (terreno, distância, estilo) e o número de skills.
+   */
+  const STYLE_APT = {
+    Runaway: 6,
+    "Front Runner": 6,
+    "Pace Chaser": 7,
+    "Late Surger": 8,
+    "End Closer": 9,
+  };
+  const APT_NAMES =
+    "Turf Dirt Sprint Mile Medium Long Front Pace Late End".split(" ");
+  function miniBuildHtml(t, course) {
+    const v = t.vet && vetById(t.vet);
+    const b = v ? v : t.plan;
+    if (!b || !(b.st.some(Boolean) || b.apt.some(Boolean) || b.sk.length))
+      return "";
+    const ai = [];
+    if (course) {
+      const su = ["Turf", "Dirt"].indexOf(course.su);
+      const di = ["Sprint", "Mile", "Medium", "Long"].indexOf(distOf(course));
+      if (su >= 0) ai.push(su);
+      if (di >= 0) ai.push(di + 2);
+    }
+    if (STYLE_APT[t.st] != null) ai.push(STYLE_APT[t.st]);
+    const apts = ai
+      .map(
+        (i) =>
+          `<span class="mapt"><small>${APT_NAMES[i]}</small>${aptIcon(b.apt[i]) || "–"}</span>`,
+      )
+      .join("");
+    return `<span class="label">Build</span><span class="mbuild"><span class="mstats">${b.st.map((x) => `<span>${rankHtml(x)}<b class="num">${x || "–"}</b></span>`).join("")}</span><span class="mapts">${apts}<small class="muted">${b.sk.length} skills</small></span></span>`;
+  }
+
   /** Card resumido de uma opção, no estilo da página do CM; clicar abre a build. */
   function tourCardHtml(id, t, k, clashes) {
     const href = `#opt-${esc(id)}-${k}`;
@@ -504,7 +539,7 @@
       <span class="wrbox"><span class="label">Race Bonus</span><b class="num">${rb ? rb.total + "%" : "–"}</b></span>
     </span>
     <span class="minis">
-      <span class="label">Parents</span>${parentsSummary(t.p)}
+      ${miniBuildHtml(t, RACE_BY_ID.get(id))}<span class="label">Parents</span>${parentsSummary(t.p)}
       <span class="label">Deck</span><span class="mrow deckrow">${mini(t.d, cardImg, L.BORROWED_SLOT)}</span>
     </span>
   </a>`;
@@ -1332,7 +1367,7 @@
       <span class="wrbox"><span class="label">WR</span><b class="num">${umaWr(t, total)}</b><small>${t.w != null ? `${t.w} / ${t.r || total || "?"} wins` : t.r ? `${t.r} races` : "no wins"}</small></span>
     </span>
     <span class="minis">
-      <span class="label">Parents</span>${parentsSummary(t.p)}
+      ${miniBuildHtml(t, CM_BY_ID.get(cmId))}<span class="label">Parents</span>${parentsSummary(t.p)}
       <span class="label">Deck</span><span class="mrow deckrow">${mini(t.d, cardImg, L.BORROWED_SLOT)}</span>
     </span>
   </a>`;
