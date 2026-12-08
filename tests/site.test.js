@@ -304,7 +304,22 @@ test("Share gera a imagem do time do PvP", async () => {
     await im.decode();
     return [im.naturalWidth, im.naturalHeight];
   });
-  assert.deepEqual(size, [1600, 840]);
+  // time vazio: só o cabeçalho e os 3 cards, sem pais, affinity e deck
+  assert.deepEqual(size, [1600, 540]);
+  // formato vertical
+  await page.click('[data-fmt="tall"]');
+  await page.waitForFunction(
+    () => document.querySelector('[data-fmt="tall"]').ariaPressed === "true",
+  );
+  await page.waitForFunction(() =>
+    document.querySelector("#share-img").getAttribute("src"),
+  );
+  const tall = await page.evaluate(async () => {
+    const im = document.querySelector("#share-img");
+    await im.decode();
+    return im.naturalWidth;
+  });
+  assert.equal(tall, 1080);
   assert.deepEqual(errors, []);
   await context.close();
 });
