@@ -2066,7 +2066,9 @@
 
   /* ---------- veteran ligada à Uma do PvP e sparks dos pais ---------- */
   const POS_SLOT = { 10: 0, 11: 1, 12: 2, 20: 3, 21: 4, 22: 5 };
-  const G1_SADDLES = new Set(window.CM_G1_SADDLES || []);
+  const G1_SADDLES = new Map(
+    Object.entries(window.CM_G1_SADDLES || {}).map(([k, g]) => [+k, g]),
+  );
   function linkVet(t, v) {
     t.vet = v.id;
     if (v.n) t.n = v.n;

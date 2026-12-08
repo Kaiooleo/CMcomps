@@ -916,12 +916,13 @@
     { label: "Uma · P2 · GP2.2", ids: [-1, 3, 5] },
   ];
 
-  const RACE_G1_BONUS = 3; // por G1 em comum (G2/G3 não contam desde o 2º aniversário)
+  const RACE_G1_BONUS = 3; // por G1 em comum (G2, G3 e títulos não contam)
   const RACE_PAIRS = [
     [0, 1, "G1s · P1 · GP1.1"],
     [0, 2, "G1s · P1 · GP1.2"],
     [3, 4, "G1s · P2 · GP2.1"],
     [3, 5, "G1s · P2 · GP2.2"],
+    [0, 3, "G1s · P1 · P2"],
   ];
 
   /** △ abaixo de 51, ○ de 51 a 150, ◎ a partir de 151. */
@@ -962,14 +963,17 @@
         value: aff && chars.every(Boolean) ? affinityOf(chars, aff) : null,
       };
     });
-    // bônus de corrida: cada G1 vencida pelo parent e pelo avô dele soma RACE_G1_BONUS
+    // bônus de corrida: cada G1 (por grupo de corrida) vencida pelos dois do par soma
+    // RACE_G1_BONUS; g1 = Map(id da sela → grupo), só selas de G1
     if (wins && g1) {
+      const groups = (w) =>
+        new Set(w.filter((x) => g1.has(x)).map((x) => g1.get(x)));
       for (const [pa, gp, label] of RACE_PAIRS) {
         const a = wins[pa],
           b = wins[gp];
         if (!parents[pa] || !parents[gp] || !a || !b) continue;
-        const sb = new Set(b);
-        const shared = [...new Set(a)].filter((x) => g1.has(x) && sb.has(x));
+        const gb = groups(b);
+        const shared = [...groups(a)].filter((x) => gb.has(x));
         parts.push({
           label,
           ids: [pa, gp],

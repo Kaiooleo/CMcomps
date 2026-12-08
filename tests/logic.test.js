@@ -701,19 +701,25 @@ test("veterans: importa do JSON do jogo, normaliza e junta sem duplicar", () => 
   assert.equal(again.vets[0].id, "v1");
 });
 
-test("affinity: bônus de G1 em comum entre parent e avô (3 por G1)", () => {
-  const g1 = new Set([10, 11, 12]);
-  const wins = [[10, 11, 12, 42], [10, 11, 42], [99], [10], null, [10]];
+test("affinity: bônus de G1 em comum (3 por G1, pelo grupo da corrida)", () => {
+  // 10 e 31 são G1; 158 é outra sela da mesma G1 que 31 (mesmo grupo 43); 42 não é G1
+  const g1 = new Map([
+    [10, 10],
+    [11, 11],
+    [31, 43],
+    [158, 43],
+  ]);
+  const wins = [[10, 11, 31, 42], [10, 158, 42], [99], [10, 158], null, [10]];
   const a = L.affinity(1, [2, 3, 4, 5, 6, 7], null, wins, g1);
   const race = a.parts.filter((p) => p.race);
-  // P1·GP1.1: 10 e 11 (42 é G2) = 6; P1·GP1.2: nenhuma = 0; P2·GP2.1 sem dado; P2·GP2.2: 10 = 3
   assert.deepEqual(
     race.map((p) => [p.label, p.value]),
     [
-      ["G1s · P1 · GP1.1", 6],
+      ["G1s · P1 · GP1.1", 6], // 10 e a JBC (31 ≡ 158)
       ["G1s · P1 · GP1.2", 0],
       ["G1s · P2 · GP2.2", 3],
+      ["G1s · P1 · P2", 6],
     ],
   );
-  assert.equal(a.total, 9);
+  assert.equal(a.total, 15);
 });
