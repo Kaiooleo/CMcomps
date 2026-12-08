@@ -3275,3 +3275,76 @@ button.skill {
   padding: 1px 6px;
   font-size: 11px;
 }
+
+/* editor de veteran: pais e avós à mão, vitórias em G1 */
+.vp.vacant {
+  border-style: dashed;
+}
+.vp > .av {
+  padding: 0;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  overflow: hidden;
+  cursor: pointer;
+}
+.vp:not(.vacant) > .av {
+  border-style: solid;
+}
+.vp > .av .plus {
+  color: var(--muted);
+  font-size: 20px;
+}
+.linkbtn {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.linkbtn.danger {
+  color: var(--loh);
+}
+.g1d {
+  margin-top: 8px;
+}
+.g1d summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.g1list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.g1list .tog {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+.sptarget {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sptarget .label {
+  margin: 0;
+}
+.sptarget select {
+  min-width: 200px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
