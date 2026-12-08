@@ -2460,14 +2460,14 @@
     for (const [id0, , , ev] of b.sk) {
       const id = ev && evo.get(id0) ? evo.get(id0) : id0;
       const s = SKILLS[id] || SKILLS[id - 800000];
-      if (!s || Math.floor(s[2] / 10) !== 2002) continue;
-      if (skillMisfit(id, t)) continue;
-      // valor real da skill (GameTora); a única herdada recupera um nível a menos
+      if (!s || skillMisfit(id, t)) continue;
+      // valor real da skill (GameTora, Global); a única herdada tem o valor próprio
       const H = window.CM_SKILL_HEAL || {};
       const inh = id >= 900000 && id < 1000000;
       const val = inh
-        ? { 950: 750, 750: 550, 550: 350, 350: 150 }[H[id - 800000]] || 150
-        : H[id] || (s[1] === 2 ? 550 : s[1] >= 3 ? 350 : 150);
+        ? (window.CM_SKILL_HEAL_INH || {})[id - 800000] || 0
+        : H[id] || 0;
+      if (!val) continue;
       const frac = val / 10000;
       out.push([skillSpot(id, cm.m, cd) ?? cm.m / 2, frac, id]);
     }
