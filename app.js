@@ -2224,7 +2224,97 @@
       10,
     ],
   ];
-  const skPick = { q: "", sort: "game", f: {} };
+  const SKP_KEY = "cmcomps:skillfilters";
+  const skPick = { q: "", sort: "game", f: {}, course: false, deck: false };
+  try {
+    const sv = JSON.parse(localStorage.getItem(SKP_KEY) || "null");
+    if (sv) {
+      skPick.sort = sv.sort || "game";
+      skPick.course = !!sv.course;
+      skPick.deck = !!sv.deck;
+      for (const [k, v] of Object.entries(sv.f || {})) skPick.f[k] = new Set(v);
+    }
+  } catch {
+    /* sem localStorage */
+  }
+  const saveSkPick = () => {
+    try {
+      localStorage.setItem(
+        SKP_KEY,
+        JSON.stringify({
+          sort: skPick.sort,
+          course: skPick.course,
+          deck: skPick.deck,
+          f: Object.fromEntries(
+            Object.entries(skPick.f).map(([k, v]) => [k, [...v]]),
+          ),
+        }),
+      );
+    } catch {
+      /* sem localStorage */
+    }
+  };
+  /** Índices (estilo 0–3, distância 0–3, terreno 0–1) da pista do PvP e do estilo da Uma. */
+  function courseIdx(t) {
+    const c = pickerPvp || {};
+    const sty = {
+      Runaway: 0,
+      "Front Runner": 0,
+      "Pace Chaser": 1,
+      "Late Surger": 2,
+      "End Closer": 3,
+    }[t.st];
+    return {
+      sty: sty ?? -1,
+      dis: ["Sprint", "Mile", "Medium", "Long"].indexOf(distOf(c)),
+      sur: ["Turf", "Dirt"].indexOf(c.su),
+    };
+  }
+  /**
+   * Skill que não ativa nesta pista: exige estilo, distância ou terreno
+   * e nenhum bate com o da Uma (null se ativa ou não dá para saber).
+   */
+  function skillMisfit(id, t) {
+    const bits = skillInfo(id)[0];
+    if (!bits) return null;
+    const ci = courseIdx(t);
+    const why = [];
+    for (const [k, off, n, label] of [
+      ["sty", 0, 4, "style"],
+      ["dis", 4, 4, "distance"],
+      ["sur", 8, 2, "surface"],
+    ]) {
+      const mask = ((1 << n) - 1) << off;
+      if (!(bits & mask) || ci[k] < 0) continue;
+      if (!(bits & (1 << (off + ci[k])))) why.push(label);
+    }
+    return why.length ? why : null;
+  }
+  /** Únicas herdadas que os pais e avós podem passar: id da herdada → quem passa. */
+  function parentInherited(t) {
+    const m = new Map();
+    (t.p || []).forEach((n, j) => {
+      if (!n) return;
+      const card = CARD_OF_NAME.get(n) || CARD_OF_NAME.get(L.baseName(n));
+      const u = card && (window.CM_UNIQUE_SKILL || {})[card];
+      if (u && !m.has(u + 800000)) m.set(u + 800000, PAR[j]);
+    });
+    return m;
+  }
+  /** Skills que as cartas do deck dão (dicas e eventos): id → nomes das cartas. */
+  function deckSkills(t) {
+    const m = new Map();
+    for (const key of t.d || []) {
+      const c = key && CARD.get(key);
+      const cs = c && (window.CM_CARD_SKILLS || {})[c.id];
+      if (!cs) continue;
+      for (const id of [...cs[0], ...cs[1]]) {
+        if (!m.has(id)) m.set(id, []);
+        if (!m.get(id).includes(c.n)) m.get(id).push(c.n);
+      }
+    }
+    return m;
+  }
   const skRar = (id) => {
     const r = skillRarity(id);
     return r === 6 ? 3 : id >= 900000 && id < 1000000 ? 2 : r === 2 ? 1 : 0;
@@ -2244,6 +2334,8 @@
       document.body.append(dlg);
     }
     const evo = evoOf(t);
+    const parInh = parentInherited(t);
+    const deckSk = deckSkills(t);
     // o que dá para escolher: skills compráveis (filtro Global/All) e as evoluções da Uma
     const pool = [
       ...SKILL_LIST.filter(([id]) => skillOk(id)).map(([id]) => [
@@ -2279,7 +2371,11 @@
       <div class="skpfil">
         ${SKF.map(([k, l, names]) => `<div class="skpg"><span class="label">${l}</span><div>${chips(k, names)}</div></div>`).join("")}
         <div class="skpg skpeff"><span class="label">Effect</span><div>${effs.map((e) => `<button type="button" class="tog" data-skf="eff" data-v="${e}" aria-pressed="${!!(skPick.f.eff && skPick.f.eff.has(e))}">${effIcon(e)}</button>`).join("")}</div></div>
-        <div class="seg psrc" role="group" aria-label="Skills shown"><button type="button" class="tog" data-src="global" aria-pressed="${skillSrc === "global"}">Global</button><button type="button" class="tog" data-src="all" aria-pressed="${skillSrc === "all"}">All (JP)</button></div>
+        <div class="skpg skpquick"><span class="label">Show</span><div>
+          <button type="button" class="tog" data-skq="course" aria-pressed="${skPick.course}" ${pickerPvp ? "" : "disabled"}>This course</button>
+          <button type="button" class="tog" data-skq="deck" aria-pressed="${skPick.deck}" ${deckSk.size ? "" : 'disabled title="No cards in the deck"'}>From deck</button>
+          <span class="seg psrc" role="group" aria-label="Skills shown"><button type="button" class="tog" data-src="global" aria-pressed="${skillSrc === "global"}">Global</button><button type="button" class="tog" data-src="all" aria-pressed="${skillSrc === "all"}">All (JP)</button></span>
+        </div></div>
       </div>
       <div class="skplist" id="skp-list"></div>`;
     $("#skp-sort").value = skPick.sort;
@@ -2292,6 +2388,8 @@
         if (q && !skillName(id).toLowerCase().includes(q)) return false;
         if (f.rar && f.rar.size && !f.rar.has(skRar(id))) return false;
         if (f.eff && f.eff.size && !f.eff.has(skEff(id))) return false;
+        if (skPick.course && skillMisfit(id, t)) return false;
+        if (skPick.deck && !deckSk.has(id)) return false;
         const bits = skillInfo(id)[0];
         for (const [k, , , off] of SKF.slice(1)) {
           if (!f[k] || !f[k].size) continue;
@@ -2300,10 +2398,11 @@
         return true;
       };
       const cost = (id) => (SKILLS[id] ? SKILLS[id][3] : 0);
-      const list = pool
-        .filter(ok)
-        .sort((a, b) =>
-          skPick.sort === "game"
+      const list = pool.filter(ok).sort(
+        (a, b) =>
+          // únicas que os pais da build passam vêm primeiro
+          (parInh.has(b[0]) ? 1 : 0) - (parInh.has(a[0]) ? 1 : 0) ||
+          (skPick.sort === "game"
             ? byGameOrder(a[0], b[0])
             : skPick.sort === "name"
               ? skillName(a[0]).localeCompare(skillName(b[0]))
@@ -2311,15 +2410,24 @@
                 ? cost(a[1]) - cost(b[1]) ||
                   skillName(a[0]).localeCompare(skillName(b[0]))
                 : skRar(b[0]) - skRar(a[0]) ||
-                  skillName(a[0]).localeCompare(skillName(b[0])),
-        );
+                  skillName(a[0]).localeCompare(skillName(b[0]))),
+      );
       $("#skp-list").innerHTML =
         list
           .slice(0, 400)
           .map(([id, base, ev]) => {
             const blk = !ev && api.blockedBy(id);
             const desc = skillInfo(id)[1];
-            return `<button type="button" class="skp ${skillClass(id)}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${esc(desc)}${blk ? ` — in ${esc(skillName(blk[0]))}` : ""}">${skillIcon(id)}<span>${esc(skillName(id))}</span><small>${ev ? "evo" : cost(base) + " SP"}</small></button>`;
+            const mis = skillMisfit(id, t);
+            const tags = [
+              parInh.has(id) && `<em class="sktag">${parInh.get(id)}</em>`,
+              deckSk.has(id) &&
+                `<em class="sktag skdk" title="${esc(deckSk.get(id).join(", "))}">Deck</em>`,
+              mis && '<em class="sktag off">Off course</em>',
+            ]
+              .filter(Boolean)
+              .join("");
+            return `<button type="button" class="skp ${skillClass(id)} ${mis ? "misfit" : ""}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${blk ? `In ${esc(skillName(blk[0]))}` : mis ? `Wrong ${mis.join(", ")} for this course` : ""}">${skillIcon(id)}<span class="skpn"><span class="skpt"><b>${esc(skillName(id))}</b>${tags}</span>${desc ? `<small class="skpd">${esc(desc)}</small>` : ""}</span><small class="skpc">${ev ? "evo" : cost(base) + " SP"}</small></button>`;
           })
           .join("") || '<p class="muted">No skill found.</p>';
     };
@@ -2334,8 +2442,18 @@
     });
     dlg.querySelector("#skp-sort").addEventListener("change", (e) => {
       skPick.sort = e.target.value;
+      saveSkPick();
       render();
     });
+    dlg.querySelectorAll("[data-skq]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const k = b.dataset.skq;
+        skPick[k] = !skPick[k];
+        b.setAttribute("aria-pressed", skPick[k]);
+        saveSkPick();
+        render();
+      }),
+    );
     dlg.querySelectorAll("[data-skf]").forEach((b) =>
       b.addEventListener("click", () => {
         const k = b.dataset.skf,
@@ -2343,6 +2461,7 @@
         const set = (skPick.f[k] ||= new Set());
         set.has(v) ? set.delete(v) : set.add(v);
         b.setAttribute("aria-pressed", set.has(v));
+        saveSkPick();
         render();
       }),
     );
@@ -2433,7 +2552,8 @@
     // dourada (ou ◎) sem a branca na lista: a branca vem dentro dela, como no jogo
     const pre = L.skillPrereq(id, SKILLS);
     const inner = pre && !plan.sk.some(([x]) => x === pre) ? pre : null;
-    return `<li data-sk="${id}">
+    const mis = window.CM_SKILL_INFO && planT && skillMisfit(shown, planT);
+    return `<li data-sk="${id}" class="${mis ? "misfit" : ""}" ${mis ? `title="Wrong ${mis.join(", ")} for this course"` : ""}>
       <span class="pname"><span class="skill ${skillClass(shown)}" ${shown !== id ? `title="Evolved from ${esc(skillName(id))}"` : ""}>${skillIcon(shown)}${esc(skillName(shown))}</span>${to ? `<button type="button" class="evoinfo" data-evoinfo="${to}" data-from="${id}" aria-label="Evolution conditions">!</button>` : ""}</span>
       ${to ? `<button type="button" class="btn pevo" data-evo="${id}" aria-pressed="${!!evolved}">${evolved ? "Evolved" : "Evolve"}</button>` : "<span></span>"}
       ${hintSel("data-hint", id, hint)}
@@ -2451,7 +2571,14 @@
     if (!id) return "";
     return `<li class="puniq"><span class="skill sk-uniq">${skillIcon(id)}${esc(skillName(id))}</span><span></span><small class="muted">Unique skill</small><b class="num spc">0<small> SP</small></b><span></span></li>`;
   }
+  let planT = null; // Uma da build aberta (para marcar skills fora da pista)
   function planHtml(t) {
+    planT = t;
+    if (!window.CM_SKILL_INFO)
+      loadSkillInfo().then(() => {
+        const box = document.querySelector(".rplan");
+        if (box && planT === t) box.dispatchEvent(new window.Event("skinfo"));
+      });
     const p = t.plan;
     const evo = evoOf(t);
     const total = L.planSp(p, SKILLS);
@@ -2503,6 +2630,7 @@
     const box = card.querySelector(".rplan");
     if (!box) return;
     const p = t.plan;
+    box.addEventListener("skinfo", () => redraw(), { once: true });
     const redraw = (focus) => {
       persist();
       box.outerHTML = planHtml(t);
