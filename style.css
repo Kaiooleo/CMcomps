@@ -3435,7 +3435,7 @@ button.skill {
 }
 .pskills li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
   align-items: center;
   gap: 2px 8px;
   padding: 4px 6px;
@@ -3692,4 +3692,23 @@ button.skill {
     font-size: 11px;
     text-overflow: ellipsis;
   }
+}
+/* skill evoluída */
+.sk-evo {
+  border-color: color-mix(in oklab, var(--pink) 65%, var(--gold));
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--gold) 22%, var(--surface)),
+    color-mix(in oklab, var(--pink) 22%, var(--surface))
+  );
+}
+.pskills .pevo {
+  padding: 3px 10px;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.pskills .pevo[aria-pressed="true"] {
+  border-color: color-mix(in oklab, var(--pink) 60%, transparent);
+  background: color-mix(in oklab, var(--pink) 16%, var(--surface));
 }

@@ -379,7 +379,7 @@
       vet: null, // veteran ligada a essa Uma (id da lista de veterans)
       pf: Array.from({ length: SLOTS }, () => []), // sparks de cada pai/avó (ids de fator)
       pw: Array(SLOTS).fill(null), // selas de vitória de cada pai/avó (null = desconhecido)
-      plan: null, // build planejada: { st, apt, sk: [[skill, hint]], fast }
+      plan: null, // build planejada: { st, apt, sk: [[skill, dica, dica da branca, evoluída]], fast }
     };
   }
 
@@ -754,7 +754,12 @@
       apt: fit(p.apt, 10, 0, (x) => int(x, 0, 8)),
       sk: (Array.isArray(p.sk) ? p.sk : [])
         .filter((x) => Array.isArray(x) && +x[0] > 0)
-        .map((x) => [Math.round(+x[0]), int(x[1], 0, 5), int(x[2], 0, 5)])
+        .map((x) => [
+          Math.round(+x[0]),
+          int(x[1], 0, 5),
+          int(x[2], 0, 5),
+          x[3] ? 1 : 0,
+        ])
         .slice(0, 80),
       fast: !!p.fast,
     };

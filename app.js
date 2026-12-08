@@ -646,7 +646,13 @@
   const skillRarity = (id) => (SKILLS[id] ? SKILLS[id][1] : 1);
   const skillClass = (id) => {
     const r = skillRarity(id);
-    return r >= 3 ? "sk-uniq" : r === 2 ? "sk-gold" : "sk-white";
+    return r === 6
+      ? "sk-evo"
+      : r >= 3
+        ? "sk-uniq"
+        : r === 2
+          ? "sk-gold"
+          : "sk-white";
   };
   function factorName(key) {
     if (key >= 100000) {
@@ -2014,14 +2020,20 @@
   }
   const hintSel = (attr, id, hint) =>
     `<select ${attr}="${id}" aria-label="Hint level">${HINT_LABELS.map((h, i) => `<option value="${i}" ${hint === i ? "selected" : ""}>${h}</option>`).join("")}</select>`;
-  function planRowHtml(plan, row) {
-    const [id, hint, whiteHint] = row;
+  /** Evoluções da versão da Uma: skill base → skill evoluída. */
+  const evoOf = (t) =>
+    new Map((window.CM_EVO || {})[CARD_OF_NAME.get(t.n)] || []);
+  function planRowHtml(plan, row, evo) {
+    const [id, hint, whiteHint, evolved] = row;
+    const to = evo.get(id);
+    const shown = to && evolved ? to : id;
     const cost = L.planSkillCost(plan, SKILLS, row);
     // dourada (ou ◎) sem a branca na lista: a branca vem dentro dela, como no jogo
     const pre = L.skillPrereq(id, SKILLS);
     const inner = pre && !plan.sk.some(([x]) => x === pre) ? pre : null;
     return `<li data-sk="${id}">
-      <span class="skill ${skillClass(id)}">${esc(skillName(id))}</span>
+      <span class="skill ${skillClass(shown)}" ${shown !== id ? `title="Evolved from ${esc(skillName(id))}"` : ""}>${esc(skillName(shown))}</span>
+      ${to ? `<button type="button" class="btn pevo" data-evo="${id}" aria-pressed="${!!evolved}">${evolved ? "Evolved" : "Evolve"}</button>` : "<span></span>"}
       ${hintSel("data-hint", id, hint)}
       <b class="num spc">${cost}<small> SP</small></b>
       <button type="button" class="x" data-rmsk="${id}" aria-label="Remove ${esc(skillName(id))}">×</button>
@@ -2032,10 +2044,11 @@
     const card = CARD_OF_NAME.get(t.n);
     const id = card && UNIQUE_ID.get(UNIQUE_BY_CARD[card]);
     if (!id) return "";
-    return `<li class="puniq"><span class="skill sk-uniq">${esc(skillName(id))}</span><small class="muted">Unique skill</small><b class="num spc">0<small> SP</small></b><span></span></li>`;
+    return `<li class="puniq"><span class="skill sk-uniq">${esc(skillName(id))}</span><span></span><small class="muted">Unique skill</small><b class="num spc">0<small> SP</small></b><span></span></li>`;
   }
   function planHtml(t) {
     const p = t.plan;
+    const evo = evoOf(t);
     const total = L.planSp(p, SKILLS);
     const opts = (v) =>
       L.APT_LETTERS.slice(1)
@@ -2063,7 +2076,7 @@
         <div class="pq"><input type="search" id="plan-q" placeholder="Add a skill…" autocomplete="off" aria-label="Search skills"><ul class="pres" hidden></ul></div>
         <label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label>
       </div>
-      <ol class="pskills">${uniqueRow(t)}${p.sk.map((x) => planRowHtml(p, x)).join("") || '<li class="muted pnone">No skills yet.</li>'}</ol>
+      <ol class="pskills">${uniqueRow(t)}${p.sk.map((x) => planRowHtml(p, x, evo)).join("") || '<li class="muted pnone">No skills yet.</li>'}</ol>
       <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span></div>
     </div>`;
   }
@@ -2113,6 +2126,13 @@
         redraw();
       }),
     );
+    box.querySelectorAll("[data-evo]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const row = p.sk.find(([id]) => id === +b.dataset.evo);
+        if (row) row[3] = row[3] ? 0 : 1;
+        redraw();
+      }),
+    );
     box.querySelectorAll("[data-rmsk]").forEach((b) =>
       b.addEventListener("click", () => {
         const id = +b.dataset.rmsk;
@@ -2125,14 +2145,17 @@
     // branca já incluída numa dourada da lista: só volta se tirar a dourada
     const blockedBy = (id) =>
       p.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
-    const add = (id) => {
+    const evo = evoOf(t);
+    const add = (id, evolve = false) => {
       if (blockedBy(id)) return;
+      const had = p.sk.find(([x]) => x === id);
+      if (had && evolve) had[3] = 1;
       // a dourada substitui a branca (que passa a vir dentro dela, com a mesma dica)
       const pre = L.skillPrereq(id, SKILLS);
       const white = pre && p.sk.find(([x]) => x === pre);
       if (white) p.sk = p.sk.filter((x) => x !== white);
       if (!p.sk.some(([x]) => x === id))
-        p.sk.push([id, 0, white ? white[1] : 0]);
+        p.sk.push([id, 0, white ? white[1] : 0, evolve ? 1 : 0]);
       redraw(true);
     };
     q.addEventListener("input", () => {
@@ -2142,30 +2165,46 @@
         return;
       }
       const have = new Set(p.sk.map(([id]) => id));
+      // evoluções da própria Uma: escolher a evoluída adiciona a base já evoluída
+      const evoHits = [...evo]
+        .filter(
+          ([base, to]) =>
+            skillName(to).toLowerCase().includes(s) &&
+            !p.sk.some(([x, , , e]) => x === base && e),
+        )
+        .map(
+          ([base, to]) =>
+            `<li><button type="button" class="skill sk-evo" data-add="${base}" data-evolve="1">${esc(skillName(to))} <small class="muted">from ${esc(skillName(base))} · ${SKILLS[base][3]} SP</small></button></li>`,
+        );
       const hits = SKILL_LIST.filter(
         ([id, x]) => !have.has(id) && skillName(id).toLowerCase().includes(s),
       )
         .sort((a, b) => b[1][1] - a[1][1] || a[1][0].localeCompare(b[1][0]))
-        .slice(0, 10);
+        .slice(0, 10 - evoHits.length);
       res.innerHTML =
-        hits
-          .map(([id, x]) => {
-            const g = blockedBy(id);
-            return g
-              ? `<li><button type="button" class="skill ${skillClass(id)}" disabled title="Remove ${esc(skillName(g[0]))} first">${esc(skillName(id))} <small class="muted">in ${esc(skillName(g[0]))}</small></button></li>`
-              : `<li><button type="button" class="skill ${skillClass(id)}" data-add="${id}">${esc(skillName(id))} <small class="muted">${x[3]} SP</small></button></li>`;
-          })
-          .join("") || '<li class="muted">No skill found.</li>';
+        evoHits.join("") +
+          hits
+            .map(([id, x]) => {
+              const g = blockedBy(id);
+              return g
+                ? `<li><button type="button" class="skill ${skillClass(id)}" disabled title="Remove ${esc(skillName(g[0]))} first">${esc(skillName(id))} <small class="muted">in ${esc(skillName(g[0]))}</small></button></li>`
+                : `<li><button type="button" class="skill ${skillClass(id)}" data-add="${id}">${esc(skillName(id))} <small class="muted">${x[3]} SP</small></button></li>`;
+            })
+            .join("") || '<li class="muted">No skill found.</li>';
       res.hidden = false;
       res
         .querySelectorAll("[data-add]")
-        .forEach((b) => b.addEventListener("click", () => add(+b.dataset.add)));
+        .forEach((b) =>
+          b.addEventListener("click", () =>
+            add(+b.dataset.add, !!b.dataset.evolve),
+          ),
+        );
     });
     q.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
         const first = res.querySelector("[data-add]");
-        if (first) add(+first.dataset.add);
+        if (first) add(+first.dataset.add, !!first.dataset.evolve);
       } else if (e.key === "Escape") res.hidden = true;
     });
   }
