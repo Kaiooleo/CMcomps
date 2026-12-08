@@ -2641,7 +2641,7 @@
       ],
       skills,
     })}
-      <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""} <span class="muted">· a typical race of ${RACE_RUNS} · % = how often the skill activates</span></div>
+      <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""}</div>
       ${dead.length ? `<p class="rdead"><small class="muted">Never activates here:</small> ${dead.map((id) => `<span class="skill ${skillClass(id)}">${skillIcon(id)}${esc(skillName(id))}</span>`).join(" ")}</p>` : ""}
       <p class="rcredit muted">Race engine: <a href="https://alpha123.github.io/uma-tools/umalator-global/" target="_blank" rel="noopener">Umalator</a> (GPL-3.0)</p>`;
     return `<div class="racetab">
