@@ -2966,19 +2966,19 @@
       <div class="label rvhead"><span>Build plan</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
       <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}</small><span class="pin"><b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></span></label>`).join("")}</div>
       <div class="papts">${apts}</div>
-      <div class="pskhead"><span class="label">Skills</span><button type="button" class="btn primary" data-browse>+ Add skills</button></div>
-      <ol class="pskills">${uniqueRow(t)}${
-        p.sk
-          .slice()
-          .sort((a, b) =>
-            byGameOrder(
-              a[3] && evo.get(a[0]) ? evo.get(a[0]) : a[0],
-              b[3] && evo.get(b[0]) ? evo.get(b[0]) : b[0],
-            ),
-          )
-          .map((x) => planRowHtml(p, x, evo))
-          .join("") || '<li class="muted pnone">No skills yet.</li>'
-      }</ol>
+      <div class="label">Skills</div>
+      <ol class="pskills">${uniqueRow(t)}${p.sk
+        .slice()
+        .sort((a, b) =>
+          byGameOrder(
+            a[3] && evo.get(a[0]) ? evo.get(a[0]) : a[0],
+            b[3] && evo.get(b[0]) ? evo.get(b[0]) : b[0],
+          ),
+        )
+        .map((x) => planRowHtml(p, x, evo))
+        .join(
+          "",
+        )}<li class="padd"><button type="button" data-browse>+ Add skill</button></li></ol>
       <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span></div>
     </div>`;
   }

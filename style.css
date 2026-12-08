@@ -3387,24 +3387,6 @@ button.skill {
   text-align: center;
   font-weight: 700;
 }
-.pskhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.pskhead .label {
-  margin: 0;
-}
-.pfast {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
 .pskills {
   display: grid;
   gap: 6px;
@@ -3425,10 +3407,24 @@ button.skill {
   justify-self: start;
   max-width: 100%;
 }
-.pskills .pnone {
+.pskills li.padd {
   display: block;
-  padding: 8px;
+  padding: 0;
   background: none;
+}
+.padd button {
+  width: 100%;
+  padding: 9px;
+  border: 1.5px dashed var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+.padd button:hover {
+  border-color: currentColor;
+  background: var(--surface);
 }
 .pskills .pfor {
   grid-row: 2;
