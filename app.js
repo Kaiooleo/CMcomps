@@ -1956,6 +1956,11 @@
       }),
     );
     card.addEventListener("click", (e) => {
+      if (e.target.closest("[data-goplan]")) {
+        cardTab = "build";
+        change(() => (t.plan = t.plan || newPlan(t)));
+        return;
+      }
       const btn = e.target.closest(".rb");
       if (!btn) return;
       rbOpen = !rbOpen;
@@ -2442,7 +2447,10 @@
       st: b.st,
       distApt: dIdx >= 0 ? b.apt[dIdx + 2] || 7 : 7,
       surfApt: sIdx >= 0 ? b.apt[sIdx] || 7 : 7,
+      styleApt: b.apt[STYLE_APT[t.st] ?? 7] || 7,
       mood: L.MOODS[hpMood][1],
+      slopes: (courseData(cm) || [])[7] || [],
+      speedBonusStats: (courseData(cm) || [])[10] || [],
     };
   }
   /** Skills de recuperação da build com o ponto onde ativam: [[metro, fração]]. */
@@ -2454,14 +2462,13 @@
       const s = SKILLS[id] || SKILLS[id - 800000];
       if (!s || Math.floor(s[2] / 10) !== 2002) continue;
       if (skillMisfit(id, t)) continue;
-      const frac =
-        id >= 900000 && id < 1000000
-          ? 0.015
-          : s[1] >= 3 && s[1] <= 6
-            ? 0.035
-            : s[1] === 2
-              ? 0.055
-              : 0.015;
+      // valor real da skill (GameTora); a única herdada recupera um nível a menos
+      const H = window.CM_SKILL_HEAL || {};
+      const inh = id >= 900000 && id < 1000000;
+      const val = inh
+        ? { 950: 750, 750: 550, 550: 350, 350: 150 }[H[id - 800000]] || 150
+        : H[id] || (s[1] === 2 ? 550 : s[1] >= 3 ? 350 : 150);
+      const frac = val / 10000;
       out.push([skillSpot(id, cm.m, cd) ?? cm.m / 2, frac, id]);
     }
     return out;
@@ -2469,10 +2476,12 @@
   function raceTabHtml(t) {
     const cm = pickerPvp;
     const b = buildOfT(t);
-    if (!cm || !cm.m || !b) return "";
+    if (!cm || !cm.m) return "";
+    if (!b)
+      return `<div class="racetab rempty"><p class="muted">Link a veteran or plan a build to test it on this course.</p><button type="button" class="btn primary" data-goplan>Plan a build</button></div>`;
     const cd = courseData(cm);
     const rec = recovsOf(t, b, cm, cd);
-    const r = L.raceStats(raceInput(t, b, cm), rec);
+    const r = L.raceSim(raceInput(t, b, cm), rec);
     // build para comparar
     const team = pickerPvpId ? record(pickerPvpId).team : [];
     const opts = [
@@ -2491,10 +2500,10 @@
     if (raceCmp.startsWith("k:")) {
       const x = team[+raceCmp.slice(2)];
       const ob = buildOfT(x);
-      if (ob) o = L.raceStats(raceInput(x, ob, cm), recovsOf(x, ob, cm, cd));
+      if (ob) o = L.raceSim(raceInput(x, ob, cm), recovsOf(x, ob, cm, cd));
     } else if (raceCmp.startsWith("v:")) {
       const v = vetById(raceCmp.slice(2));
-      if (v) o = L.raceStats(raceInput(t, v, cm), recovsOf(t, v, cm, cd));
+      if (v) o = L.raceSim(raceInput(t, v, cm), recovsOf(t, v, cm, cd));
     }
     const delta = (a, bb, digits = 0, unit = "", lowerBetter = false) => {
       if (!o) return "";
@@ -2506,28 +2515,23 @@
     const card = (stat, i, main, sub, extra = "") =>
       `<div class="rstat"><div class="rsh"><b class="rk">${rankHtml(b.st[i])}</b><span>${stat}</span><b class="num">${b.st[i] || "–"}</b></div>
         <div class="rsv">${main}</div><small class="muted">${sub}</small>${extra}</div>`;
-    const pctHp = Math.min(100, Math.round((r.have / r.need) * 100));
+    // barra: HP ao entrar na fase final, frente ao que o spurt inteiro gasta
+    const spurtCost = r.hpAtFinal - r.diff;
+    const pctHp = Math.min(
+      100,
+      Math.round((r.hpAtFinal / Math.max(spurtCost, 1)) * 100),
+    );
     const stats = `<div class="rstats">
       ${card("Speed", 0, `<b class="num">${r.spurt}</b> m/s ${delta(r.spurt, o && o.spurt, 2)}`, "last spurt speed")}
-      ${card("Stamina", 1, `<b class="num ${r.ok ? "ok" : "bad"}">${r.ok ? "+" : ""}${r.diff.toLocaleString("en")}</b> HP ${delta(r.diff, o && o.diff)}`, `needs ${r.staNeeded.toLocaleString("en")} for a full spurt`, `<div class="hpbar ${r.ok ? "" : "short"}"><span style="width:${pctHp}%"></span></div>`)}
+      ${card("Stamina", 1, `<b class="num ${r.ok ? "ok" : "bad"}">${r.ok ? "+" : ""}${r.diff.toLocaleString("en")}</b> HP ${delta(r.diff, o && o.diff)}`, `needs ${r.staNeeded.toLocaleString("en")} for a full spurt · ${r.time}s`, `<div class="hpbar ${r.ok ? "" : "short"}"><span style="width:${pctHp}%"></span></div>`)}
       ${card("Power", 2, `<b class="num">${r.toTop}</b> s ${delta(r.toTop, o && o.toTop, 1, "s", true)}`, `to top speed in the spurt (${r.accel} m/s²)`)}
       ${card("Guts", 3, `<b class="num">×${r.gutsCoef}</b> ${delta(r.gutsCoef, o && o.gutsCoef, 3, "", true)}`, "HP use in the final leg")}
       ${card("Wit", 4, `<b class="num">${r.skillChance}%</b> ${delta(r.skillChance, o && o.skillChance, 0, "%")}`, `skill activation · ${r.kakari}% rushed`)}
     </div>`;
     // gráfico da pista (como o Umalator): relevo, velocidade, HP, fases e skills
     const d = cm.m;
-    const speedPts = (x) => {
-      const acc = ((x.vMid + x.spurt) / 2) * x.toTop;
-      return [
-        [0, 3],
-        [d * 0.02, x.vOpen],
-        [d / 6, x.vOpen],
-        [d / 6 + 1, x.vMid],
-        [(2 * d) / 3, x.vMid],
-        [Math.min(d, (2 * d) / 3 + acc), x.spurt],
-        [d, x.spurt],
-      ];
-    };
+    // velocidade e HP vêm da própria simulação, ponto a ponto
+    const speedPts = (x) => x.curve.map(([m, , vv]) => [m, vv]);
     const hpPts = (x) => x.curve.map(([m, hp]) => [m, hp / x.maxHp]);
     let tl;
     if (cd) {
@@ -3257,9 +3261,7 @@
             ["build", "Build"],
             ["parents", "Parents"],
             ["deck", "Deck"],
-            ...(pickerPvp && pickerPvp.m && buildOfT(t)
-              ? [["race", "Race"]]
-              : []),
+            ...(pickerPvp && pickerPvp.m && t.n ? [["race", "Race"]] : []),
           ]
             .map(
               ([id, l]) =>

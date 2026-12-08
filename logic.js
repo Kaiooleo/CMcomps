@@ -711,24 +711,44 @@
     if (!plan) return 0;
     return plan.sk.reduce((sum, x) => sum + planSkillCost(plan, skills, x), 0);
   }
-  /* ---------- Calculadora de HP (stamina) ---------- */
-  // fórmulas da corrida (as mesmas dos simuladores): HP máximo, gasto por segundo
-  // em cada fase e a velocidade do last spurt
-  const HP_STYLE = {
-    Runaway: 0.86,
-    "Front Runner": 0.95,
-    "Pace Chaser": 0.89,
-    "Late Surger": 1.0,
-    "End Closer": 0.995,
+  /* ---------- Simulação simplificada da corrida (HP, velocidade, aceleração) ---------- */
+  // Constantes e fórmulas conferidas com o simulador do Umalator (uma-skill-tools,
+  // RaceSolver.ts, HpPolicy.ts e RaceSolverBuilder.ts).
+  const STYLE_IDX = {
+    "Front Runner": 1,
+    "Pace Chaser": 2,
+    "Late Surger": 3,
+    "End Closer": 4,
+    Runaway: 5,
   };
-  const PHASE_COEF = {
-    Runaway: [1.063, 0.962, 0.95],
-    "Front Runner": [1.0, 0.98, 0.962],
-    "Pace Chaser": [0.978, 0.991, 0.975],
-    "Late Surger": [0.938, 0.998, 0.994],
-    "End Closer": [0.931, 1.0, 1.0],
-  };
-  const DIST_APT_SPEED = [0, 0.1, 0.2, 0.4, 0.6, 0.8, 0.9, 1.0, 1.05]; // G … S
+  const HP_COEF = [0, 0.95, 0.89, 1.0, 0.995, 0.86];
+  const SPEED_PHASE = [
+    [],
+    [1.0, 0.98, 0.962],
+    [0.978, 0.991, 0.975],
+    [0.938, 0.998, 0.994],
+    [0.931, 1.0, 1.0],
+    [1.063, 0.962, 0.95],
+  ];
+  const ACCEL_PHASE = [
+    [],
+    [1.0, 1.0, 0.996],
+    [0.985, 1.0, 0.996],
+    [0.975, 1.0, 1.0],
+    [0.945, 1.0, 0.997],
+    [1.17, 0.94, 0.956],
+  ];
+  // aptidões S, A, B, C, D, E, F, G (índice = 8 − letra do site, onde 8 = S)
+  const DIST_SPEED = [1.05, 1.0, 0.9, 0.8, 0.6, 0.4, 0.2, 0.1];
+  const SURF_ACCEL = [1.05, 1.0, 0.9, 0.8, 0.7, 0.5, 0.3, 0.1];
+  const DIST_ACCEL = [1.0, 1.0, 1.0, 1.0, 1.0, 0.6, 0.5, 0.4];
+  const STYLE_WIT = [1.1, 1.0, 0.85, 0.75, 0.6, 0.4, 0.2, 0.1];
+  const aptI = (a) => 8 - Math.min(8, Math.max(1, a || 7)); // 8 (S) → 0 … 1 (G) → 7
+  const GROUNDS = ["Firm", "Good", "Soft", "Heavy"];
+  // [terreno 1=Turf 2=Dirt][condição]
+  const GROUND_SPEED = [null, [0, 0, 0, -50], [0, 0, 0, -50]];
+  const GROUND_POWER = [null, [0, -50, -50, -50], [-100, -50, -100, -100]];
+  const GROUND_HP = [null, [1.0, 1.0, 1.02, 1.02], [1.0, 1.0, 1.01, 1.02]];
   const MOODS = [
     ["Great", 1.04],
     ["Good", 1.02],
@@ -736,135 +756,163 @@
     ["Bad", 0.98],
     ["Awful", 0.96],
   ];
-  /** Status usado na corrida: acima de 1200 vale metade, e o humor multiplica. */
-  const raceStat = (x, mood = 1.04) =>
-    (x > 1200 ? 1200 + (x - 1200) / 2 : x) * mood;
-  /**
-   * Confere se a stamina basta para fazer o last spurt inteiro a partir de 2/3 da corrida.
-   * o: { dist, surface, ground, style, st: [spd, sta, pow, gut, wit], distApt (1–8), mood, recov }
-   * recov: fração do HP máximo recuperada por skills (0.055 = uma dourada).
-   */
-  function hpCheck(o) {
-    const style = HP_STYLE[o.style] ? o.style : "Pace Chaser";
-    const mood = o.mood ?? 1.04;
-    const [spd, sta, , gut] = o.st.map((x) => raceStat(x || 0, mood));
-    const d = o.dist;
-    const v0 = 20 - (d - 2000) / 1000;
-    const heavy =
-      o.ground === "Heavy" || o.ground === "Soft"
-        ? o.surface === "Dirt" && o.ground === "Soft"
-          ? 1.01
-          : o.ground === "Heavy"
-            ? 1.02
-            : 1.0
-        : 1.0;
-    const gutsCoef = 1 + 200 / Math.sqrt(600 * Math.max(gut, 1));
-    const rate = (v, late) =>
-      ((20 * (v - v0 + 12) ** 2) / 144) * heavy * (late ? gutsCoef : 1);
-    const [c0, c1, c2] = PHASE_COEF[style];
-    const dpc = DIST_APT_SPEED[o.distApt || 7];
-    const sp = Math.sqrt(500 * spd) * dpc * 0.002;
-    const vSpurt =
-      (v0 * (c2 + 0.01) + sp) * 1.05 + sp + (450 * gut) ** 0.597 * 0.0001;
-    const seg = (len, v, late) => (len / v) * rate(v, late);
-    const need =
-      seg(d / 6, v0 * c0, false) +
-      seg(d / 2, v0 * c1, false) +
-      seg(d / 3, vSpurt, true);
-    const k = 0.8 * HP_STYLE[style];
-    const maxHp = d + k * sta;
-    const rec = o.recov || 0;
-    const have = maxHp * (1 + rec);
-    // stamina (na corrida) que faltaria; volta para o status da tela
-    const staRace = (need / (1 + rec) - d) / k;
-    const base = staRace / mood;
-    const staNeeded = Math.ceil(base > 1200 ? 1200 + (base - 1200) * 2 : base);
-    return {
-      maxHp: Math.round(maxHp),
-      have: Math.round(have),
-      need: Math.round(need),
-      diff: Math.round(have - need),
-      ok: have >= need,
-      staNeeded: Math.max(0, staNeeded),
-      spurt: Math.round(vSpurt * 100) / 100,
-    };
-  }
+  /** Status acima de 1200 valem metade; depois o humor multiplica. */
+  const baseStat = (x, mood) => (x > 1200 ? 1200 + (x - 1200) / 2 : x) * mood;
 
-  const ACCEL_PHASE = {
-    Runaway: [1.17, 0.94, 0.956],
-    "Front Runner": [1.0, 1.0, 0.996],
-    "Pace Chaser": [0.985, 1.0, 0.996],
-    "Late Surger": [0.975, 1.0, 1.0],
-    "End Closer": [0.945, 1.0, 0.997],
-  };
-  const SURF_APT_ACCEL = [0, 0.1, 0.3, 0.5, 0.7, 0.8, 0.9, 1.0, 1.05]; // G … S
-  const DIST_APT_ACCEL = [0, 0.4, 0.5, 0.6, 1.0, 1.0, 1.0, 1.0, 1.0];
   /**
-   * O que cada status rende na corrida (estimativa, mesmas fórmulas dos simuladores).
-   * o: o mesmo de hpCheck, mais surfApt (1–8). recovs: [[metro, fração do HP]].
+   * Corre a prova em passos de 1/15 s, sempre tentando o last spurt inteiro desde o início
+   * da fase final, e mede o HP. o: { dist, surface ("Turf"/"Dirt"), ground, style,
+   * st: [spd, sta, pow, gut, wit], distApt, surfApt, styleApt (1–8), mood, slopes:
+   * [[início, comprimento, inclinação×10000]], speedBonusStats: [1–5] }.
+   * recovs: [[metro, fração do HP máximo]].
+   * Fica de fora: position keep, variação aleatória, modo descida, kakari e skills
+   * que não sejam de recuperação.
    */
-  function raceStats(o, recovs = []) {
-    const style = HP_STYLE[o.style] ? o.style : "Pace Chaser";
+  function simCore(o, recovs = []) {
+    const si = STYLE_IDX[o.style] || 2;
     const mood = o.mood ?? 1.04;
-    const [, , pow, gut] = o.st.map((x) => raceStat(x || 0, mood));
+    const surf = o.surface === "Dirt" ? 2 : 1;
+    const gi = Math.max(0, GROUNDS.indexOf(o.ground));
     const d = o.dist;
     const v0 = 20 - (d - 2000) / 1000;
-    const hp = hpCheck({ ...o, recov: recovs.reduce((a, [, f]) => a + f, 0) });
-    const [, c1] = PHASE_COEF[style];
-    const vMid = v0 * c1;
-    const accel =
-      0.0006 *
-      Math.sqrt(500 * Math.max(pow, 1)) *
-      ACCEL_PHASE[style][2] *
-      SURF_APT_ACCEL[o.surfApt || 7] *
-      DIST_APT_ACCEL[o.distApt || 7];
-    const gutsCoef = 1 + 200 / Math.sqrt(600 * Math.max(gut, 1));
-    const w = raceStat(o.st[4] || 0, 1);
-    const skillChance = Math.max(20, 100 - 9000 / Math.max(w, 1));
-    const kakari = Math.min(
-      100,
-      (6.5 / Math.log10(0.1 * Math.max(w, 1) + 1)) ** 2,
-    );
-    // curva de HP ao longo da corrida (um ponto a cada 1/60 da distância)
-    const maxHp = d + 0.8 * HP_STYLE[style] * raceStat(o.st[1] || 0, mood);
-    const heavy =
-      o.ground === "Heavy"
-        ? 1.02
-        : o.ground === "Soft" && o.surface === "Dirt"
-          ? 1.01
-          : 1;
-    const [c0] = PHASE_COEF[style];
-    const rate = (v, late) =>
-      ((20 * (v - v0 + 12) ** 2) / 144) * heavy * (late ? gutsCoef : 1);
-    const curve = [];
-    let cur = maxHp;
-    const N = 60;
+    const base = o.st.map((x) => baseStat(x || 1, mood));
+    // bônus de velocidade da pista (status acima de 300/600/900)
+    const bs = o.speedBonusStats || [];
+    const courseMod =
+      1 +
+      bs
+        .map(
+          (k) => (1 + Math.floor(Math.min(base[k - 1], 901) / 300.01)) * 0.05,
+        )
+        .reduce((a, b) => a + b, 0) /
+        Math.max(bs.length, 1);
+    const spd = Math.max(base[0] * courseMod + GROUND_SPEED[surf][gi], 1);
+    const sta = base[1];
+    const pow = Math.max(base[2] + GROUND_POWER[surf][gi], 1);
+    const gut = base[3];
+    const witBase = base[4];
+    const wit = witBase * STYLE_WIT[aptI(o.styleApt)];
+    const dI = aptI(o.distApt),
+      sI = aptI(o.surfApt);
+    const sp = Math.sqrt(500 * spd) * DIST_SPEED[dI] * 0.002;
+    const target2 = v0 * SPEED_PHASE[si][2] + sp;
+    const vSpurt =
+      (target2 + 0.01 * v0) * 1.05 + sp + (450 * gut) ** 0.597 * 0.0001;
+    const minSpeed = 0.85 * v0 + Math.sqrt(200 * gut) * 0.001;
+    const maxHp = 0.8 * HP_COEF[si] * sta + d;
+    const gutsMod = 1 + 200 / Math.sqrt(600 * gut);
+    const groundMod = GROUND_HP[surf][gi];
+    const hpPerSec = (v, phase) =>
+      ((20 * (v - v0 + 12) ** 2) / 144) *
+      groundMod *
+      (phase >= 2 ? gutsMod : 1);
+    const accelOf = (phase, uphill) =>
+      (uphill ? 0.0004 : 0.0006) *
+      Math.sqrt(500 * pow) *
+      ACCEL_PHASE[si][phase] *
+      SURF_ACCEL[sI] *
+      DIST_ACCEL[dI];
+    const slopes = (o.slopes || []).slice().sort((a, b) => a[0] - b[0]);
+    const slopeAt = (x) => {
+      const s = slopes.find(([s0, len]) => x >= s0 && x < s0 + len);
+      return s ? s[2] : 0;
+    };
     const recs = recovs.slice().sort((a, b) => a[0] - b[0]);
-    let ri = 0;
-    for (let i = 0; i <= N; i++) {
-      const x = (d * i) / N;
-      curve.push([Math.round(x), Math.max(0, Math.round(cur))]);
-      if (i === N) break;
-      const v = x < d / 6 ? v0 * c0 : x < (2 * d) / 3 ? vMid : hp.spurt;
-      cur -= (d / N / v) * rate(v, x >= (2 * d) / 3);
-      while (ri < recs.length && recs[ri][0] <= x + d / N) {
-        cur = Math.min(maxHp, cur + maxHp * recs[ri][1]);
+    const dt = 1 / 15;
+    let x = 0,
+      v = 3,
+      t = 0,
+      hp = maxHp,
+      startDash = true,
+      ri = 0,
+      t2 = null,
+      tTop = null,
+      hpAtFinal = null,
+      hpAt60 = null;
+    const curve = [[0, maxHp, 3]];
+    let nextSample = d / 120;
+    while (x < d && t < 600) {
+      const phase = x < d / 6 ? 0 : x < (2 * d) / 3 ? 1 : 2;
+      const slope = slopeAt(x);
+      let target = phase === 2 ? vSpurt : v0 * SPEED_PHASE[si][phase];
+      if (slope > 0) target -= ((slope / 10000) * 200) / pow;
+      if (hp <= 0) target = minSpeed;
+      if (startDash) target = Math.min(target, 0.85 * v0);
+      if (phase === 2 && t2 == null) {
+        t2 = t;
+        hpAtFinal = hp;
+      }
+      let a = 0;
+      if (v < target) a = accelOf(phase, slope > 0) + (startDash ? 24 : 0);
+      else if (v > target) a = [-1.2, -0.8, -1.0][phase];
+      let nv = v + a * dt;
+      if ((a > 0 && nv > target) || (a < 0 && nv < target)) nv = target;
+      if (startDash && nv >= 0.85 * v0) startDash = false;
+      if (phase === 2 && tTop == null && nv >= vSpurt - 1e-6)
+        tTop = t + dt - t2;
+      x += ((v + nv) / 2) * dt;
+      hp -= hpPerSec(nv, phase) * dt;
+      v = nv;
+      t += dt;
+      while (ri < recs.length && recs[ri][0] <= x) {
+        hp = Math.min(maxHp, hp + maxHp * recs[ri][1]);
         ri++;
       }
+      if (hpAt60 == null && x >= d - 60) hpAt60 = hp;
+      if (x >= nextSample || x >= d) {
+        curve.push([Math.min(d, Math.round(x)), Math.max(0, hp), v]);
+        nextSample += d / 120;
+      }
     }
+    if (hpAt60 == null) hpAt60 = hp;
     return {
-      ...hp,
       maxHp: Math.round(maxHp),
-      vMid: Math.round(vMid * 100) / 100,
-      vOpen: Math.round(v0 * c0 * 100) / 100,
-      accel: Math.round(accel * 1000) / 1000,
-      toTop: Math.round(((hp.spurt - vMid) / accel) * 10) / 10,
-      gutsCoef: Math.round(gutsCoef * 1000) / 1000,
-      skillChance: Math.round(skillChance),
-      kakari: Math.round(kakari * 10) / 10,
-      witFor90: Math.ceil(900),
-      curve,
+      hpAtFinal: Math.round(hpAtFinal ?? hp),
+      hpAt60,
+      diff: Math.round(hpAt60),
+      ok: hpAt60 >= 0,
+      spurt: Math.round(vSpurt * 100) / 100,
+      vOpen: Math.round(v0 * SPEED_PHASE[si][0] * 100) / 100,
+      vMid: Math.round(v0 * SPEED_PHASE[si][1] * 100) / 100,
+      accel: Math.round(accelOf(2, false) * 1000) / 1000,
+      toTop: Math.round((tTop ?? 0) * 10) / 10,
+      gutsCoef: Math.round(gutsMod * 1000) / 1000,
+      skillChance: Math.round(Math.max(20, 100 - 9000 / witBase)),
+      kakari:
+        Math.round(Math.min(100, (6.5 / Math.log10(0.1 * wit + 1)) ** 2) * 10) /
+        10,
+      time: Math.round(t * 100) / 100,
+      curve: curve.map(([m, h, vv]) => [
+        m,
+        Math.round(h),
+        Math.round(vv * 100) / 100,
+      ]),
     };
+  }
+  /**
+   * Simula e acha a stamina mínima (número da tela) para o spurt inteiro,
+   * com as mesmas recuperações. A conta do jogo pede HP até 60 m antes da chegada.
+   */
+  function raceSim(o, recovs = []) {
+    const r = simCore(o, recovs);
+    let lo = 1,
+      hi = Math.max(o.st[1] || 1, 400);
+    while (
+      simCore({ ...o, st: o.st.map((x, i) => (i === 1 ? hi : x)) }, recovs)
+        .hpAt60 < 0 &&
+      hi < 4000
+    )
+      hi *= 1.5;
+    for (let k = 0; k < 20; k++) {
+      const mid = (lo + hi) / 2;
+      const h = simCore(
+        { ...o, st: o.st.map((x, i) => (i === 1 ? mid : x)) },
+        recovs,
+      ).hpAt60;
+      if (h >= 0) hi = mid;
+      else lo = mid;
+    }
+    return { ...r, staNeeded: Math.ceil(hi) };
   }
 
   /** Rank de um status (G … SS+), como na tela do jogo. */
@@ -1320,8 +1368,7 @@
     planSp,
     planSkillCost,
     statRank,
-    hpCheck,
-    raceStats,
+    raceSim,
     MOODS,
     normalizePlan,
     APT_LETTERS,
