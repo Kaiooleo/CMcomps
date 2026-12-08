@@ -684,6 +684,16 @@
     (SKILLS[id] ? SKILLS[id][0] : `Skill #${id}`) +
     (id >= 900000 && id < 1000000 ? " (inherited)" : "");
   const skillRarity = (id) => (SKILLS[id] ? SKILLS[id][1] : 1);
+  /** Ícone da skill (img/skillicons.webp: 15 colunas × 9 linhas). */
+  const SKILL_ICON_IDX = new Map(
+    (window.CM_SKILL_ICONS || []).map((ic, i) => [ic, i]),
+  );
+  function skillIcon(id) {
+    const s = SKILLS[id] || SKILLS[id - 800000];
+    const i = s ? SKILL_ICON_IDX.get(s[2]) : undefined;
+    if (i == null) return "";
+    return `<i class="skico" style="background-position:${((i % 15) * 100) / 14}% ${(Math.floor(i / 15) * 100) / 8}%" aria-hidden="true"></i>`;
+  }
   const skillClass = (id) => {
     const r = skillRarity(id);
     return r === 6
@@ -859,7 +869,7 @@
       .sort((a, b) => skillRarity(b[0]) - skillRarity(a[0]))
       .map(
         ([sid, lv]) =>
-          `<span class="skill ${skillClass(sid)}">${esc(skillName(sid))}${skillRarity(sid) >= 3 && skillRarity(sid) <= 5 && lv > 1 ? ` <small>Lv ${lv}</small>` : ""}</span>`,
+          `<span class="skill ${skillClass(sid)}">${skillIcon(sid)}${esc(skillName(sid))}${skillRarity(sid) >= 3 && skillRarity(sid) <= 5 && lv > 1 ? ` <small>Lv ${lv}</small>` : ""}</span>`,
       )
       .join("");
     return `<div class="vstats">${st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><span class="vsv"><b class="rk">${rankHtml(x)}</b><b class="num">${x || "–"}</b></span></span>`).join("")}</div>
@@ -2179,6 +2189,193 @@
   }
   const hintSel = (attr, id, hint) =>
     `<select ${attr}="${id}" aria-label="Hint level">${HINT_LABELS.map((h, i) => `<option value="${i}" ${hint === i ? "selected" : ""}>${h}</option>`).join("")}</select>`;
+  /* ---------- tela de skills (busca com filtros, como a de cartas e parents) ---------- */
+  let skillInfoP = null;
+  const loadSkillInfo = () =>
+    (skillInfoP ||= new Promise((res) => {
+      if (window.CM_SKILL_INFO) return res();
+      const sc = document.createElement("script");
+      sc.src = "skillinfo.js";
+      sc.onload = sc.onerror = () => res();
+      document.head.append(sc);
+    }));
+  const skillInfo = (id) => {
+    const I = window.CM_SKILL_INFO || {};
+    return I[id] || I[id - 800000] || [0, ""];
+  };
+  const SKF = [
+    ["rar", "Rarity", ["White", "Gold", "Inherited", "Evolved"]],
+    [
+      "sty",
+      "Strategy",
+      ["Front Runner", "Pace Chaser", "Late Surger", "End Closer"],
+      0,
+    ],
+    ["dis", "Distance", ["Sprint", "Mile", "Medium", "Long"], 4],
+    ["sur", "Surface", ["Turf", "Dirt"], 8],
+    [
+      "pha",
+      "Phase",
+      ["Opening", "Middle", "Final", "Spurt", "F. Corner", "F. Straight"],
+      10,
+    ],
+  ];
+  const skPick = { q: "", sort: "rarity", f: {} };
+  const skRar = (id) => {
+    const r = skillRarity(id);
+    return r === 6 ? 3 : id >= 900000 && id < 1000000 ? 2 : r === 2 ? 1 : 0;
+  };
+  // efeito: ícone sem o último dígito (a cor da raridade)
+  const skEff = (id) => {
+    const s = SKILLS[id] || SKILLS[id - 800000];
+    return s ? Math.floor(s[2] / 10) : 0;
+  };
+  async function openSkillPicker(t, api) {
+    await loadSkillInfo();
+    let dlg = $("#skpick");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "skpick";
+      dlg.setAttribute("aria-label", "Skills");
+      document.body.append(dlg);
+    }
+    const evo = evoOf(t);
+    // o que dá para escolher: skills compráveis (filtro Global/All) e as evoluções da Uma
+    const pool = [
+      ...SKILL_LIST.filter(([id]) => skillOk(id)).map(([id]) => [
+        id,
+        id,
+        false,
+      ]),
+      ...[...evo].map(([base, to]) => [to, base, true]),
+    ];
+    const effs = [...new Set(pool.map(([id]) => skEff(id)))]
+      .filter(Boolean)
+      .sort((a, b) => a - b);
+    const effIcon = (e) => {
+      const ic = (window.CM_SKILL_ICONS || []).find(
+        (x) => Math.floor(x / 10) === e,
+      );
+      const i = SKILL_ICON_IDX.get(ic);
+      return `<i class="skico" style="background-position:${((i % 15) * 100) / 14}% ${(Math.floor(i / 15) * 100) / 8}%"></i>`;
+    };
+    const chips = (key, names) =>
+      names
+        .map(
+          (n, i) =>
+            `<button type="button" class="tog" data-skf="${key}" data-v="${i}" aria-pressed="${!!(skPick.f[key] && skPick.f[key].has(i))}">${n}</button>`,
+        )
+        .join("");
+    dlg.innerHTML = `<div class="skphead">
+        <input type="search" id="skp-q" placeholder="Search skills…" value="${esc(skPick.q)}" autocomplete="off" aria-label="Search skills">
+        <select id="skp-sort" aria-label="Sort"><option value="rarity">Rarity</option><option value="name">Name</option><option value="sp">SP</option></select>
+        <button type="button" class="btn skpftog" id="skp-ftog" aria-expanded="false">Filters</button>
+        <button type="button" class="btn" id="skp-close" aria-label="Close">×</button>
+      </div>
+      <div class="skpfil">
+        ${SKF.map(([k, l, names]) => `<div class="skpg"><span class="label">${l}</span><div>${chips(k, names)}</div></div>`).join("")}
+        <div class="skpg skpeff"><span class="label">Effect</span><div>${effs.map((e) => `<button type="button" class="tog" data-skf="eff" data-v="${e}" aria-pressed="${!!(skPick.f.eff && skPick.f.eff.has(e))}">${effIcon(e)}</button>`).join("")}</div></div>
+        <div class="seg psrc" role="group" aria-label="Skills shown"><button type="button" class="tog" data-src="global" aria-pressed="${skillSrc === "global"}">Global</button><button type="button" class="tog" data-src="all" aria-pressed="${skillSrc === "all"}">All (JP)</button></div>
+      </div>
+      <div class="skplist" id="skp-list"></div>`;
+    $("#skp-sort").value = skPick.sort;
+    const has = (id) =>
+      t.plan.sk.some(([x, , , e]) => x === id || (e && evo.get(x) === id));
+    const render = () => {
+      const q = skPick.q.trim().toLowerCase();
+      const f = skPick.f;
+      const ok = ([id]) => {
+        if (q && !skillName(id).toLowerCase().includes(q)) return false;
+        if (f.rar && f.rar.size && !f.rar.has(skRar(id))) return false;
+        if (f.eff && f.eff.size && !f.eff.has(skEff(id))) return false;
+        const bits = skillInfo(id)[0];
+        for (const [k, , , off] of SKF.slice(1)) {
+          if (!f[k] || !f[k].size) continue;
+          if (![...f[k]].some((i) => bits & (1 << (off + i)))) return false;
+        }
+        return true;
+      };
+      const cost = (id) => (SKILLS[id] ? SKILLS[id][3] : 0);
+      const list = pool
+        .filter(ok)
+        .sort((a, b) =>
+          skPick.sort === "name"
+            ? skillName(a[0]).localeCompare(skillName(b[0]))
+            : skPick.sort === "sp"
+              ? cost(a[1]) - cost(b[1]) ||
+                skillName(a[0]).localeCompare(skillName(b[0]))
+              : skRar(b[0]) - skRar(a[0]) ||
+                skillName(a[0]).localeCompare(skillName(b[0])),
+        );
+      $("#skp-list").innerHTML =
+        list
+          .slice(0, 400)
+          .map(([id, base, ev]) => {
+            const blk = !ev && api.blockedBy(id);
+            const desc = skillInfo(id)[1];
+            return `<button type="button" class="skp ${skillClass(id)}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${esc(desc)}${blk ? ` — in ${esc(skillName(blk[0]))}` : ""}">${skillIcon(id)}<span>${esc(skillName(id))}</span><small>${ev ? "evo" : cost(base) + " SP"}</small></button>`;
+          })
+          .join("") || '<p class="muted">No skill found.</p>';
+    };
+    render();
+    dlg.querySelector("#skp-q").addEventListener("input", (e) => {
+      skPick.q = e.target.value;
+      render();
+    });
+    dlg.querySelector("#skp-ftog").addEventListener("click", (e) => {
+      const open = dlg.classList.toggle("fopen");
+      e.currentTarget.setAttribute("aria-expanded", open);
+    });
+    dlg.querySelector("#skp-sort").addEventListener("change", (e) => {
+      skPick.sort = e.target.value;
+      render();
+    });
+    dlg.querySelectorAll("[data-skf]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const k = b.dataset.skf,
+          v = +b.dataset.v;
+        const set = (skPick.f[k] ||= new Set());
+        set.has(v) ? set.delete(v) : set.add(v);
+        b.setAttribute("aria-pressed", set.has(v));
+        render();
+      }),
+    );
+    dlg.querySelectorAll("[data-src]").forEach((b) =>
+      b.addEventListener("click", () => {
+        skillSrc = b.dataset.src;
+        try {
+          localStorage.setItem(SKILL_SRC_KEY, skillSrc);
+        } catch {
+          /* sem localStorage */
+        }
+        openSkillPicker(t, api);
+      }),
+    );
+    $("#skp-list").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-id]");
+      if (!b || b.disabled) return;
+      const id = +b.dataset.id,
+        base = +b.dataset.base;
+      if (has(id)) api.remove(base);
+      else api.add(base, !!b.dataset.ev);
+      render();
+    });
+    const close = () => {
+      dlg.close();
+      api.done();
+    };
+    dlg.querySelector("#skp-close").addEventListener("click", close);
+    dlg.onclick = (e) => {
+      if (e.target === dlg) close();
+    };
+    dlg.oncancel = (e) => {
+      e.preventDefault();
+      close();
+    };
+    if (!dlg.open) dlg.showModal();
+    dlg.querySelector("#skp-q").focus();
+  }
+
   /** Evoluções da versão da Uma: skill base → skill evoluída. */
   // skills mostradas: só as do Global (padrão) ou todas (base do JP)
   const SKILL_SRC_KEY = "cmcomps:skillsrc";
@@ -2203,7 +2400,7 @@
     const pop = document.createElement("div");
     pop.className = "evopop";
     pop.setAttribute("role", "dialog");
-    pop.innerHTML = `<div class="evohead"><span class="skill ${skillClass(from)}">${esc(skillName(from))}</span><span aria-hidden="true">⟶</span><span class="skill sk-evo">${esc(skillName(to))}</span></div>
+    pop.innerHTML = `<div class="evohead"><span class="skill ${skillClass(from)}">${skillIcon(from)}${esc(skillName(from))}</span><span aria-hidden="true">⟶</span><span class="skill sk-evo">${skillIcon(to)}${esc(skillName(to))}</span></div>
       <ol>${groups.map((g) => `<li>${g.map((i) => esc(txt[i] || "")).join('<small class="muted"> or </small>')}</li>`).join("") || '<li class="muted">Unknown conditions.</li>'}</ol>`;
     document.body.append(pop);
     const r = anchor.getBoundingClientRect();
@@ -2231,7 +2428,7 @@
     const pre = L.skillPrereq(id, SKILLS);
     const inner = pre && !plan.sk.some(([x]) => x === pre) ? pre : null;
     return `<li data-sk="${id}">
-      <span class="pname"><span class="skill ${skillClass(shown)}" ${shown !== id ? `title="Evolved from ${esc(skillName(id))}"` : ""}>${esc(skillName(shown))}</span>${to ? `<button type="button" class="evoinfo" data-evoinfo="${to}" data-from="${id}" aria-label="Evolution conditions">!</button>` : ""}</span>
+      <span class="pname"><span class="skill ${skillClass(shown)}" ${shown !== id ? `title="Evolved from ${esc(skillName(id))}"` : ""}>${skillIcon(shown)}${esc(skillName(shown))}</span>${to ? `<button type="button" class="evoinfo" data-evoinfo="${to}" data-from="${id}" aria-label="Evolution conditions">!</button>` : ""}</span>
       ${to ? `<button type="button" class="btn pevo" data-evo="${id}" aria-pressed="${!!evolved}">${evolved ? "Evolved" : "Evolve"}</button>` : "<span></span>"}
       ${hintSel("data-hint", id, hint)}
       <b class="num spc">${cost}<small> SP</small></b>
@@ -2246,7 +2443,7 @@
       ((window.CM_UNIQUE_SKILL || {})[card] ||
         UNIQUE_ID.get(UNIQUE_BY_CARD[card]));
     if (!id) return "";
-    return `<li class="puniq"><span class="skill sk-uniq">${esc(skillName(id))}</span><span></span><small class="muted">Unique skill</small><b class="num spc">0<small> SP</small></b><span></span></li>`;
+    return `<li class="puniq"><span class="skill sk-uniq">${skillIcon(id)}${esc(skillName(id))}</span><span></span><small class="muted">Unique skill</small><b class="num spc">0<small> SP</small></b><span></span></li>`;
   }
   function planHtml(t) {
     const p = t.plan;
@@ -2276,6 +2473,7 @@
       <div class="papts">${apts}</div>
       <div class="pskhead">
         <div class="pq"><input type="search" id="plan-q" placeholder="Add a skill…" autocomplete="off" aria-label="Search skills"><ul class="pres" hidden></ul></div>
+        <button type="button" class="btn" data-browse>Browse skills</button>
         <div class="seg psrc" role="group" aria-label="Skills shown"><button type="button" class="tog" data-src="global" aria-pressed="${skillSrc === "global"}">Global</button><button type="button" class="tog" data-src="all" aria-pressed="${skillSrc === "all"}">All (JP)</button></div>
         <label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label>
       </div>
@@ -2366,7 +2564,7 @@
     const blockedBy = (id) =>
       p.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
     const evo = evoOf(t);
-    const add = (id, evolve = false) => {
+    const add = (id, evolve = false, quiet = false) => {
       if (blockedBy(id)) return;
       const had = p.sk.find(([x]) => x === id);
       if (had && evolve) had[3] = 1;
@@ -2376,8 +2574,16 @@
       if (white) p.sk = p.sk.filter((x) => x !== white);
       if (!p.sk.some(([x]) => x === id))
         p.sk.push([id, 0, white ? white[1] : 0, evolve ? 1 : 0]);
-      redraw(true);
+      if (!quiet) redraw(true);
     };
+    box.querySelector("[data-browse]").addEventListener("click", () =>
+      openSkillPicker(t, {
+        add: (id, ev) => add(id, ev, true),
+        remove: (id) => (p.sk = p.sk.filter(([x]) => x !== id)),
+        blockedBy,
+        done: () => redraw(),
+      }),
+    );
     q.addEventListener("input", () => {
       const s = q.value.trim().toLowerCase();
       if (s.length < 2) {
@@ -2394,7 +2600,7 @@
         )
         .map(
           ([base, to]) =>
-            `<li><button type="button" class="skill sk-evo" data-add="${base}" data-evolve="1">${esc(skillName(to))} <small class="muted">from ${esc(skillName(base))} · ${SKILLS[base][3]} SP</small></button></li>`,
+            `<li><button type="button" class="skill sk-evo" data-add="${base}" data-evolve="1">${skillIcon(to)}${esc(skillName(to))} <small class="muted">from ${esc(skillName(base))} · ${SKILLS[base][3]} SP</small></button></li>`,
         );
       const hits = SKILL_LIST.filter(
         ([id]) =>
@@ -2410,8 +2616,8 @@
             .map(([id, x]) => {
               const g = blockedBy(id);
               return g
-                ? `<li><button type="button" class="skill ${skillClass(id)}" disabled title="Remove ${esc(skillName(g[0]))} first">${esc(skillName(id))} <small class="muted">in ${esc(skillName(g[0]))}</small></button></li>`
-                : `<li><button type="button" class="skill ${skillClass(id)}" data-add="${id}">${esc(skillName(id))} <small class="muted">${x[3]} SP</small></button></li>`;
+                ? `<li><button type="button" class="skill ${skillClass(id)}" disabled title="Remove ${esc(skillName(g[0]))} first">${skillIcon(id)}${esc(skillName(id))} <small class="muted">in ${esc(skillName(g[0]))}</small></button></li>`
+                : `<li><button type="button" class="skill ${skillClass(id)}" data-add="${id}">${skillIcon(id)}${esc(skillName(id))} <small class="muted">${x[3]} SP</small></button></li>`;
             })
             .join("") || '<li class="muted">No skill found.</li>';
       res.hidden = false;

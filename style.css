@@ -4112,3 +4112,156 @@ button.skill {
 .sharebuild[hidden] {
   display: none;
 }
+
+/* ícone da skill (img/skillicons.webp) */
+.skico {
+  display: inline-block;
+  flex: none;
+  width: 1.35em;
+  height: 1.35em;
+  margin: -2px 5px -2px -4px;
+  vertical-align: middle;
+  border-radius: 4px;
+  background: url(img/skillicons.webp) no-repeat;
+  background-size: 1500% 900%;
+}
+
+/* tela de skills */
+#skpick {
+  width: min(1100px, calc(100vw - 24px));
+  height: min(820px, calc(100dvh - 40px));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--fg);
+  overflow: hidden;
+}
+#skpick[open] {
+  display: flex;
+  flex-direction: column;
+}
+#skpick::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+.skphead {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.skphead input {
+  flex: 1;
+  min-width: 0;
+}
+.skpfil {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.skpg .label {
+  display: block;
+  margin-bottom: 4px;
+}
+.skpg > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.skpg .tog {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.skpeff {
+  flex-basis: 100%;
+}
+.skpeff .tog {
+  padding: 2px;
+  line-height: 0;
+}
+.skpeff .tog .skico {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
+.skpeff .tog[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  background: color-mix(in oklab, var(--accent) 20%, var(--surface));
+}
+.skpftog {
+  display: none;
+}
+.skplist {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  align-content: start;
+  gap: 6px;
+  padding: 12px;
+}
+.skp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.skp .skico {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+}
+.skp span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.skp small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.skp.sk-gold {
+  border-color: color-mix(in oklab, var(--gold) 60%, transparent);
+}
+.skp.sk-evo {
+  border-color: color-mix(in oklab, var(--pink) 60%, transparent);
+}
+.skp[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  background: color-mix(in oklab, var(--accent) 16%, var(--surface));
+}
+.skp[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 560px) {
+  .skpftog {
+    display: inline-flex;
+  }
+  .skpfil {
+    display: none;
+    max-height: 45vh;
+    overflow: auto;
+  }
+  #skpick.fopen .skpfil {
+    display: flex;
+  }
+  .skplist {
+    grid-template-columns: 1fr;
+  }
+}
