@@ -684,6 +684,10 @@
     (SKILLS[id] ? SKILLS[id][0] : `Skill #${id}`) +
     (id >= 900000 && id < 1000000 ? " (inherited)" : "");
   const skillRarity = (id) => (SKILLS[id] ? SKILLS[id][1] : 1);
+  /** Ordem das skills como no jogo (a dourada vem logo antes da branca dela). */
+  const skillOrder = (id) =>
+    (window.CM_SKILL_ORDER || {})[id] ?? 90000 + (id % 100000);
+  const byGameOrder = (a, b) => skillOrder(a) - skillOrder(b) || a - b;
   /** Ícone da skill (img/skillicons.webp: 15 colunas × 9 linhas). */
   const SKILL_ICON_IDX = new Map(
     (window.CM_SKILL_ICONS || []).map((ic, i) => [ic, i]),
@@ -866,7 +870,7 @@
     ).join("");
     const skills = sk
       .slice()
-      .sort((a, b) => skillRarity(b[0]) - skillRarity(a[0]))
+      .sort((a, b) => byGameOrder(a[0], b[0]))
       .map(
         ([sid, lv]) =>
           `<span class="skill ${skillClass(sid)}">${skillIcon(sid)}${esc(skillName(sid))}${skillRarity(sid) >= 3 && skillRarity(sid) <= 5 && lv > 1 ? ` <small>Lv ${lv}</small>` : ""}</span>`,
@@ -2220,7 +2224,7 @@
       10,
     ],
   ];
-  const skPick = { q: "", sort: "rarity", f: {} };
+  const skPick = { q: "", sort: "game", f: {} };
   const skRar = (id) => {
     const r = skillRarity(id);
     return r === 6 ? 3 : id >= 900000 && id < 1000000 ? 2 : r === 2 ? 1 : 0;
@@ -2268,7 +2272,7 @@
         .join("");
     dlg.innerHTML = `<div class="skphead">
         <input type="search" id="skp-q" placeholder="Search skills…" value="${esc(skPick.q)}" autocomplete="off" aria-label="Search skills">
-        <select id="skp-sort" aria-label="Sort"><option value="rarity">Rarity</option><option value="name">Name</option><option value="sp">SP</option></select>
+        <select id="skp-sort" aria-label="Sort"><option value="game">Game order</option><option value="rarity">Rarity</option><option value="name">Name</option><option value="sp">SP</option></select>
         <button type="button" class="btn skpftog" id="skp-ftog" aria-expanded="false">Filters</button>
         <button type="button" class="btn" id="skp-close" aria-label="Close">×</button>
       </div>
@@ -2299,13 +2303,15 @@
       const list = pool
         .filter(ok)
         .sort((a, b) =>
-          skPick.sort === "name"
-            ? skillName(a[0]).localeCompare(skillName(b[0]))
-            : skPick.sort === "sp"
-              ? cost(a[1]) - cost(b[1]) ||
-                skillName(a[0]).localeCompare(skillName(b[0]))
-              : skRar(b[0]) - skRar(a[0]) ||
-                skillName(a[0]).localeCompare(skillName(b[0])),
+          skPick.sort === "game"
+            ? byGameOrder(a[0], b[0])
+            : skPick.sort === "name"
+              ? skillName(a[0]).localeCompare(skillName(b[0]))
+              : skPick.sort === "sp"
+                ? cost(a[1]) - cost(b[1]) ||
+                  skillName(a[0]).localeCompare(skillName(b[0]))
+                : skRar(b[0]) - skRar(a[0]) ||
+                  skillName(a[0]).localeCompare(skillName(b[0])),
         );
       $("#skp-list").innerHTML =
         list
@@ -2477,7 +2483,18 @@
         <div class="seg psrc" role="group" aria-label="Skills shown"><button type="button" class="tog" data-src="global" aria-pressed="${skillSrc === "global"}">Global</button><button type="button" class="tog" data-src="all" aria-pressed="${skillSrc === "all"}">All (JP)</button></div>
         <label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label>
       </div>
-      <ol class="pskills">${uniqueRow(t)}${p.sk.map((x) => planRowHtml(p, x, evo)).join("") || '<li class="muted pnone">No skills yet.</li>'}</ol>
+      <ol class="pskills">${uniqueRow(t)}${
+        p.sk
+          .slice()
+          .sort((a, b) =>
+            byGameOrder(
+              a[3] && evo.get(a[0]) ? evo.get(a[0]) : a[0],
+              b[3] && evo.get(b[0]) ? evo.get(b[0]) : b[0],
+            ),
+          )
+          .map((x) => planRowHtml(p, x, evo))
+          .join("") || '<li class="muted pnone">No skills yet.</li>'
+      }</ol>
       <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span></div>
     </div>`;
   }
