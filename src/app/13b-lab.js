@@ -1,4 +1,4 @@
-/* ---------- Race lab: qualquer build em qualquer pista ---------- */
+/* ---------- Simulator: qualquer build em qualquer pista ---------- */
 // O que fica guardado: a última simulação montada (pista, condições e a build).
 const LAB_KEY = "cmcomps:lab";
 const TURN = { 1: "Right", 2: "Left", 4: "Straight" };
@@ -7,7 +7,7 @@ const WEATHERS = ["Sunny", "Cloudy", "Rain", "Snow"];
 const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
 const GROUNDS = ["Firm", "Good", "Soft", "Heavy"];
 let lab = null;
-/** Uma do Race lab: mesmo formato de uma Uma do time, com uma build planejada. */
+/** Uma do Simulator: mesmo formato de uma Uma do time, com uma build planejada. */
 function labUma(n, st, plan, extra = {}) {
   return Object.assign(L.blankUma(), {
     n: n || null,
@@ -67,7 +67,7 @@ function saveLab() {
     /* sem localStorage */
   }
 }
-/** A pista do Race lab no formato de um PvP (o resto do site lê os mesmos campos). */
+/** A pista do Simulator no formato de um PvP (o resto do site lê os mesmos campos). */
 function labCourse() {
   const c = COURSES.find((x) => x[8] === lab.cid) || COURSES[0];
   return {
@@ -85,7 +85,7 @@ function labCourse() {
     se: lab.se,
   };
 }
-/** Leva a build de uma Uma (PvP ou campeonato) e a pista dela para o Race lab. */
+/** Leva a build de uma Uma (PvP ou campeonato) e a pista dela para o Simulator. */
 function openInLab(t, b, cm) {
   loadLab();
   const cd = cm && courseData(cm);
@@ -104,7 +104,7 @@ function openInLab(t, b, cm) {
   saveLab();
   raceCopy = null;
   raceCmp = "";
-  location.hash = "#lab";
+  location.hash = "#sim";
 }
 /** Builds que dá para trazer: veteranas e Umas com build nos PvPs e campeonatos. */
 function labSources() {
@@ -162,7 +162,7 @@ function viewLab() {
       ? `<optgroup label="${esc(label)}">${items.map(([v, l]) => opt(v, l, false)).join("")}</optgroup>`
       : "";
   $("#app").innerHTML = `
-  <section class="lhead"><h1>Race lab</h1></section>
+  <section class="lhead"><h1>Simulator</h1></section>
   <div class="labroot">
   <section class="panel labpanel ${foldCls(courseOpen)}">
     ${foldHead("lab-course", "Course", `${esc(courseLine(cm))} · ${cond(cm)}`, courseOpen)}

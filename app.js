@@ -345,7 +345,7 @@
     if (uma && CM_BY_ID.has(uma[1])) return viewUma(uma[1], uma[2] - 1);
     if (h === "cms") return viewList();
     if (h === "vets") return viewVets();
-    if (h === "lab") return viewLab();
+    if (h === "sim" || h === "lab") return viewLab(); // "lab": nome antigo
     if (h.startsWith("vet-")) return viewVet(h.slice(4));
     if (TOUR && h === TOUR.id) return viewTour();
     if (TOUR && h.startsWith("race-") && RACE_BY_ID.has(h.slice(5)))
@@ -2259,7 +2259,7 @@
 
   /**
    * Controles da aba Race (mood, terreno, nível da única, compare, cópia editável,
-   * detalhes da skill e "Open in Race lab"); valem na página da Uma e no Race lab.
+   * detalhes da skill e "Open in Simulator"); valem na página da Uma e no Simulator.
    */
   function bindRaceEvents(card, t, persist) {
     card.addEventListener("change", (e) => {
@@ -2623,7 +2623,7 @@
   const COURSES = window.CM_COURSES || [];
   /** Dados da pista do PvP (curvas, retas, subidas), se o Umalator tiver. */
   function courseData(cm) {
-    // Race lab: o traçado escolhido (id do curso)
+    // Simulator: o traçado escolhido (id do curso)
     if (cm && cm.cid) return COURSES.find((c) => c[8] === cm.cid) || null;
     if (!cm || !cm.tr || !cm.m) return null;
     const su = cm.su === "Dirt" ? 2 : 1;
@@ -2872,7 +2872,7 @@
         : `<div class="racetab rempty"><p class="muted">Link a veteran or plan a build to test it on this course.</p><button type="button" class="btn primary" data-goplan>Plan a build</button></div>`;
     raceT = t;
     const cd = courseData(cm);
-    const lab = !!cm.lab; // Race lab: pista e condições vêm do painel da página
+    const lab = !!cm.lab; // Simulator: pista e condições vêm do painel da página
     const redraw = () => {
       const w = document.querySelector('.ctab[data-tab="race"]:not([hidden])');
       if (w && raceT === t) w.innerHTML = raceTabHtml(t);
@@ -2935,7 +2935,7 @@
         <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
         <small class="muted">${esc(t.st || "Pace Chaser")} · ${esc(courseLine(cm))}</small>
-        ${lab ? "" : '<button type="button" class="btn sm" data-tolab>Open in Race lab</button>'}
+        ${lab ? "" : '<button type="button" class="btn sm" data-tolab>Open in Simulator</button>'}
       </div>`;
     if (!cd)
       return `<div class="racetab">${head}<p class="muted">No course data for ${esc(cm.tr || "this track")} yet.</p></div>`;
@@ -4990,7 +4990,7 @@
     if (e.target === $("#share-dlg")) $("#share-dlg").close();
   });
 
-  /* ---------- Race lab: qualquer build em qualquer pista ---------- */
+  /* ---------- Simulator: qualquer build em qualquer pista ---------- */
   // O que fica guardado: a última simulação montada (pista, condições e a build).
   const LAB_KEY = "cmcomps:lab";
   const TURN = { 1: "Right", 2: "Left", 4: "Straight" };
@@ -4999,7 +4999,7 @@
   const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
   const GROUNDS = ["Firm", "Good", "Soft", "Heavy"];
   let lab = null;
-  /** Uma do Race lab: mesmo formato de uma Uma do time, com uma build planejada. */
+  /** Uma do Simulator: mesmo formato de uma Uma do time, com uma build planejada. */
   function labUma(n, st, plan, extra = {}) {
     return Object.assign(L.blankUma(), {
       n: n || null,
@@ -5059,7 +5059,7 @@
       /* sem localStorage */
     }
   }
-  /** A pista do Race lab no formato de um PvP (o resto do site lê os mesmos campos). */
+  /** A pista do Simulator no formato de um PvP (o resto do site lê os mesmos campos). */
   function labCourse() {
     const c = COURSES.find((x) => x[8] === lab.cid) || COURSES[0];
     return {
@@ -5077,7 +5077,7 @@
       se: lab.se,
     };
   }
-  /** Leva a build de uma Uma (PvP ou campeonato) e a pista dela para o Race lab. */
+  /** Leva a build de uma Uma (PvP ou campeonato) e a pista dela para o Simulator. */
   function openInLab(t, b, cm) {
     loadLab();
     const cd = cm && courseData(cm);
@@ -5096,7 +5096,7 @@
     saveLab();
     raceCopy = null;
     raceCmp = "";
-    location.hash = "#lab";
+    location.hash = "#sim";
   }
   /** Builds que dá para trazer: veteranas e Umas com build nos PvPs e campeonatos. */
   function labSources() {
@@ -5155,7 +5155,7 @@
         ? `<optgroup label="${esc(label)}">${items.map(([v, l]) => opt(v, l, false)).join("")}</optgroup>`
         : "";
     $("#app").innerHTML = `
-    <section class="lhead"><h1>Race lab</h1></section>
+    <section class="lhead"><h1>Simulator</h1></section>
     <div class="labroot">
     <section class="panel labpanel ${foldCls(courseOpen)}">
       ${foldHead("lab-course", "Course", `${esc(courseLine(cm))} · ${cond(cm)}`, courseOpen)}

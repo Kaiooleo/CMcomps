@@ -5355,19 +5355,14 @@ button.cc-sk {
   color: #d64545;
   font-weight: 600;
 }
-/* Race lab */
+/* Simulator */
 #nav-lab {
   text-transform: none;
 }
-.lab-m {
-  display: none;
-}
+
 @media (max-width: 560px) {
   .lab-w {
     display: none;
-  }
-  .lab-m {
-    display: inline;
   }
 }
 @media (max-width: 400px) {

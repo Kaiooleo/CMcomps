@@ -63,7 +63,7 @@ function route() {
   if (uma && CM_BY_ID.has(uma[1])) return viewUma(uma[1], uma[2] - 1);
   if (h === "cms") return viewList();
   if (h === "vets") return viewVets();
-  if (h === "lab") return viewLab();
+  if (h === "sim" || h === "lab") return viewLab(); // "lab": nome antigo
   if (h.startsWith("vet-")) return viewVet(h.slice(4));
   if (TOUR && h === TOUR.id) return viewTour();
   if (TOUR && h.startsWith("race-") && RACE_BY_ID.has(h.slice(5)))

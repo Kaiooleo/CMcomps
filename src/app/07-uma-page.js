@@ -458,7 +458,7 @@ function runnerVetHtml(t) {
 
 /**
  * Controles da aba Race (mood, terreno, nível da única, compare, cópia editável,
- * detalhes da skill e "Open in Race lab"); valem na página da Uma e no Race lab.
+ * detalhes da skill e "Open in Simulator"); valem na página da Uma e no Simulator.
  */
 function bindRaceEvents(card, t, persist) {
   card.addEventListener("change", (e) => {
