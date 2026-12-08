@@ -693,8 +693,16 @@
   function skillPrereq(id, skills) {
     const a = skills[id],
       b = skills[id + 1];
-    if (!a || !b || a[4] !== b[4] || b[1] !== 1 || /×$/.test(b[0])) return null;
-    return id + 1;
+    if (!a) return null;
+    if (b && a[4] === b[4] && b[1] === 1 && !/×$/.test(b[0])) return id + 1;
+    // dourada que veio depois de um par ○/◎ (ex.: Crescent Gale 201253, com
+    // Front Runner Corners ◎ 201251 e ○ 201252): a base é a ○ do mesmo grupo
+    if (a[1] !== 2) return null;
+    for (let k = 1; k <= 3; k++) {
+      const w = skills[id - k];
+      if (w && w[4] === a[4] && w[1] === 1 && /○$/.test(w[0])) return id - k;
+    }
+    return null;
   }
   /**
    * Custo de uma skill da build. Como no jogo, uma dourada (ou ◎) comprada sem a
