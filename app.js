@@ -2225,11 +2225,10 @@
     ],
   ];
   const SKP_KEY = "cmcomps:skillfilters";
-  const skPick = { q: "", sort: "game", f: {}, course: false, deck: false };
+  const skPick = { q: "", f: {}, course: false, deck: false };
   try {
     const sv = JSON.parse(localStorage.getItem(SKP_KEY) || "null");
     if (sv) {
-      skPick.sort = sv.sort || "game";
       skPick.course = !!sv.course;
       skPick.deck = !!sv.deck;
       for (const [k, v] of Object.entries(sv.f || {})) skPick.f[k] = new Set(v);
@@ -2242,7 +2241,6 @@
       localStorage.setItem(
         SKP_KEY,
         JSON.stringify({
-          sort: skPick.sort,
           course: skPick.course,
           deck: skPick.deck,
           f: Object.fromEntries(
@@ -2364,7 +2362,6 @@
         .join("");
     dlg.innerHTML = `<div class="skphead">
         <input type="search" id="skp-q" placeholder="Search skills…" value="${esc(skPick.q)}" autocomplete="off" aria-label="Search skills">
-        <select id="skp-sort" aria-label="Sort"><option value="game">Sort</option><option value="rarity">Rarity</option><option value="name">Name</option><option value="sp">SP</option></select>
         <button type="button" class="btn skpftog" id="skp-ftog" aria-expanded="false">Filters</button>
         <button type="button" class="btn" id="skp-close" aria-label="Close">×</button>
       </div>
@@ -2378,7 +2375,6 @@
         </div></div>
       </div>
       <div class="skplist" id="skp-list"></div>`;
-    $("#skp-sort").value = skPick.sort;
     const has = (id) =>
       t.plan.sk.some(([x, , , e]) => x === id || (e && evo.get(x) === id));
     const render = () => {
@@ -2402,15 +2398,7 @@
         (a, b) =>
           // únicas que os pais da build passam vêm primeiro
           (parInh.has(b[0]) ? 1 : 0) - (parInh.has(a[0]) ? 1 : 0) ||
-          (skPick.sort === "game"
-            ? byGameOrder(a[0], b[0])
-            : skPick.sort === "name"
-              ? skillName(a[0]).localeCompare(skillName(b[0]))
-              : skPick.sort === "sp"
-                ? cost(a[1]) - cost(b[1]) ||
-                  skillName(a[0]).localeCompare(skillName(b[0]))
-                : skRar(b[0]) - skRar(a[0]) ||
-                  skillName(a[0]).localeCompare(skillName(b[0]))),
+          byGameOrder(a[0], b[0]),
       );
       $("#skp-list").innerHTML =
         list
@@ -2439,11 +2427,6 @@
     dlg.querySelector("#skp-ftog").addEventListener("click", (e) => {
       const open = dlg.classList.toggle("fopen");
       e.currentTarget.setAttribute("aria-expanded", open);
-    });
-    dlg.querySelector("#skp-sort").addEventListener("change", (e) => {
-      skPick.sort = e.target.value;
-      saveSkPick();
-      render();
     });
     dlg.querySelectorAll("[data-skq]").forEach((b) =>
       b.addEventListener("click", () => {
