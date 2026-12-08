@@ -9,6 +9,7 @@
 "race": function (require, module, exports) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.skill = skill;
 exports.simulate = simulate;
 /**
  * Ponte entre o site e o motor de corrida do Umalator (versão Global).
@@ -112,6 +113,13 @@ class RequiredHp {
         return [-1, max];
     }
 }
+/** Dados da skill no motor (condições, efeitos, duração), para a tela de detalhes. */
+function skill(id) {
+    return SKILL_DATA[id] || null;
+}
+// efeitos que duram um tempo (velocidade, aceleração, troca de faixa); os outros são instantâneos
+const TIMED = new Set([21, 22, 27, 28, 31]);
+const isTimed = (id) => (SKILL_DATA[id]?.alternatives || []).some((a) => a.baseDuration > 0 && a.effects.some((e) => TIMED.has(e.type)));
 const sorted = (a) => a.slice().sort((x, y) => x - y);
 const pct = (s, p) => (s.length ? s[Math.min(s.length - 1, Math.max(0, Math.ceil(s.length * p) - 1))] : 0);
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
@@ -154,6 +162,7 @@ function simulate(o) {
     for (let i = 0; i < 20; ++i)
         wrng.pair();
     const known = o.skills.filter((id) => id in SKILL_DATA);
+    const timed = new Set(known.filter(isTimed));
     for (const id of known) {
         wisdomSeeds.set(id, wrng.pair());
         const unique = SKILL_DATA[id].rarity >= 3 && SKILL_DATA[id].rarity <= 5;
@@ -180,7 +189,7 @@ function simulate(o) {
         else if (id === 'itidoriarasoi')
             flags.struggle = true;
         else if (!acts.has(id))
-            acts.set(id, [s.pos, -1]);
+            acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
     });
     b0.onSkillDeactivate((s, id, p) => {
         const a = p === RaceSolver_1.Perspective.Self && acts.get(id);

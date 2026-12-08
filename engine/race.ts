@@ -132,6 +132,15 @@ export interface SimInput {
   seed?: number;
 }
 
+/** Dados da skill no motor (condições, efeitos, duração), para a tela de detalhes. */
+export function skill(id: string) {
+  return SKILL_DATA[id] || null;
+}
+// efeitos que duram um tempo (velocidade, aceleração, troca de faixa); os outros são instantâneos
+const TIMED = new Set([21, 22, 27, 28, 31]);
+const isTimed = (id: string) =>
+  (SKILL_DATA[id]?.alternatives || []).some((a: any) => a.baseDuration > 0 && a.effects.some((e: any) => TIMED.has(e.type)));
+
 const sorted = (a: number[]) => a.slice().sort((x, y) => x - y);
 const pct = (s: number[], p: number) => (s.length ? s[Math.min(s.length - 1, Math.max(0, Math.ceil(s.length * p) - 1))] : 0);
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
@@ -174,6 +183,7 @@ export function simulate(o: SimInput) {
   const wrng = new Rule30CARng(seed, 0);
   for (let i = 0; i < 20; ++i) wrng.pair();
   const known = o.skills.filter((id) => id in SKILL_DATA);
+  const timed = new Set(known.filter(isTimed));
   for (const id of known) {
     wisdomSeeds.set(id, wrng.pair());
     const unique = SKILL_DATA[id].rarity >= 3 && SKILL_DATA[id].rarity <= 5;
@@ -195,7 +205,7 @@ export function simulate(o: SimInput) {
     else if (id === 'downhill') flags.downhill = true;
     else if (id === 'asitame') flags.charged = true;
     else if (id === 'itidoriarasoi') flags.struggle = true;
-    else if (!acts.has(id)) acts.set(id, [s.pos, -1]);
+    else if (!acts.has(id)) acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
   });
   b0.onSkillDeactivate((s: RaceSolver, id: string, p: Perspective) => {
     const a = p === Perspective.Self && acts.get(id);

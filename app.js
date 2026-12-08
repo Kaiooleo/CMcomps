@@ -1963,6 +1963,22 @@
       }),
     );
     card.addEventListener("click", (e) => {
+      const skb = e.target.closest("[data-skid]");
+      if (skb) {
+        const box = card.querySelector(".rskinfo");
+        if (box) {
+          const same = !box.hidden && box.dataset.id === skb.dataset.skid;
+          box.hidden = same;
+          box.dataset.id = skb.dataset.skid;
+          if (!same) box.innerHTML = skillDetailHtml(+skb.dataset.skid);
+        }
+        return;
+      }
+      if (e.target.closest("[data-skclose]")) {
+        const box = card.querySelector(".rskinfo");
+        if (box) box.hidden = true;
+        return;
+      }
       if (e.target.closest("[data-goplan]")) {
         cardTab = "build";
         change(() => (t.plan = t.plan || newPlan(t)));
@@ -2281,8 +2297,18 @@
       `M0,${CH} ` +
       elev.map(([m, v]) => `L${X(m)},${ey(v)}`).join(" ") +
       ` L100,${CH} Z`;
-    const VMAX = 26;
-    const vy = (v) => (CH - (v / VMAX) * CH).toFixed(1);
+    // eixo da velocidade: só a faixa usada na corrida (fora a largada), para os
+    // efeitos das skills aparecerem na linha
+    const vs = (opt.speed || []).flatMap((x) =>
+      x.pts.filter(([m]) => m > d * 0.04).map(([, v]) => v),
+    );
+    const VMIN = vs.length ? Math.max(0, Math.floor(Math.min(...vs)) - 1) : 0;
+    const VMAX = vs.length ? Math.ceil(Math.max(...vs)) + 1 : 26;
+    const vy = (v) =>
+      Math.min(
+        CH + 2,
+        Math.max(-2, CH - ((v - VMIN) / (VMAX - VMIN)) * CH),
+      ).toFixed(1);
     const lines = (opt.speed || [])
       .map(
         (s) =>
@@ -2295,10 +2321,14 @@
           `<polyline class="${s.cls}" points="${s.pts.map(([m, f]) => `${X(m)},${(40 - f * 38).toFixed(1)}`).join(" ")}" fill="none"/>`,
       )
       .join("");
-    const yTicks = [0, 4, 8, 12, 16, 20, 24]
+    const yStep = VMAX - VMIN > 10 ? 4 : VMAX - VMIN > 5 ? 2 : 1;
+    const yTicks = Array.from(
+      { length: Math.floor((VMAX - VMIN) / yStep) + 1 },
+      (_, i) => VMIN + i * yStep,
+    )
       .map(
         (v) =>
-          `<span style="top:${((1 - v / VMAX) * 100).toFixed(1)}%">${v}</span>`,
+          `<span style="top:${((1 - (v - VMIN) / (VMAX - VMIN)) * 100).toFixed(1)}%">${v}</span>`,
       )
       .join("");
     const slopes = cd[7]
@@ -2334,19 +2364,38 @@
       (_, i) =>
         `<span style="left:${((i * 100) / 24).toFixed(3)}%;width:${(100 / 24).toFixed(3)}%">${i + 1}</span>`,
     ).join("");
-    // skills: caixinhas com o nome no ponto onde ativam, em faixas para não sobrepor
+    // skills: barra do tamanho do tempo ativa (do início ao fim), em faixas para não sobrepor;
+    // o nome fica dentro se couber, senão logo depois da barra
     const lanes = [];
     const sk = (opt.skills || [])
       .slice()
-      .sort((a, b) => a[1] - b[1])
-      .map(([name, m, cls]) => {
-        const w = Math.min(30, 1.5 + name.length * 0.62);
-        const x = Math.min(100 - w, P(m));
+      .sort((a, b) => a.a - b.a)
+      .map((k) => {
+        const x = P(k.a);
+        const bw = Math.max(0.6, P(k.z) - x);
+        const tw = Math.min(40, 1.2 + k.name.length * 0.62);
+        const inside = tw <= bw;
+        const span = Math.min(
+          100 - x,
+          Math.max(bw, inside ? bw : bw + tw + 0.4),
+        );
         let lane = lanes.findIndex((end) => x >= end);
         if (lane < 0) lane = lanes.length;
-        lanes[lane] = x + w + 0.3;
-        return `<span class="cc-sk ${cls || ""}" style="left:${x.toFixed(2)}%;top:${lane * 22}px;max-width:${w}%" title="${esc(name)} · ~${Math.round(m)}m">${esc(name)}</span>`;
+        lanes[lane] = x + span + 0.3;
+        const when =
+          Math.round(k.z) > Math.round(k.a)
+            ? `${Math.round(k.a)}–${Math.round(k.z)}m`
+            : `${Math.round(k.a)}m`;
+        return `<button type="button" class="cc-sk ${inside ? "in" : "out"} ${k.cls || ""} ${k.idle ? "idle" : ""}" data-skid="${k.id}" style="left:${x.toFixed(2)}%;top:${lane * 22}px;width:${span.toFixed(2)}%;--bw:${((bw / span) * 100).toFixed(1)}%" title="${esc(k.name)} · ${when}"><i></i><span>${esc(k.name)}</span></button>`;
       })
+      .join("");
+    // faixas das skills ativas sobre a velocidade (só da build principal)
+    const wins = (opt.skills || [])
+      .filter((k) => !k.idle && k.z > k.a)
+      .map(
+        (k) =>
+          `<rect class="cc-win ${k.cls || ""}" x="${X(k.a)}" y="0" width="${W(k.a, k.z)}" height="${CH}"/>`,
+      )
       .join("");
     const step = d > 2600 ? 400 : 200;
     const ticks = [];
@@ -2360,6 +2409,7 @@
         ${hasV ? `<div class="cc-y">${yTicks}</div>` : '<span class="cc-lab">Elev.</span>'}
         <svg viewBox="0 0 100 ${CH}" preserveAspectRatio="none" aria-label="Elevation and speed">
           <path d="${elevPath}" class="cc-elev"/>
+          ${wins}
           ${lines}
         </svg>
       </div>
@@ -2532,6 +2582,73 @@
     );
     return null;
   }
+  // nomes dos efeitos do jogo (tipo → [nome, valor formatado])
+  const EFFECT_NAMES = {
+    1: ["Speed", (v) => `+${v}`],
+    2: ["Stamina", (v) => `+${v}`],
+    3: ["Power", (v) => `+${v}`],
+    4: ["Guts", (v) => `+${v}`],
+    5: ["Wit", (v) => `+${v}`],
+    9: ["Recovery", (v) => `${v >= 0 ? "+" : ""}${+(v * 100).toFixed(2)}% HP`],
+    10: ["Start delay", (v) => `×${v}`],
+    13: ["Rushed time", (v) => `${v}s`],
+    14: ["Start delay", (v) => `${v}s`],
+    21: ["Current speed", (v) => `${v >= 0 ? "+" : ""}${v}m/s`],
+    22: ["Current speed", (v) => `${v >= 0 ? "+" : ""}${v}m/s`],
+    27: ["Target speed", (v) => `${v >= 0 ? "+" : ""}${v}m/s`],
+    28: ["Lane change speed", (v) => `+${v}`],
+    29: ["Rushed chance", (v) => `${v}%`],
+    31: ["Acceleration", (v) => `${v >= 0 ? "+" : ""}${v}m/s²`],
+    37: ["Activates gold skills", (v) => `${v}`],
+    42: ["Evolved skill duration", (v) => `×${v}`],
+  };
+  /** Detalhes da skill (como no Umalator): condições, efeitos, duração e onde ativou. */
+  function skillDetailHtml(id) {
+    const R = window.CMRace;
+    const def = R && (R.skill(String(id)) || R.skill(String(id - 800000)));
+    const cm = pickerPvp;
+    const d = (cm && cm.m) || 0;
+    const last = [...raceCache.values()].pop();
+    const st = last && last.skills && last.skills[id];
+    const cond = (c) =>
+      c
+        .split("@")
+        .map((alt) =>
+          alt
+            .split("&")
+            .map((x) => `<code>${esc(x)}</code>`)
+            .join('<span class="amp">&amp;</span>'),
+        )
+        .join('<div class="or">or</div>');
+    const alts = def
+      ? def.alternatives
+          .map((a) => {
+            const effs = a.effects
+              .map((e) => {
+                const [n, f] = EFFECT_NAMES[e.type] || [
+                  `Effect ${e.type}`,
+                  (v) => `${v}`,
+                ];
+                return `<li>${n} <b>${f(+(e.modifier / 10000).toFixed(4))}</b>${e.target !== 1 ? ' <small class="muted">(others)</small>' : ""}</li>`;
+              })
+              .join("");
+            const base = a.baseDuration > 0 ? a.baseDuration / 10000 : 0;
+            return `${a.precondition ? `<div class="sklab">Precondition</div><div class="skcond">${cond(a.precondition)}</div>` : ""}
+              <div class="sklab">Conditions</div><div class="skcond">${cond(a.condition)}</div>
+              <div class="sklab">Effects</div><ul class="skeff">${effs}</ul>
+              ${base ? `<div class="skdur">Duration <b>${base}s</b> · on ${d}m <b>${+((base * d) / 1000).toFixed(2)}s</b></div>` : ""}`;
+          })
+          .join('<hr class="skalt">')
+      : '<p class="muted">No race data for this skill.</p>';
+    const when = st
+      ? st.rate
+        ? `Activates in <b>${Math.round(st.rate * 100)}%</b> of races · usually at <b>${Math.round(st.at)}m</b>${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
+        : "Never activates on this course"
+      : "";
+    return `<div class="skhead"><span class="skill ${skillClass(id)}">${skillIcon(id)}${esc(skillName(id))}</span><small class="muted">ID ${id}</small><button type="button" class="x" data-skclose aria-label="Close">×</button></div>
+      ${when ? `<p class="skwhen">${when}</p>` : ""}
+      ${alts}`;
+  }
   const fmtTime = (s) =>
     `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
   let raceT = null; // Uma da aba Race aberta
@@ -2621,14 +2738,22 @@
     const hpPts = (x) =>
       x.curve.map(([m, hp]) => [m, Math.max(0, hp) / x.maxHp]);
     const ids = inp.skills.map(Number);
+    // onde ativou na corrida típica (a do gráfico); se não ativou nela, o ponto mais comum
+    const typ = new Map(r.typicalActs.map(([id, a, z]) => [+id, [a, z]]));
     const skills = ids
       .map((id) => [id, r.skills[id]])
       .filter(([, s]) => s && s.at >= 0)
-      .map(([id, s]) => [
-        `${skillName(id)}${s.rate < 0.995 ? ` ${Math.round(s.rate * 100)}%` : ""}`,
-        s.at,
-        skillClass(id),
-      ]);
+      .map(([id, s]) => {
+        const at = typ.get(id) || [s.at, s.end];
+        return {
+          id,
+          name: `${skillName(id)}${s.rate < 0.995 ? ` ${Math.round(s.rate * 100)}%` : ""}`,
+          a: at[0],
+          z: at[1],
+          cls: skillClass(id),
+          idle: !typ.has(id),
+        };
+      });
     const dead = ids.filter((id) => r.skills[id] && r.skills[id].rate === 0);
     const tl = `<div class="label sub">Course</div>${courseChartHtml(cm, cd, {
       speed: [
@@ -2643,6 +2768,7 @@
     })}
       <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""}</div>
       ${dead.length ? `<p class="rdead"><small class="muted">Never activates here:</small> ${dead.map((id) => `<span class="skill ${skillClass(id)}">${skillIcon(id)}${esc(skillName(id))}</span>`).join(" ")}</p>` : ""}
+      <div class="rskinfo" hidden></div>
       <p class="rcredit muted">Race engine: <a href="https://alpha123.github.io/uma-tools/umalator-global/" target="_blank" rel="noopener">Umalator</a> (GPL-3.0)</p>`;
     return `<div class="racetab">
       ${head}

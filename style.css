@@ -4904,15 +4904,6 @@ button.skill {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.cc-sk.sk-gold {
-  background: #d9a024;
-}
-.cc-sk.sk-uniq {
-  background: #9b6cf0;
-}
-.cc-sk.sk-evo {
-  background: #d9579b;
-}
 .cc-sk.misfit {
   opacity: 0.4;
 }
@@ -5035,4 +5026,135 @@ button.skill {
 .rcredit {
   margin: 10px 0 0;
   font-size: 11px;
+}
+/* barras das skills no gráfico: tamanho = tempo ativa */
+button.cc-sk {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+.cc-sk i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--bw);
+  min-width: 4px;
+  border-radius: 4px;
+  background: #4c84d9;
+}
+.cc-sk.sk-gold i {
+  background: #d9a024;
+}
+.cc-sk.sk-uniq i {
+  background: #9b6cf0;
+}
+.cc-sk.sk-evo i {
+  background: #d9579b;
+}
+.cc-sk span {
+  position: relative;
+  display: block;
+  padding: 0 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-sk.in span {
+  color: #fff;
+}
+.cc-sk.out span {
+  margin-left: var(--bw);
+}
+.cc-sk.idle {
+  opacity: 0.45;
+}
+.cc-sk:hover i,
+.cc-sk:focus-visible i {
+  filter: brightness(1.15);
+}
+.cc-win {
+  fill: #4c84d9;
+  opacity: 0.13;
+}
+.cc-win.sk-gold {
+  fill: #d9a024;
+}
+.cc-win.sk-uniq {
+  fill: #9b6cf0;
+}
+.cc-win.sk-evo {
+  fill: #d9579b;
+}
+/* detalhes da skill */
+.rskinfo {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.skhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skhead .x {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+}
+.skwhen {
+  margin: 6px 0 0;
+}
+.sklab {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.skcond {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+.skcond code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-2, rgb(127 127 127 / 0.12));
+  font-size: 12px;
+}
+.skcond .amp {
+  color: var(--muted);
+  font-size: 11px;
+}
+.skcond .or {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 11px;
+  font-style: italic;
+}
+.skeff {
+  margin: 3px 0 0;
+  padding-left: 18px;
+}
+.skdur {
+  margin-top: 6px;
+}
+.skalt {
+  margin: 10px 0 2px;
+  border: 0;
+  border-top: 1px dashed var(--line);
 }
