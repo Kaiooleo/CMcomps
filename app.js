@@ -2316,12 +2316,42 @@
           `<polyline class="${s.cls}" points="${s.pts.map(([m, v]) => `${X(m)},${vy(v)}`).join(" ")}" fill="none"/>`,
       )
       .join("");
+    // HP: valor de verdade (eixo de 0 ao HP máximo), área preenchida da build principal,
+    // a conta do spurt no início da fase final, onde zera e quanto sobra na chegada
+    const HH = 100;
+    const hpMax = Math.max(1, ...(opt.hp || []).map((x) => x.max));
+    const hy = (v) => (HH - (Math.max(0, v) / hpMax) * (HH - 4)).toFixed(1);
     const hpLines = (opt.hp || [])
+      .map((x, i, all) => {
+        const pts = x.pts.map(([m, v]) => `${X(m)},${hy(v)}`).join(" ");
+        const main = i === all.length - 1;
+        return `${main ? `<polygon class="cc-hfill" points="0,${HH} ${pts} 100,${HH}"/>` : ""}<polyline class="${x.cls}" points="${pts}" fill="none"/>`;
+      })
+      .join("");
+    const hm = opt.hpMarks || {};
+    const hpStep = hpMax > 2500 ? 1000 : 500;
+    const hpTicks = Array.from(
+      { length: Math.floor(hpMax / hpStep) + 1 },
+      (_, i) => i * hpStep,
+    )
       .map(
-        (s) =>
-          `<polyline class="${s.cls}" points="${s.pts.map(([m, f]) => `${X(m)},${(40 - f * 38).toFixed(1)}`).join(" ")}" fill="none"/>`,
+        (v) =>
+          `<span style="top:${((hy(v) / HH) * 100).toFixed(1)}%">${v.toLocaleString("en")}</span>`,
       )
       .join("");
+    const sign = (v) =>
+      `${v >= 0 ? "+" : ""}${Math.round(v).toLocaleString("en")}`;
+    const hpNotes = [
+      hm.check
+        ? `<i class="cc-hmark" style="left:${X(hm.check[0])}%"></i><span class="cc-hnote ${hm.check[1] >= 0 ? "ok" : "bad"}" style="left:${X(hm.check[0])}%" title="HP left for the full spurt, checked when the final leg starts">Spurt ${sign(hm.check[1])}</span>`
+        : "",
+      hm.zero != null
+        ? `<i class="cc-hzero" style="left:${X(hm.zero)}%" title="Out of HP at ${Math.round(hm.zero)}m"></i>`
+        : "",
+      hm.end != null
+        ? `<span class="cc-hend ${hm.end > 0 ? "" : "bad"}" title="HP at the finish">${Math.round(hm.end).toLocaleString("en")}</span>`
+        : "",
+    ].join("");
     const yStep = VMAX - VMIN > 10 ? 4 : VMAX - VMIN > 5 ? 2 : 1;
     const yTicks = Array.from(
       { length: Math.floor((VMAX - VMIN) / yStep) + 1 },
@@ -2406,7 +2436,7 @@
           ${lines}
         </svg>
       </div>
-      ${opt.hp ? `<div class="cc-row cc-hp"><span class="cc-lab">HP</span><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="HP">${hpLines}</svg></div>` : ""}
+      ${opt.hp ? `<div class="cc-row cc-hp"><div class="cc-y">${hpTicks}</div><svg viewBox="0 0 100 ${HH}" preserveAspectRatio="none" aria-label="HP">${hpLines}</svg>${hpNotes}</div>` : ""}
       <div class="cc-row cc-band">${slopes}</div>
       <div class="cc-row cc-band">${segs}</div>
       <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>
@@ -2763,8 +2793,14 @@
     // gráfico: uma corrida típica (tempo mediano) e onde cada skill costuma ativar
     const view = (x) => x.races[raceView] || x.races.typical;
     const speedPts = (x) => view(x).curve.map(([m, , vv]) => [m, vv]);
-    const hpPts = (x) =>
-      view(x).curve.map(([m, hp]) => [m, Math.max(0, hp) / x.maxHp]);
+    const hpPts = (x) => view(x).curve.map(([m, hp]) => [m, hp]);
+    const vr0 = view(r);
+    const zeroAt = (vr0.curve.find(([m, hp]) => m > 10 && hp <= 0) || [])[0];
+    const hpMarks = {
+      check: [(2 * cm.m) / 3, vr0.check],
+      zero: zeroAt ?? null,
+      end: Math.max(0, vr0.curve[vr0.curve.length - 1][1]),
+    };
     const ids = inp.skills.map(Number);
     // onde ativou na corrida do gráfico; se não ativou nela, o ponto mais comum
     const typ = new Map(view(r).acts.map(([id, a, z]) => [+id, [a, z]]));
@@ -2829,9 +2865,10 @@
           { pts: speedPts(r), cls: "cc-v1" },
         ],
         hp: [
-          ...(o ? [{ pts: hpPts(o), cls: "cc-h2" }] : []),
-          { pts: hpPts(r), cls: "cc-h1" },
+          ...(o ? [{ pts: hpPts(o), cls: "cc-h2", max: o.maxHp }] : []),
+          { pts: hpPts(r), cls: "cc-h1", max: r.maxHp },
         ],
+        hpMarks,
         skills,
       },
     )}

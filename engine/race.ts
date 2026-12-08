@@ -243,6 +243,7 @@ export function simulate(o: SimInput) {
       // HP que sobra na chegada com o spurt inteiro (como o Umalator): se faltou, o que faltou
       balance: hp.full ? Math.min(hp.balance, hp.w.hp) : hp.balance,
       full: hp.full,
+      check: hp.balance,
       hpEnd: hp.w.hp,
       downhillSave: hp.downhillSave,
       spurt: s.lastSpurtSpeed,
@@ -276,6 +277,7 @@ export function simulate(o: SimInput) {
   const pack = (x: any) => ({
     time: x.time,
     balance: x.balance,
+    check: x.check,
     toTop: x.toTop,
     rushed: x.kakari,
     curve: x.curve.map(([m, h, v]: number[]) => [Math.round(m), Math.round(h), Math.round(v * 100) / 100]),
