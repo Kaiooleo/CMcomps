@@ -3275,3 +3275,163 @@ button.skill {
   padding: 1px 6px;
   font-size: 11px;
 }
+
+/* build planejada (stats, aptidões e skills com custo em SP) */
+.rplan {
+  gap: 12px;
+}
+.pstats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.pstats label,
+.papt label {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.pstats small,
+.papt label small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.pstats input {
+  width: 100%;
+  padding: 6px 8px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+.papts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.papt {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+}
+.papt > small {
+  align-self: center;
+  margin-right: 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.papt select {
+  min-width: 44px;
+  padding: 4px;
+  text-align: center;
+  font-weight: 700;
+}
+.pskhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.pq {
+  position: relative;
+  flex: 1 1 240px;
+}
+.pq input {
+  width: 100%;
+}
+.pres {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  display: grid;
+  gap: 4px;
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.pres .skill {
+  width: 100%;
+  justify-content: space-between;
+}
+.pfast {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pskills {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pskills li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.pskills li .skill {
+  justify-self: start;
+  max-width: 100%;
+}
+.pskills .pnone {
+  display: block;
+  padding: 8px;
+  background: none;
+}
+.pskills .pfor {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  padding-left: 4px;
+  font-size: 11px;
+}
+.pskills select {
+  padding: 3px 4px;
+  font-size: 12px;
+}
+.pskills .spc {
+  min-width: 62px;
+  text-align: right;
+}
+.pskills .spc small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.pskills .x {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+.ptotal {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.ptotal b {
+  font-size: 20px;
+}
+@media (max-width: 560px) {
+  .pstats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -379,6 +379,7 @@
       vet: null, // veteran ligada a essa Uma (id da lista de veterans)
       pf: Array.from({ length: SLOTS }, () => []), // sparks de cada pai/avó (ids de fator)
       pw: Array(SLOTS).fill(null), // selas de vitória de cada pai/avó (null = desconhecido)
+      plan: null, // build planejada: { st, apt, sk: [[skill, hint]], fast }
     };
   }
 
@@ -468,6 +469,7 @@
               .filter((f) => Number.isFinite(f) && f > 0)
               .slice(0, 60),
           ),
+          plan: normalizePlan(t.plan),
           pw: fit(t.pw, SLOTS, null, (x) =>
             Array.isArray(x)
               ? x
@@ -523,6 +525,7 @@
       t.d.every((x) => !x) &&
       t.lb.every((x) => x == null) &&
       !t.vet &&
+      !t.plan &&
       (!t.pf || t.pf.every((x) => !x || !x.length))
     );
   }
@@ -669,6 +672,51 @@
       if (!isEmptyRecord(r)) out[id] = r;
     }
     return { v: SCHEMA, data: out };
+  }
+
+  /* ---------- Build planejada e custo de skills ---------- */
+  const HINT_DISCOUNT = [0, 0.1, 0.2, 0.3, 0.35, 0.4]; // nível de dica 0–5
+  const FAST_LEARNER = 0.1; // condição "Fast Learner" (切れ者): mais 10%, somado
+  /** Custo de uma skill: base × (1 − desconto da dica − Fast Learner), arredondado para baixo. */
+  function skillCost(base, hint = 0, fast = false) {
+    const d = (HINT_DISCOUNT[hint] || 0) + (fast ? FAST_LEARNER : 0);
+    return Math.floor(Math.round(base * Math.max(0, 1 - d) * 1000) / 1000); // sem erro de ponto flutuante
+  }
+  /**
+   * Skill que precisa ser comprada antes (a branca de uma dourada, o ○ de um ◎):
+   * a de id seguinte no mesmo grupo, se for branca e não for a versão negativa (×).
+   * skills: id → [nome, raridade, ícone, custo, grupo].
+   */
+  function skillPrereq(id, skills) {
+    const a = skills[id],
+      b = skills[id + 1];
+    if (!a || !b || a[4] !== b[4] || b[1] !== 1 || /×$/.test(b[0])) return null;
+    return id + 1;
+  }
+  /** Total de SP de uma build planejada (únicas da própria Uma não custam). */
+  function planSp(plan, skills) {
+    if (!plan) return 0;
+    return plan.sk.reduce((sum, [id, hint]) => {
+      const s = skills[id];
+      if (!s || (s[1] >= 3 && s[1] <= 5)) return sum;
+      return sum + skillCost(s[3], hint, plan.fast);
+    }, 0);
+  }
+  function normalizePlan(p) {
+    if (!p || typeof p !== "object") return null;
+    const int = (x, lo, hi) => {
+      const n = Math.round(Number(x));
+      return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
+    };
+    return {
+      st: fit(p.st, 5, 0, (x) => int(x, 0, 2000)),
+      apt: fit(p.apt, 10, 0, (x) => int(x, 0, 8)),
+      sk: (Array.isArray(p.sk) ? p.sk : [])
+        .filter((x) => Array.isArray(x) && +x[0] > 0)
+        .map((x) => [Math.round(+x[0]), int(x[1], 0, 5)])
+        .slice(0, 80),
+      fast: !!p.fast,
+    };
   }
 
   /* ---------- Veterans (Umas treinadas) ---------- */
@@ -1064,6 +1112,11 @@
     parseBackup,
     backupVets,
     APT_KEYS,
+    HINT_DISCOUNT,
+    skillCost,
+    skillPrereq,
+    planSp,
+    normalizePlan,
     APT_LETTERS,
     VET_STYLES,
     STAT_MAX,

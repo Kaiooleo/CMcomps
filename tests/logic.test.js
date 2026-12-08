@@ -723,3 +723,25 @@ test("affinity: bônus de G1 em comum (3 por G1, pelo grupo da corrida)", () => 
   );
   assert.equal(a.total, 15);
 });
+
+test("custo de skills: dica, Fast Learner, pré-requisito e total da build", () => {
+  assert.equal(L.skillCost(180, 0), 180);
+  assert.equal(L.skillCost(180, 3), 126); // −30%
+  assert.equal(L.skillCost(170, 5, true), 85); // −40% −10%
+  const skills = {
+    200331: ["Professor of Curvature", 2, 0, 180, 20033],
+    200332: ["Corner Adept ○", 1, 0, 180, 20033],
+    200333: ["Corner Adept ×", 1, 0, 50, 20033],
+    100301: ["Blue Rose Closer", 5, 0, 0, 10030],
+  };
+  assert.equal(L.skillPrereq(200331, skills), 200332);
+  assert.equal(L.skillPrereq(200332, skills), null); // a seguinte é a negativa
+  const plan = L.normalizePlan({
+    sk: [
+      [100301, 0],
+      [200331, 2],
+      [200332, 1],
+    ],
+  });
+  assert.equal(L.planSp(plan, skills), 144 + 162);
+});
