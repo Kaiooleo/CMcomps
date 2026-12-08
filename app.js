@@ -719,7 +719,7 @@
       <label class="btn">Import JSON<input type="file" id="vet-file" accept=".json,application/json" hidden></label>
     </div>
   </section>
-  <p class="note">Import the veterans JSON from HorseACT to bring every trained Uma with stats, skills, sparks, parents and deck. Link one to an Uma of a PvP to show its exact build, or pick it as a parent.</p>
+  <p class="note">Import the veterans JSON from HorseACT.</p>
   <div class="vfilters">
     <input type="search" id="vet-q" placeholder="Search by name or nickname" value="${esc(vetFilter.q)}">
     <div class="seg">${styles}</div>
@@ -1948,7 +1948,7 @@
     const v = t.vet && vetById(t.vet);
     if (!v && t.plan) return planHtml(t);
     if (!v)
-      return `<div class="rvet empty">${t.vet ? '<span class="muted">The linked veteran was deleted.</span><button type="button" class="btn" data-vact="unlink">Unlink</button>' : ""}<button type="button" class="btn" data-vact="link">${t.vet ? "Link another" : "Link a veteran"}</button><button type="button" class="btn" data-vact="plan">Plan a build</button><small class="muted">Link a trained Uma you imported, or plan the stats, aptitudes and skills you want.</small></div>`;
+      return `<div class="rvet empty">${t.vet ? '<span class="muted">The linked veteran was deleted.</span><button type="button" class="btn" data-vact="unlink">Unlink</button>' : ""}<button type="button" class="btn" data-vact="link">${t.vet ? "Link another" : "Link a veteran"}</button><button type="button" class="btn" data-vact="plan">Plan a build</button></div>`;
     return `<div class="rvet">
       <div class="label rvhead"><span>Veteran${v.nick ? ` · ${esc(v.nick)}` : ""}</span><span><a class="btn" href="#vet-${esc(v.id)}">Open</a><button type="button" class="btn" data-vact="link">Change</button><button type="button" class="btn" data-vact="unlink">Unlink</button></span></div>
       ${buildSummaryHtml(v.st, v.apt, v.sk)}
@@ -2207,7 +2207,7 @@
       })
       .join("");
     return `<div class="lsparks"><div class="label rvhead"><span>Sparks from parents</span><button type="button" class="btn spedit" aria-expanded="${sparkEdit}">${sparkEdit ? "Done" : "Edit sparks"}</button></div>
-      <div class="sparks">${chips}${greens ? `<span class="spark sp-green">Unique <b>${greens}★</b></span>` : ""}${whites ? `<span class="spark sp-skill">${whites} white sparks</span>` : ""}${all.length ? "" : '<span class="muted">No sparks yet. Pick a veteran as parent, or set the blue, pink and green ones.</span>'}</div>
+      <div class="sparks">${chips}${greens ? `<span class="spark sp-green">Unique <b>${greens}★</b></span>` : ""}${whites ? `<span class="spark sp-skill">${whites} white sparks</span>` : ""}${all.length ? "" : '<span class="muted">No sparks yet.</span>'}</div>
       <div class="spgrid" ${sparkEdit ? "" : "hidden"}>${rows}</div></div>`;
   }
 

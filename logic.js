@@ -712,10 +712,11 @@
     return plan.sk.reduce((sum, x) => sum + planSkillCost(plan, skills, x), 0);
   }
   /** Rank de um status (G … SS+), como na tela do jogo. */
+  // faixas da tela de status: de 50 em 50 até D+, de 100 em 100 até A+, e de 50 em 50 no S
   const STAT_RANKS = [
-    [1300, "SS+"],
-    [1200, "SS"],
-    [1100, "S+"],
+    [1150, "SS+"],
+    [1100, "SS"],
+    [1050, "S+"],
     [1000, "S"],
     [900, "A+"],
     [800, "A"],
@@ -733,7 +734,7 @@
     [0, "G"],
   ];
   function statRank(n) {
-    if (!(n > 0)) return "";
+    if (!(n > 0) || n > 1200) return ""; // acima de 1200 (UG…) não confirmado
     return STAT_RANKS.find(([min]) => n >= min)[1];
   }
   function normalizePlan(p) {
