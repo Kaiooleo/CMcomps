@@ -808,10 +808,11 @@
   const aptIcon = (v) => (v ? rankIcon(L.APT_LETTERS[v]) : "");
   /** Resumo de uma build: stats, aptidões e skills (veteran ou build planejada). */
   function buildSummaryHtml(st, apt, sk) {
-    const aptl = (i) =>
-      apt[i]
-        ? `<span class="aptl"><small>${APT_SHORT[i]}</small>${aptIcon(apt[i])}</span>`
-        : "";
+    // aptidões em linhas, como na tela do jogo: Track / Distance / Style
+    const apts = APT_GROUPS.map(
+      ([g, idx, names]) =>
+        `<div class="papt"><small>${g}</small>${idx.map((i, n) => `<span class="aptv"><small>${names[n]}</small>${aptIcon(apt[i]) || '<span class="muted">–</span>'}</span>`).join("")}</div>`,
+    ).join("");
     const skills = sk
       .slice()
       .sort((a, b) => skillRarity(b[0]) - skillRarity(a[0]))
@@ -820,8 +821,8 @@
           `<span class="skill ${skillClass(sid)}">${esc(skillName(sid))}${skillRarity(sid) >= 3 && skillRarity(sid) <= 5 && lv > 1 ? ` <small>Lv ${lv}</small>` : ""}</span>`,
       )
       .join("");
-    return `<div class="vstats">${st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="rk">${rankHtml(x)}</b><b class="num">${x || "–"}</b></span>`).join("")}</div>
-      <div class="rapts">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(aptl).join("")}</div>
+    return `<div class="vstats">${st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><span class="vsv"><b class="rk">${rankHtml(x)}</b><b class="num">${x || "–"}</b></span></span>`).join("")}</div>
+      <div class="papts">${apts}</div>
       <div class="skills">${skills || '<span class="muted">No skills.</span>'}</div>`;
   }
 
@@ -1853,7 +1854,7 @@
               const b2 = L.baseName(vetTitle(v));
               if (runnerBlocked && runnerBlocked.has(b2))
                 return status(`${vetTitle(v)}: ${runnerBlocked.get(b2)}`, true);
-              change(() => linkVet(t, v));
+              vetPreview(v, (lineage) => change(() => linkVet(t, v, lineage)));
             },
           },
         );
@@ -1926,15 +1927,66 @@
   const G1_SADDLES = new Map(
     Object.entries(window.CM_G1_SADDLES || {}).map(([k, g]) => [+k, g]),
   );
-  function linkVet(t, v) {
+  /**
+   * Ficha da veteran antes de ligar: status, aptidões, skills, sparks, pais e deck.
+   * onLink(lineage): lineage = true também troca os pais e o deck pelos dela.
+   */
+  function vetPreview(v, onLink) {
+    let dlg = $("#vetpv");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "vetpv";
+      dlg.setAttribute("aria-labelledby", "vetpv-title");
+      document.body.append(dlg);
+      dlg.addEventListener("click", (e) => {
+        if (e.target === dlg) dlg.close();
+      });
+    }
+    const style = L.VET_STYLES[v.style];
+    const own = v.fac.map(sparkChip).join("");
+    const par = [10, 11, 12, 20, 21, 22]
+      .map((pos) => v.par.find((p) => p.pos === pos))
+      .filter(Boolean)
+      .map(
+        (p) =>
+          `<span class="vpvp ${p.pos % 10 ? "gp" : ""}" title="${esc(p.n || "Unknown")}"><span class="av">${charImg(p.n, true)}</span></span>`,
+      )
+      .join("");
+    const deck = v.deck
+      .map(([cid, lb]) => {
+        const c = CARD_BY_ID.get(String(cid));
+        return `<span class="vpvd">${c ? cardImg(c.k) : ""}<small>${L.LB_LABELS[lb]}</small></span>`;
+      })
+      .join("");
+    const lineage = v.par.length || v.deck.length;
+    dlg.innerHTML = `<div class="vpvhead">
+        <span class="av">${charImg(vetTitle(v), true)}</span>
+        <div><h2 id="vetpv-title">${esc(vetTitle(v))}${v.nick ? ` <small class="muted">· ${esc(v.nick)}</small>` : ""}</h2>
+        <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}<span class="muted">${esc(vetDate(v))}</span>${v.score ? `<span class="muted">Score ${v.score.toLocaleString("en")}</span>` : ""}</div></div>
+        <button type="button" class="btn" data-pv="close" aria-label="Close">×</button>
+      </div>
+      <div class="rvet vpvbody vpvscroll">${buildSummaryHtml(v.st, v.apt, v.sk)}
+        ${own ? `<div class="sparks">${own}</div>` : ""}
+        ${par || deck ? `<div class="vpvline">${par ? `<span class="vpvpar">${par}</span>` : ""}${deck ? `<span class="vpvdeck">${deck}</span>` : ""}</div>` : ""}
+      </div>
+      <div class="vpvact">
+        <button type="button" class="btn" data-pv="close">Cancel</button>
+        ${lineage ? '<button type="button" class="btn" data-pv="build">Link build only</button>' : ""}
+        <button type="button" class="btn primary" data-pv="all">${lineage ? "Link with parents and deck" : "Link"}</button>
+      </div>`;
+    dlg.querySelectorAll("[data-pv]").forEach((b) =>
+      b.addEventListener("click", () => {
+        dlg.close();
+        if (b.dataset.pv !== "close") onLink(b.dataset.pv === "all");
+      }),
+    );
+    dlg.showModal();
+  }
+  function linkVet(t, v, lineage = true) {
     t.vet = v.id;
     if (v.n) t.n = v.n;
     if (v.style) t.st = L.VET_STYLES[v.style];
-    const has = t.p.some(Boolean) || t.d.some(Boolean);
-    if (
-      (v.par.length || v.deck.length) &&
-      (!has || confirm("Replace the parents and deck with this veteran's?"))
-    ) {
+    if (lineage && (v.par.length || v.deck.length)) {
       if (v.par.length) {
         t.p = Array(6).fill(null);
         t.pf = Array.from({ length: 6 }, () => []);
@@ -1969,18 +2021,6 @@
       t.pw[g] = p.win ? p.win.slice() : null;
     }
   }
-  const APT_SHORT = [
-    "Turf",
-    "Dirt",
-    "Sprint",
-    "Mile",
-    "Medium",
-    "Long",
-    "Front",
-    "Pace",
-    "Late",
-    "End",
-  ];
   function runnerVetHtml(t) {
     const v = t.vet && vetById(t.vet);
     if (!v && t.plan) return planHtml(t);

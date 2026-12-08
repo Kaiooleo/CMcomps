@@ -3782,3 +3782,175 @@ button.skill {
   color: var(--fg);
   background: color-mix(in oklab, var(--accent) 18%, var(--surface));
 }
+
+/* ficha da veteran antes de ligar */
+#vetpv {
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px);
+  overflow: hidden;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--fg);
+}
+#vetpv::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+.vpvhead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.vpvhead > div {
+  flex: 1;
+  min-width: 0;
+}
+.vpvhead h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.vpvhead .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.vpvhead .av,
+.vpvp .av {
+  display: block;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.vpvhead .av img,
+.vpvp .av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vpvbody {
+  display: grid;
+  gap: 10px;
+}
+.vpvline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vpvpar,
+.vpvdeck {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.vpvp .av {
+  width: 40px;
+  height: 40px;
+}
+.vpvp.gp .av {
+  width: 30px;
+  height: 30px;
+  opacity: 0.9;
+}
+.vpvp:nth-child(4) {
+  margin-left: 10px;
+}
+.vpvd {
+  position: relative;
+  width: 44px;
+}
+.vpvd img {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+}
+.vpvd small {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  font-size: 9px;
+}
+.vpvact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.vstats .vsv {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  background: none;
+}
+.vstats .vsv b.num {
+  font-size: 15px;
+}
+.papt .aptv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 1px 2px 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.papt .aptv small {
+  font-size: 13px;
+  font-weight: 600;
+}
+.papt .aptv .rkimg {
+  width: 24px;
+  height: 24px;
+}
+#vetpv[open] {
+  display: flex;
+  flex-direction: column;
+}
+.vpvscroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.vpvact {
+  flex: none;
+  margin-top: 12px;
+}
+@media (max-width: 560px) {
+  .papt .aptv {
+    padding: 1px 1px 1px 4px;
+  }
+  .papt .aptv small {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 11px;
+    text-overflow: ellipsis;
+  }
+  .papt .aptv .rkimg {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (max-width: 560px) {
+  .vstats .vsv {
+    flex-direction: column;
+  }
+  .vstats .vsv .rkimg {
+    width: 22px;
+    height: 22px;
+  }
+}
