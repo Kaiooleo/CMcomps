@@ -764,18 +764,43 @@
   }
 
   /** Classe de cor de um rank ou aptidão (SS e S+ usam a cor do S). */
-  /** Rank de status como no jogo: letra na cor dela; nos U, o "U" colorido com a letra e o número ao lado. */
-  function rankHtml(n) {
-    const r = L.statRank(n);
-    if (!r) return "";
-    if (r[0] !== "U") return `<span class="rk-${r[0]}">${r}</span>`;
-    return `<span class="rk-U">U</span><span class="rk-${r[1]} rksub">${r[1]}${r.length > 2 ? `<sup>${r.slice(2)}</sup>` : ""}</span>`;
+  /* Ícones de rank e aptidão do jogo (img/ranks.webp: grade 10×10, G … SS+ e UG … US9). */
+  const BASE_RANKS = [
+    "G",
+    "G+",
+    "F",
+    "F+",
+    "E",
+    "E+",
+    "D",
+    "D+",
+    "C",
+    "C+",
+    "B",
+    "B+",
+    "A",
+    "A+",
+    "S",
+    "S+",
+    "SS",
+    "SS+",
+  ];
+  function rankIcon(r) {
+    let i = BASE_RANKS.indexOf(r);
+    if (r && r[0] === "U")
+      i = 18 + "GFEDCBAS".indexOf(r[1]) * 10 + (+r.slice(2) || 0);
+    if (!r || i < 0) return "";
+    return `<i class="rkimg" style="background-position:${((i % 10) * 100) / 9}% ${(Math.floor(i / 10) * 100) / 9}%" role="img" aria-label="${r}" title="${r}"></i>`;
   }
+  /** Rank do status (ícone do jogo). */
+  const rankHtml = (n) => rankIcon(L.statRank(n));
+  /** Aptidão (G … S) com o ícone do jogo. */
+  const aptIcon = (v) => (v ? rankIcon(L.APT_LETTERS[v]) : "");
   /** Resumo de uma build: stats, aptidões e skills (veteran ou build planejada). */
   function buildSummaryHtml(st, apt, sk) {
     const aptl = (i) =>
       apt[i]
-        ? `<span class="aptl"><small>${APT_SHORT[i]}</small><b class="ap-${L.APT_LETTERS[apt[i]]}">${L.APT_LETTERS[apt[i]]}</b></span>`
+        ? `<span class="aptl"><small>${APT_SHORT[i]}</small>${aptIcon(apt[i])}</span>`
         : "";
     const skills = sk
       .slice()
@@ -2025,14 +2050,14 @@
         `<div class="papt"><small class="muted">${g}</small>${idx
           .map(
             (i, n) =>
-              `<label><small>${names[n]}</small><select data-apt="${i}" class="ap-${L.APT_LETTERS[p.apt[i]] || ""}">${opts(p.apt[i])}</select></label>`,
+              `<label><small>${names[n]}</small><span class="aptpick"><span class="aptic">${aptIcon(p.apt[i]) || "–"}</span><select data-apt="${i}" aria-label="${names[n]}">${opts(p.apt[i])}</select></span></label>`,
           )
           .join("")}</div>`,
     ).join("");
     const gold = p.sk.filter(([id]) => skillRarity(id) === 2).length;
     return `<div class="rvet rplan">
       <div class="label rvhead"><span>Build plan</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
-      <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}<b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b></small><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></label>`).join("")}</div>
+      <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}</small><span class="pin"><b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></span></label>`).join("")}</div>
       <div class="papts">${apts}</div>
       <div class="pskhead">
         <div class="pq"><input type="search" id="plan-q" placeholder="Add a skill…" autocomplete="off" aria-label="Search skills"><ul class="pres" hidden></ul></div>
@@ -2066,7 +2091,7 @@
     box.querySelectorAll("[data-apt]").forEach((sel) =>
       sel.addEventListener("change", () => {
         p.apt[+sel.dataset.apt] = +sel.value;
-        sel.className = `ap-${L.APT_LETTERS[+sel.value]}`;
+        sel.previousElementSibling.innerHTML = aptIcon(+sel.value) || "–";
         persist();
       }),
     );
