@@ -1947,7 +1947,11 @@
           "char",
           t.p[j],
           `${PAR[j]} · ${t.n || umaLabel(k)}`,
-          (v) => change(() => (t.p[j] = v)),
+          (v) =>
+            change(() => {
+              t.p[j] = v;
+              t.pf[j] = []; // personagem escolhida à mão: sparks desconhecidos
+            }),
           score,
           // como no jogo (contando qualquer versão da personagem):
           // parent ≠ Uma e ≠ outro parent; GP ≠ o parent dele e ≠ o outro GP do lado
@@ -1968,6 +1972,32 @@
               .filter(([n]) => n)
               .map(([n, why]) => [L.baseName(n), why]),
           ),
+          // parent: também dá para escolher uma veteran sua (traz os avós e os sparks)
+          isParent
+            ? { onPick: (v) => change(() => useVetAsParent(t, j, v)) }
+            : null,
+        );
+      }),
+    );
+    card.querySelectorAll("[data-vact]").forEach((b) =>
+      b.addEventListener("click", () => {
+        if (b.dataset.vact === "unlink") return change(() => (t.vet = null));
+        openPicker(
+          "vet",
+          null,
+          `Veteran · ${t.n || umaLabel(k)}`,
+          null,
+          null,
+          null,
+          {
+            base: t.n,
+            onPick: (v) => {
+              const b2 = L.baseName(vetTitle(v));
+              if (runnerBlocked && runnerBlocked.has(b2))
+                return status(`${vetTitle(v)}: ${runnerBlocked.get(b2)}`, true);
+              change(() => linkVet(t, v));
+            },
+          },
         );
       }),
     );
@@ -2031,6 +2061,107 @@
     </section>`;
   }
 
+  /* ---------- veteran ligada à Uma do PvP e sparks dos pais ---------- */
+  const POS_SLOT = { 10: 0, 11: 1, 12: 2, 20: 3, 21: 4, 22: 5 };
+  function linkVet(t, v) {
+    t.vet = v.id;
+    if (v.n) t.n = v.n;
+    if (v.style) t.st = L.VET_STYLES[v.style];
+    const has = t.p.some(Boolean) || t.d.some(Boolean);
+    if (
+      (v.par.length || v.deck.length) &&
+      (!has || confirm("Replace the parents and deck with this veteran's?"))
+    ) {
+      if (v.par.length) {
+        t.p = Array(6).fill(null);
+        t.pf = Array.from({ length: 6 }, () => []);
+        for (const p of v.par) {
+          const j = POS_SLOT[p.pos];
+          if (j == null) continue;
+          t.p[j] = p.n;
+          t.pf[j] = p.fac.slice();
+        }
+      }
+      if (v.deck.length) {
+        v.deck.forEach(([cid, lb], j) => {
+          const c = CARD_BY_ID.get(String(cid));
+          t.d[j] = c ? c.k : null;
+          t.lb[j] = lb;
+        });
+      }
+    }
+  }
+  /** Usa uma veteran como parent: ela e os pais dela (os avós) entram com os sparks. */
+  function useVetAsParent(t, j, v) {
+    t.p[j] = vetTitle(v);
+    t.pf[j] = v.fac.slice();
+    for (const p of v.par) {
+      if (p.pos !== 10 && p.pos !== 20) continue;
+      const g = j + (p.pos === 10 ? 1 : 2);
+      t.p[g] = p.n;
+      t.pf[g] = p.fac.slice();
+    }
+  }
+  const APT_SHORT = [
+    "Turf",
+    "Dirt",
+    "Sprint",
+    "Mile",
+    "Medium",
+    "Long",
+    "Front",
+    "Pace",
+    "Late",
+    "End",
+  ];
+  function runnerVetHtml(t) {
+    const v = t.vet && vetById(t.vet);
+    if (!v)
+      return `<div class="rvet empty">${t.vet ? '<span class="muted">The linked veteran was deleted.</span><button type="button" class="btn" data-vact="unlink">Unlink</button>' : ""}<button type="button" class="btn" data-vact="link">${t.vet ? "Link another" : "Link a veteran"}</button>${t.vet ? "" : '<small class="muted">Show the exact build: stats, aptitudes and skills.</small>'}</div>`;
+    const apt = (i) =>
+      v.apt[i]
+        ? `<span class="aptl"><small>${APT_SHORT[i]}</small><b class="ap-${L.APT_LETTERS[v.apt[i]]}">${L.APT_LETTERS[v.apt[i]]}</b></span>`
+        : "";
+    const skills = v.sk
+      .slice()
+      .sort((a, b) => skillRarity(b[0]) - skillRarity(a[0]))
+      .map(
+        ([sid]) =>
+          `<span class="skill ${skillClass(sid)}">${esc(skillName(sid))}</span>`,
+      )
+      .join("");
+    return `<div class="rvet">
+      <div class="label rvhead"><span>Veteran${v.nick ? ` · ${esc(v.nick)}` : ""} <span class="chip src-${v.src}" title="${esc(SRC_TIP[v.src])}">${SRC_LABEL[v.src]}</span></span><span><a class="btn" href="#vet-${esc(v.id)}">Open</a><button type="button" class="btn" data-vact="link">Change</button><button type="button" class="btn" data-vact="unlink">Unlink</button></span></div>
+      <div class="vstats">${v.st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="num">${x || "–"}</b></span>`).join("")}</div>
+      <div class="rapts">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(apt).join("")}</div>
+      <div class="skills">${skills || '<span class="muted">No skills saved.</span>'}</div>
+    </div>`;
+  }
+  /** Soma dos sparks azuis e rosas dos pais e avós + únicos e brancos. */
+  function lineageSparksHtml(t) {
+    const all = (t.pf || []).flat();
+    if (!all.length) return "";
+    const by = new Map();
+    let greens = 0,
+      whites = 0;
+    for (const id of all) {
+      const { key, stars: st } = L.splitFactor(id);
+      const kind = L.factorKind(key);
+      if (kind === "blue" || kind === "pink")
+        by.set(key, (by.get(key) || 0) + st);
+      else if (kind === "green") greens += st;
+      else whites++;
+    }
+    const chips = [...by.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(
+        ([key, n]) =>
+          `<span class="spark sp-${L.factorKind(key)}">${esc(factorName(key))} <b>${n}★</b></span>`,
+      )
+      .join("");
+    return `<div class="lsparks"><div class="label">Sparks from parents</div><div class="sparks">${chips}${greens ? `<span class="spark sp-green">Unique <b>${greens}★</b></span>` : ""}${whites ? `<span class="spark sp-skill">${whites} white sparks</span>` : ""}</div></div>`;
+  }
+
   function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
     const slot = (cls, inner, attrs, label, empty, extra = "") =>
       `<button type="button" class="slot ${cls} ${inner ? "filled" : ""}" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${inner || empty}${extra}</button>`;
@@ -2039,8 +2170,11 @@
         j === 0 || j === 3 ? "par" : "gp",
         t.p[j] ? charImg(t.p[j]) : "",
         `data-p="${j}"`,
-        `${PAR[j]}: ${t.p[j] || "empty"}`,
+        `${PAR[j]}: ${t.p[j] || "empty"}${t.pf && t.pf[j] && t.pf[j].length ? " (sparks saved)" : ""}`,
         PAR[j],
+        t.p[j] && t.pf && t.pf[j] && t.pf[j].length
+          ? '<span class="pfdot" aria-hidden="true">✦</span>'
+          : "",
       );
     const lbSelect = (j) =>
       `<select class="lb" data-lb="${j}" aria-label="Limit break of card ${j + 1}" ${t.d[j] ? "" : 'disabled style="visibility:hidden"'}>${L.LB_LABELS.map((x, n) => `<option value="${n}" ${(t.lb[j] ?? 4) === n ? "selected" : ""}>${x}</option>`).join("")}</select>`;
@@ -2068,12 +2202,12 @@
           <label>Races<span class="wins"><input name="r" type="number" min="1" inputmode="numeric" value="${t.r ?? ""}" placeholder="${total || ""}" aria-label="Races this Uma ran (empty = all ${total || "races of this PvP"})"></span></label>
           <div class="wrbox"><span class="label">WR</span><b class="num wrp">${umaWr(t, total)}</b></div>
         </div>${big && k >= L.TEAM_SIZE ? `<button type="button" class="btn rmuma" id="rm-uma">Remove this Uma</button>` : ""}</div></div>
-    <div class="lower">
+    <div class="lower">${big ? runnerVetHtml(t) : ""}
       <div><div class="label">Parents</div>
         <div class="tree">
           ${parent(0)}${parent(3)}
           ${parent(1)}${parent(2)}${parent(4)}${parent(5)}
-        </div>${big ? affinityHtml(t) : ""}</div>
+        </div>${big ? affinityHtml(t) + lineageSparksHtml(t) : ""}</div>
       <div><div class="label deckhead"><span>Deck</span>${big ? rbHtml(t) : ""}</div><div class="deck">${deck}</div>${big ? rbListHtml(t) : ""}</div>
     </div>
   </article>`;
@@ -2102,9 +2236,23 @@
   let pickerPvpId = null; // id do PvP da página de Uma aberta
   let pickerUmas = new Map(); // Umas recomendadas (nome → % de uso no JP)
   let pickerBlocked = null; // campeonato: personagens que não podem correr (nome → motivo)
-  const pickerState = { q: "", rarity: new Set(), type: new Set() };
+  const pickerState = {
+    q: "",
+    rarity: new Set(),
+    type: new Set(),
+    mode: "chars", // "chars" ou "vets" (lista de veterans)
+    sameOnly: false,
+  };
 
-  function openPicker(kind, current, title, onPick, score = null, off = null) {
+  function openPicker(
+    kind,
+    current,
+    title,
+    onPick,
+    score = null,
+    off = null,
+    vets = null, // { onPick(veteran), base } → aba "My veterans" (ou kind "vet")
+  ) {
     picker = {
       kind,
       onPick,
@@ -2112,13 +2260,16 @@
       umas: pickerUmas,
       blocked: pickerBlocked,
       off, // personagens visíveis mas não selecionáveis (nome base → motivo)
+      vets,
     };
+    pickerState.mode = kind === "vet" ? "vets" : "chars";
+    pickerState.sameOnly = !!(vets && vets.base);
     pickerState.q = "";
     $("#pk-q").value = "";
     $("#pk-title").textContent = title;
     $("#pk-remove").hidden = !current;
     const fil = $("#pk-fil");
-    fil.hidden = kind !== "card";
+    fil.hidden = kind !== "card" && !vets;
     fil.innerHTML =
       kind === "card"
         ? ["SSR", "SR"]
@@ -2133,7 +2284,32 @@
               `<button type="button" class="tog ico" data-ty="${t}" aria-pressed="${pickerState.type.has(t)}" title="${t}" aria-label="${t}"><img src="icons/ui/${t.toLowerCase()}.webp" alt=""></button>`,
           ).join("")
         : "";
-    fil.querySelectorAll(".tog").forEach((b) =>
+    if (vets) {
+      fil.innerHTML =
+        (kind === "char"
+          ? `<button type="button" class="tog" data-mode="chars" aria-pressed="true">Characters</button><button type="button" class="tog" data-mode="vets" aria-pressed="false">My veterans (${VETS.length})</button>`
+          : "") +
+        (vets.base
+          ? `<button type="button" class="tog" data-same aria-pressed="true">Only ${esc(L.baseName(vets.base))}</button>`
+          : "");
+      fil.querySelectorAll("[data-mode]").forEach((b) =>
+        b.addEventListener("click", () => {
+          pickerState.mode = b.dataset.mode;
+          fil
+            .querySelectorAll("[data-mode]")
+            .forEach((x) => x.setAttribute("aria-pressed", x === b));
+          renderPicker();
+        }),
+      );
+      const same = fil.querySelector("[data-same]");
+      if (same)
+        same.addEventListener("click", () => {
+          pickerState.sameOnly = !pickerState.sameOnly;
+          same.setAttribute("aria-pressed", pickerState.sameOnly);
+          renderPicker();
+        });
+    }
+    fil.querySelectorAll(".tog[data-rar], .tog[data-ty]").forEach((b) =>
       b.addEventListener("click", () => {
         const set = b.dataset.rar ? pickerState.rarity : pickerState.type;
         const v = b.dataset.rar || b.dataset.ty;
@@ -2176,6 +2352,8 @@
     const q = pickerState.q.toLowerCase();
     const list = $("#pk-list");
     list.classList.toggle("cards", picker.kind === "card");
+    list.classList.toggle("vlist", pickerState.mode === "vets");
+    if (pickerState.mode === "vets") return renderVetPicker(q, list);
     const items =
       picker.kind === "char"
         ? withGroups(
@@ -2224,6 +2402,50 @@
     list
       .querySelectorAll("button")
       .forEach((b) => b.addEventListener("click", () => pick(b.dataset.v)));
+  }
+
+  /** Lista de veterans no seletor (ligar à Uma do PvP ou usar como parent). */
+  function renderVetPicker(q, list) {
+    const base = picker.vets.base ? L.baseName(picker.vets.base) : null;
+    const rows = VETS.filter(
+      (v) =>
+        (!pickerState.sameOnly || !base || L.baseName(vetTitle(v)) === base) &&
+        (!q ||
+          vetTitle(v).toLowerCase().includes(q) ||
+          v.nick.toLowerCase().includes(q)),
+    )
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+      .map((v) => {
+        const b = L.baseName(vetTitle(v));
+        const off =
+          (picker.off && picker.off.get(b)) ||
+          (picker.blocked && picker.blocked.get(b));
+        const style = L.VET_STYLES[v.style];
+        const own = v.fac
+          .map((f) => L.splitFactor(f))
+          .filter(({ key }) => ["blue", "pink"].includes(L.factorKind(key)))
+          .map(
+            ({ key, stars: st }) =>
+              `<span class="spark sp-${L.factorKind(key)}">${esc(factorName(key))} <b>${stars(st)}</b></span>`,
+          )
+          .join("");
+        return `<button type="button" data-vid="${esc(v.id)}" class="${off ? "off" : ""}" ${off ? `disabled title="${esc(off)}"` : ""}>
+          <span class="im">${charImg(vetTitle(v))}</span>
+          <span class="vrow"><b>${esc(vetTitle(v))}</b>${v.nick ? ` <span class="nick">${esc(v.nick)}</span>` : ""}
+            <small>${style ? `<span class="${stClass(style)}">${esc(style)}</span> · ` : ""}${v.st.join(" / ")} · ${esc(vetDate(v))}</small>
+            ${own ? `<span class="sparks">${own}</span>` : ""}</span></button>`;
+      });
+    list.innerHTML = rows.length
+      ? rows.join("")
+      : `<p class="empty">${VETS.length ? "No veteran matches." : "No veterans yet. Add them in the Veterans tab."}</p>`;
+    list.querySelectorAll("[data-vid]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const v = vetById(b.dataset.vid);
+        const done = picker.vets.onPick;
+        $("#picker").close();
+        if (v) done(v);
+      }),
+    );
   }
 
   function pick(value) {

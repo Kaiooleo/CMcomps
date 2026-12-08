@@ -376,6 +376,8 @@
       p: Array(SLOTS).fill(null),
       d: Array(SLOTS).fill(null),
       lb: Array(SLOTS).fill(null), // limit break de cada carta: 0–4 (4 = MLB) ou null
+      vet: null, // veteran ligada a essa Uma (id da lista de veterans)
+      pf: Array.from({ length: SLOTS }, () => []), // sparks de cada pai/avó (ids de fator)
     };
   }
 
@@ -458,6 +460,13 @@
           p: fit(t.p, SLOTS, null, str),
           d: fit(t.d, SLOTS, null, str).map((k) => CARD_RENAMES[k] || k),
           lb: fit(t.lb, SLOTS, null, lbValue),
+          vet: typeof t.vet === "string" && t.vet ? t.vet.slice(0, 40) : null,
+          pf: fit(t.pf, SLOTS, [], (x) =>
+            (Array.isArray(x) ? x : [])
+              .map((f) => Math.round(Number(f)))
+              .filter((f) => Number.isFinite(f) && f > 0)
+              .slice(0, 60),
+          ),
         };
       },
     );
@@ -503,7 +512,9 @@
       t.ro === "Ace" &&
       t.p.every((x) => !x) &&
       t.d.every((x) => !x) &&
-      t.lb.every((x) => x == null)
+      t.lb.every((x) => x == null) &&
+      !t.vet &&
+      (!t.pf || t.pf.every((x) => !x || !x.length))
     );
   }
 

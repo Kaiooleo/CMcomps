@@ -3148,3 +3148,130 @@ button.skill {
     grid-template-columns: repeat(3, minmax(0, 96px));
   }
 }
+
+/* veteran ligada à Uma do PvP */
+.rvet {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.rvet.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border-style: dashed;
+}
+.rvhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+.rvhead > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.rvhead .btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.rvet .vstats span {
+  background: var(--surface);
+}
+.rvet .skills {
+  margin-top: 0;
+}
+.rapts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.aptl {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12px;
+}
+.aptl small {
+  color: var(--muted);
+}
+.ap-S,
+.ap-A {
+  color: var(--gold);
+}
+.ap-G,
+.ap-F,
+.ap-E {
+  color: var(--faint);
+}
+.lsparks {
+  margin-top: 12px;
+}
+.lsparks .sparks {
+  margin-top: 6px;
+}
+.lsparks .spark {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.slot .pfdot {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  color: var(--gold);
+  font-size: 12px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+/* seletor: lista de veterans */
+#pk-list.vlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+#pk-list.vlist button {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  text-align: left;
+}
+#pk-list.vlist .im {
+  width: 56px;
+  height: 56px;
+}
+.vrow {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.vrow small {
+  color: var(--muted);
+}
+.vrow .nick {
+  color: var(--accent);
+  font-size: 12px;
+}
+.vrow .sparks {
+  gap: 4px;
+  margin-top: 4px;
+}
+.vrow .spark {
+  padding: 1px 6px;
+  font-size: 11px;
+}
