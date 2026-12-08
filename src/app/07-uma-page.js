@@ -541,8 +541,8 @@ function bindRaceEvents(card, t, persist) {
       if (box) box.hidden = true;
       return;
     }
-    if (e.target.closest("[data-tolab]")) {
-      openInLab(t, buildOfT(t), pickerPvp);
+    if (e.target.closest("[data-tosim]")) {
+      openInSim(t, buildOfT(t), pickerPvp);
       return;
     }
   });

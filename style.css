@@ -5356,12 +5356,12 @@ button.cc-sk {
   font-weight: 600;
 }
 /* Simulator */
-#nav-lab {
+#nav-sim {
   text-transform: none;
 }
 
 @media (max-width: 560px) {
-  .lab-w {
+  .sim-w {
     display: none;
   }
 }
@@ -5373,30 +5373,30 @@ button.cc-sk {
     font-size: 17px;
   }
 }
-.labroot {
+.simroot {
   display: grid;
   gap: 14px;
 }
-.labpanel {
+.simpanel {
   display: grid;
   gap: 10px;
 }
-.labrow {
+.simrow {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 10px 14px;
 }
-.labrow label {
+.simrow label {
   display: grid;
   gap: 3px;
   font-size: 12px;
   color: var(--muted);
 }
-.labrow select {
+.simrow select {
   min-width: 120px;
 }
-.labuma {
+.simuma {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -5408,13 +5408,13 @@ button.cc-sk {
   font: inherit;
   cursor: pointer;
 }
-.labuma .av {
+.simuma .av {
   width: 40px;
   height: 40px;
   overflow: hidden;
   border-radius: 8px;
 }
-.labroot .rplan .rvhead > span:last-child {
+.simroot .rplan .rvhead > span:last-child {
   display: none;
 }
 /* blocos que fecham */
@@ -5505,10 +5505,10 @@ button.cc-sk {
 .runner.big .rtop.closed {
   align-items: center;
 }
-.labroot {
+.simroot {
   grid-template-columns: minmax(0, 1fr);
 }
-.labpanel,
+.simpanel,
 .rfold,
 .resfold,
 .foldh {

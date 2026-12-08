@@ -1,14 +1,14 @@
 /* ---------- Simulator: qualquer build em qualquer pista ---------- */
 // O que fica guardado: a última simulação montada (pista, condições e a build).
-const LAB_KEY = "cmcomps:lab";
+const SIM_KEY = "cmcomps:sim";
 const TURN = { 1: "Right", 2: "Left", 4: "Straight" };
 const LAYOUT = { 2: "inner", 3: "outer", 4: "outer → inner" };
 const WEATHERS = ["Sunny", "Cloudy", "Rain", "Snow"];
 const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
 const GROUNDS = ["Firm", "Good", "Soft", "Heavy"];
-let lab = null;
+let sim = null;
 /** Uma do Simulator: mesmo formato de uma Uma do time, com uma build planejada. */
-function labUma(n, st, plan, extra = {}) {
+function simUma(n, st, plan, extra = {}) {
   return Object.assign(L.blankUma(), {
     n: n || null,
     st: st || "Pace Chaser",
@@ -16,22 +16,27 @@ function labUma(n, st, plan, extra = {}) {
     ...extra,
   });
 }
-function loadLab() {
-  if (lab) return lab;
+function loadSim() {
+  if (sim) return sim;
   let sv = null;
   try {
-    sv = JSON.parse(localStorage.getItem(LAB_KEY) || "null");
+    // "cmcomps:lab": onde ficava antes de virar Simulator
+    sv = JSON.parse(
+      localStorage.getItem(SIM_KEY) ||
+        localStorage.getItem("cmcomps:lab") ||
+        "null",
+    );
   } catch {
     /* sem localStorage */
   }
   const cur = CM_BY_ID.get(CONF.cur);
   const cd0 = cur && courseData(cur);
-  lab = {
+  sim = {
     cid: (sv && sv.cid) || (cd0 && cd0[8]) || (COURSES[0] && COURSES[0][8]),
     gr: (sv && sv.gr) || (cur && cur.gr) || "Firm",
     we: (sv && sv.we) || (cur && cur.we) || "Sunny",
     se: (sv && sv.se) || (cur && cur.se) || "Spring",
-    t: labUma(
+    t: simUma(
       sv && sv.t && sv.t.n,
       sv && sv.t && sv.t.st,
       sv && sv.t && sv.t.plan,
@@ -42,24 +47,24 @@ function loadLab() {
       },
     ),
   };
-  return lab;
+  return sim;
 }
-function saveLab() {
+function saveSim() {
   try {
     localStorage.setItem(
-      LAB_KEY,
+      SIM_KEY,
       JSON.stringify({
-        cid: lab.cid,
-        gr: lab.gr,
-        we: lab.we,
-        se: lab.se,
+        cid: sim.cid,
+        gr: sim.gr,
+        we: sim.we,
+        se: sim.se,
         t: {
-          n: lab.t.n,
-          st: lab.t.st,
-          ulv: lab.t.ulv,
-          plan: lab.t.plan,
-          p: lab.t.p,
-          d: lab.t.d,
+          n: sim.t.n,
+          st: sim.t.st,
+          ulv: sim.t.ulv,
+          plan: sim.t.plan,
+          p: sim.t.p,
+          d: sim.t.d,
         },
       }),
     );
@@ -68,10 +73,10 @@ function saveLab() {
   }
 }
 /** A pista do Simulator no formato de um PvP (o resto do site lê os mesmos campos). */
-function labCourse() {
-  const c = COURSES.find((x) => x[8] === lab.cid) || COURSES[0];
+function simCourse() {
+  const c = COURSES.find((x) => x[8] === sim.cid) || COURSES[0];
   return {
-    lab: true,
+    sim: true,
     // as Umas e cartas do Global (como num campeonato sem data-limite)
     tour: true,
     date: "9999-12-31",
@@ -80,34 +85,34 @@ function labCourse() {
     m: c[1],
     su: c[2] === 2 ? "Dirt" : "Turf",
     dir: TURN[c[4]] || "",
-    gr: lab.gr,
-    we: lab.we,
-    se: lab.se,
+    gr: sim.gr,
+    we: sim.we,
+    se: sim.se,
   };
 }
 /** Leva a build de uma Uma (PvP ou campeonato) e a pista dela para o Simulator. */
-function openInLab(t, b, cm) {
-  loadLab();
+function openInSim(t, b, cm) {
+  loadSim();
   const cd = cm && courseData(cm);
-  if (cd) lab.cid = cd[8];
+  if (cd) sim.cid = cd[8];
   if (cm) {
-    lab.gr = (!cm.lab && raceGround) || cm.gr || lab.gr;
-    lab.we = cm.we || lab.we;
-    lab.se = cm.se || lab.se;
+    sim.gr = (!cm.sim && raceGround) || cm.gr || sim.gr;
+    sim.we = cm.we || sim.we;
+    sim.se = cm.se || sim.se;
   }
-  lab.t = labUma(
+  sim.t = simUma(
     t.n,
     t.st,
     b && { st: b.st, apt: b.apt, sk: b.sk, fast: b.fast },
     { ulv: t.ulv, p: t.p.slice(), d: t.d.slice() },
   );
-  saveLab();
+  saveSim();
   raceCopy = null;
   raceCmp = "";
   location.hash = "#sim";
 }
 /** Builds que dá para trazer: veteranas e Umas com build nos PvPs e campeonatos. */
-function labSources() {
+function simSources() {
   const vets = VETS.filter((v) => v.st && v.st.some(Boolean))
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
     .map((v) => [`v:${v.id}`, `${vetTitle(v)} · ${vetDate(v)}`]);
@@ -121,14 +126,14 @@ function labSources() {
   }
   return { vets, pvps };
 }
-function viewLab() {
-  setNav("lab");
-  loadLab();
+function viewSim() {
+  setNav("sim");
+  loadSim();
   pickerPvpId = null;
   runnerBlocked = null;
-  pickerPvp = labCourse();
+  pickerPvp = simCourse();
   const cm = pickerPvp;
-  const t = lab.t;
+  const t = sim.t;
   const cd = courseData(cm);
   const tracks = [...new Set(COURSES.map((c) => c[0]))].sort();
   const ofTrack = COURSES.filter((c) => c[0] === cm.tr).sort(
@@ -142,11 +147,11 @@ function viewLab() {
     .reverse()
     .map((c) => opt(c.id, `${c.id} · ${courseLine(c)}`, false))
     .join("");
-  const { vets, pvps } = labSources();
+  const { vets, pvps } = simSources();
   // no celular, pista e build já montadas começam fechadas (o resultado sobe na tela)
   const filled = !!(t.n && t.plan && t.plan.st.some(Boolean));
-  const courseOpen = foldOpen("lab-course", !(narrow() && filled));
-  const buildOpen = foldOpen("lab-build", !(narrow() && filled));
+  const courseOpen = foldOpen("sim-course", !(narrow() && filled));
+  const buildOpen = foldOpen("sim-build", !(narrow() && filled));
   const buildSum = t.n
     ? [
         esc(t.n),
@@ -163,13 +168,13 @@ function viewLab() {
       : "";
   $("#app").innerHTML = `
   <section class="lhead"><h1>Simulator</h1></section>
-  <div class="labroot">
-  <section class="panel labpanel ${foldCls(courseOpen)}">
-    ${foldHead("lab-course", "Course", `${esc(courseLine(cm))} · ${cond(cm)}`, courseOpen)}
+  <div class="simroot">
+  <section class="panel simpanel ${foldCls(courseOpen)}">
+    ${foldHead("sim-course", "Course", `${esc(courseLine(cm))} · ${cond(cm)}`, courseOpen)}
     <div class="foldb">
-    <div class="labrow">
-      <label>Track <select data-lab="tr">${tracks.map((x) => opt(x, x, x === cm.tr)).join("")}</select></label>
-      <label>Course <select data-lab="cid">${ofTrack
+    <div class="simrow">
+      <label>Track <select data-sim="tr">${tracks.map((x) => opt(x, x, x === cm.tr)).join("")}</select></label>
+      <label>Course <select data-sim="cid">${ofTrack
         .map((c) =>
           opt(
             c[8],
@@ -178,59 +183,59 @@ function viewLab() {
           ),
         )
         .join("")}</select></label>
-      <label>Ground <select data-lab="gr">${GROUNDS.map((g) => opt(g, g, g === cm.gr)).join("")}</select></label>
-      <label>Weather <select data-lab="we">${WEATHERS.map((g) => opt(g, g, g === cm.we)).join("")}</select></label>
-      <label>Season <select data-lab="se">${SEASONS.map((g) => opt(g, g, g === cm.se)).join("")}</select></label>
-      <label>Use a PvP <select data-lab="from"><option value="">—</option>${fromPvp}</select></label>
+      <label>Ground <select data-sim="gr">${GROUNDS.map((g) => opt(g, g, g === cm.gr)).join("")}</select></label>
+      <label>Weather <select data-sim="we">${WEATHERS.map((g) => opt(g, g, g === cm.we)).join("")}</select></label>
+      <label>Season <select data-sim="se">${SEASONS.map((g) => opt(g, g, g === cm.se)).join("")}</select></label>
+      <label>Use a PvP <select data-sim="from"><option value="">—</option>${fromPvp}</select></label>
     </div>
     <div class="ln muted">${courseLine(cm)} · ${cond(cm)}</div>
     </div>
   </section>
-  <section class="panel labpanel ${foldCls(buildOpen)}">
-    ${foldHead("lab-build", "Build", buildSum, buildOpen)}
+  <section class="panel simpanel ${foldCls(buildOpen)}">
+    ${foldHead("sim-build", "Build", buildSum, buildOpen)}
     <div class="foldb">
-    <div class="labrow">
-      <button type="button" class="labuma" data-lab="uma">${t.n ? `<span class="av">${charImg(t.n)}</span><b>${esc(t.n)}</b>` : "<b>Choose an Uma</b>"}</button>
-      <label>Style <select data-lab="st">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
-      ${vets.length || pvps.length ? `<label>Load a build <select data-lab="load"><option value="">—</option>${group("Veterans", vets)}${group("PvP builds", pvps)}</select></label>` : ""}
+    <div class="simrow">
+      <button type="button" class="simuma" data-sim="uma">${t.n ? `<span class="av">${charImg(t.n)}</span><b>${esc(t.n)}</b>` : "<b>Choose an Uma</b>"}</button>
+      <label>Style <select data-sim="st">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
+      ${vets.length || pvps.length ? `<label>Load a build <select data-sim="load"><option value="">—</option>${group("Veterans", vets)}${group("PvP builds", pvps)}</select></label>` : ""}
     </div>
     ${t.n && t.plan ? planHtml(t) : ""}
     </div>
   </section>
-  ${t.n && cd ? `<section class="panel labpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>` : ""}
+  ${t.n && cd ? `<section class="panel simpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>` : ""}
   </div>`;
-  const root = $(".labroot");
+  const root = $(".simroot");
   const redo = () => {
-    saveLab();
-    viewLab();
+    saveSim();
+    viewSim();
   };
   root.addEventListener("change", (e) => {
-    const el = e.target.closest("[data-lab]");
+    const el = e.target.closest("[data-sim]");
     if (!el) return;
-    const k = el.dataset.lab;
+    const k = el.dataset.sim;
     if (k === "tr") {
       const c = COURSES.filter((x) => x[0] === el.value).sort(
         (a, b) => a[2] - b[2] || a[1] - b[1],
       )[0];
-      if (c) lab.cid = c[8];
-    } else if (k === "cid") lab.cid = +el.value;
-    else if (k === "gr" || k === "we" || k === "se") lab[k] = el.value;
+      if (c) sim.cid = c[8];
+    } else if (k === "cid") sim.cid = +el.value;
+    else if (k === "gr" || k === "we" || k === "se") sim[k] = el.value;
     else if (k === "from") {
       const c = CM_BY_ID.get(el.value);
       const cdx = c && courseData(c);
       if (cdx) {
-        lab.cid = cdx[8];
-        lab.gr = c.gr || lab.gr;
-        lab.we = c.we || lab.we;
-        lab.se = c.se || lab.se;
+        sim.cid = cdx[8];
+        sim.gr = c.gr || sim.gr;
+        sim.we = c.we || sim.we;
+        sim.se = c.se || sim.se;
       }
-    } else if (k === "st") lab.t.st = el.value;
+    } else if (k === "st") sim.t.st = el.value;
     else if (k === "load") {
       const [kind, a, b] = el.value.split(":");
       if (kind === "v") {
         const v = vetById(a);
         if (v)
-          lab.t = labUma(vetTitle(v), L.VET_STYLES[v.style] || lab.t.st, {
+          sim.t = simUma(vetTitle(v), L.VET_STYLES[v.style] || sim.t.st, {
             st: v.st,
             apt: v.apt,
             sk: v.sk,
@@ -239,7 +244,7 @@ function viewLab() {
         const x = DATA[a] && DATA[a].team[+b];
         const bx = x && buildOfT(x);
         if (bx)
-          lab.t = labUma(
+          sim.t = simUma(
             x.n,
             x.st,
             { st: bx.st, apt: bx.apt, sk: bx.sk, fast: bx.fast },
@@ -252,7 +257,7 @@ function viewLab() {
     redo();
   });
   root.addEventListener("click", (e) => {
-    if (!e.target.closest('[data-lab="uma"]')) return;
+    if (!e.target.closest('[data-sim="uma"]')) return;
     // todas as Umas do Global, sem filtro de PvP
     const keep = pickerPvp;
     pickerPvp = null;
@@ -260,14 +265,14 @@ function viewLab() {
     openPicker("char", t.n, "Uma", (v) => {
       if (!v || v === t.n) return;
       const plan = t.plan && t.plan.st.some(Boolean) ? t.plan : null;
-      lab.t = labUma(v, t.st, plan, { ulv: t.ulv });
+      sim.t = simUma(v, t.st, plan, { ulv: t.ulv });
       // aptidões base da nova Uma, se a build ainda não tinha status
-      if (!plan) lab.t.plan = newPlan(lab.t);
+      if (!plan) sim.t.plan = newPlan(sim.t);
       raceCopy = null;
       redo();
     });
     pickerPvp = keep;
   });
-  if (t.n && t.plan) bindPlan(root, t, saveLab);
-  if (t.n && cd) bindRaceEvents(root, t, saveLab);
+  if (t.n && t.plan) bindPlan(root, t, saveSim);
+  if (t.n && cd) bindRaceEvents(root, t, saveSim);
 }

@@ -463,20 +463,20 @@ test("aba Race: simula a build, mostra as skills, compara com uma cópia e guard
 test("Simulator: qualquer pista e build, guarda a última e recebe a build de um PvP", async () => {
   const { context, page, errors } = await openPage();
   await page.goto(base + "#sim");
-  await page.click('[data-lab="uma"]');
+  await page.click('[data-sim="uma"]');
   await page.fill("#pk-q", "Kitasan Black");
   await page.locator("#pk-list button").first().click();
-  await page.selectOption('[data-lab="tr"]', "Kyoto");
-  await page.selectOption('[data-lab="we"]', "Rain");
+  await page.selectOption('[data-sim="tr"]', "Kyoto");
+  await page.selectOption('[data-sim="we"]', "Rain");
   for (const [i, v] of [1300, 900, 1100, 600, 1000].entries())
     await page.fill(`[data-st="${i}"]`, String(v));
-  await page.waitForSelector(".labroot .rstats", { timeout: 60000 });
-  assert.match(await page.textContent(".labroot .rhead"), /Kyoto/);
+  await page.waitForSelector(".simroot .rstats", { timeout: 60000 });
+  assert.match(await page.textContent(".simroot .rhead"), /Kyoto/);
   // a última simulação fica guardada
   await page.reload();
-  await page.waitForSelector('[data-lab="uma"]');
-  assert.match(await page.textContent('[data-lab="uma"]'), /Kitasan Black/);
-  assert.equal(await page.inputValue('[data-lab="we"]'), "Rain");
+  await page.waitForSelector('[data-sim="uma"]');
+  assert.match(await page.textContent('[data-sim="uma"]'), /Kitasan Black/);
+  assert.equal(await page.inputValue('[data-sim="we"]'), "Rain");
   // da aba Race de um PvP para o Simulator, com a pista do PvP
   await page.goto(base + "#cm-CM5");
   await page.click('.pvptabs [data-tab="team"]');
@@ -489,10 +489,10 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   for (const [i, v] of [1100, 800, 1000, 500, 900].entries())
     await page.fill(`[data-st="${i}"]`, String(v));
   await page.click('[data-ctab="race"]');
-  await page.click("[data-tolab]", { timeout: 60000 });
+  await page.click("[data-tosim]", { timeout: 60000 });
   await page.waitForFunction(() => location.hash === "#sim");
-  assert.match(await page.textContent('[data-lab="uma"]'), /Mejiro McQueen/);
-  assert.equal(await page.inputValue('[data-lab="tr"]'), "Hanshin");
+  assert.match(await page.textContent('[data-sim="uma"]'), /Mejiro McQueen/);
+  assert.equal(await page.inputValue('[data-sim="tr"]'), "Hanshin");
   assert.deepEqual(errors, []);
   await context.close();
 });
