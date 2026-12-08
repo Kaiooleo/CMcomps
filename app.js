@@ -2047,7 +2047,7 @@
         .join("") + `<option value="0" ${v ? "" : "selected"}>–</option>`;
     const apts = APT_GROUPS.map(
       ([g, idx, names]) =>
-        `<div class="papt"><small class="muted">${g}</small>${idx
+        `<div class="papt"><small>${g}</small>${idx
           .map(
             (i, n) =>
               `<label><small>${names[n]}</small><span class="aptpick"><span class="aptic">${aptIcon(p.apt[i]) || "–"}</span><select data-apt="${i}" aria-label="${names[n]}">${opts(p.apt[i])}</select></span></label>`,
