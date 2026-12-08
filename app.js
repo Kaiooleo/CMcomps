@@ -3037,7 +3037,7 @@
       });
     const H =
       (d.team.slice(L.TEAM_SIZE).some((t) => t.n) ? 932 : 840) +
-      (anyBuild ? 176 : 0);
+      (anyBuild ? 100 : 0);
     const cv = document.createElement("canvas");
     cv.width = W;
     cv.height = H;
@@ -3131,7 +3131,7 @@
       return b && (b.st.some(Boolean) || b.sk.length) ? b : null;
     };
     const withBuild = shareOpts.build && d.team.slice(0, 3).some(buildOf);
-    const BH = withBuild ? 176 : 0;
+    const BH = withBuild ? 100 : 0;
     const chh = 530 + BH;
     const sprite = withBuild ? await loadImg("img/ranks.webp") : null;
     const drawRank = (r, x, y, size) => {
@@ -3244,34 +3244,6 @@
         ctx.fillStyle = SH.muted;
         ctx.font = SH.font(600, 16);
         ctx.fillText(`${b.sk.length} skills`, ax + 4, py + 72);
-        // skills: única, evoluídas e douradas (até caber em 3 linhas)
-        const order = (id) => {
-          const r = skillRarity(id);
-          return r >= 3 && r <= 5 ? 0 : r === 6 ? 1 : r === 2 ? 2 : 9;
-        };
-        const evoMap = evoOf(t);
-        const ids = b.sk
-          .map(([id, , , ev]) => (ev && evoMap.get(id)) || id)
-          .filter((id) => order(id) < 9)
-          .sort((a, z) => order(a) - order(z));
-        const col = (id) => {
-          const o = order(id);
-          return o === 0 ? "#c9a7f5" : o === 1 ? SH.pink : SH.tier.Gold;
-        };
-        let kx = ix;
-        let ky = py + 88;
-        let lines = 1;
-        for (const id of ids) {
-          ctx.font = SH.font(700, 14);
-          const w = ctx.measureText(skillName(id)).width + 20;
-          if (kx + w > ix + cw - 44) {
-            if (++lines > 3) break;
-            kx = ix;
-            ky += 32;
-          }
-          chip(ctx, skillName(id), kx, ky, col(id), false, 14);
-          kx += w + 6;
-        }
         py += BH;
       } else if (withBuild) py += BH;
       // parents: P grande com os dois avós ao lado
