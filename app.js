@@ -1758,15 +1758,20 @@
     };
     bindPlan(card, t, save);
     card.addEventListener("change", (e) => {
-      if (!e.target.matches("[data-mood]")) return;
-      hpMood = +e.target.value;
-      try {
-        localStorage.setItem(MOOD_KEY, hpMood);
-      } catch {
-        /* sem localStorage */
-      }
+      const el = e.target;
+      if (el.matches("[data-mood]")) {
+        hpMood = +el.value;
+        try {
+          localStorage.setItem(MOOD_KEY, hpMood);
+        } catch {
+          /* sem localStorage */
+        }
+      } else if (el.matches("[data-ground]")) raceGround = el.value;
+      else if (el.matches("[data-cmp]")) raceCmp = el.value;
+      else return;
       refreshHp(card, t);
     });
+    if (cardTab === "race") refreshHp(card, t);
     const spBox = card.querySelector(".lsparks");
     if (spBox) {
       spBox.querySelector(".spedit").addEventListener("click", () => {
@@ -1941,6 +1946,7 @@
         card
           .querySelectorAll(".ctab")
           .forEach((x) => (x.hidden = x.dataset.tab !== cardTab));
+        if (cardTab === "race") refreshHp(card, t);
       }),
     );
     card.addEventListener("click", (e) => {
@@ -2211,63 +2217,220 @@
   } catch {
     /* sem localStorage */
   }
-  /** Fração do HP máximo que as skills de recuperação da build devolvem (aproximado). */
-  function recoveryOf(t, sk) {
-    let r = 0;
-    const evo = evoOf(t);
-    for (const [id0, , , ev] of sk) {
-      const id = ev && evo.get(id0) ? evo.get(id0) : id0;
-      const s = SKILLS[id] || SKILLS[id - 800000];
-      if (!s || Math.floor(s[2] / 10) !== 2002) continue; // ícone de recuperação
-      if (window.CM_SKILL_INFO && skillMisfit(id, t)) continue;
-      const rar = s[1];
-      r +=
-        id >= 900000 && id < 1000000
-          ? 0.015
-          : rar >= 3 && rar <= 6
-            ? 0.035
-            : rar === 2
-              ? 0.055
-              : 0.015;
-    }
-    return r;
-  }
   function refreshHp(card, t) {
-    const w = card.querySelector(".hpwrap");
-    if (w) w.innerHTML = hpHtml(t);
+    const w = card.querySelector('.ctab[data-tab="race"]');
+    if (!w) return;
+    if (!window.CM_SKILL_INFO) {
+      loadSkillInfo().then(() => refreshHp(card, t));
+      return;
+    }
+    w.innerHTML = raceTabHtml(t);
   }
-  function hpHtml(t) {
-    const cm = pickerPvp;
-    const v = t.vet && vetById(t.vet);
-    const b = v || t.plan;
-    if (!cm || !cm.m || !b || !b.st[1]) return "";
+  /* ---------- aba Race: o que a build rende na pista do PvP ---------- */
+  const COURSES = window.CM_COURSES || [];
+  /** Dados da pista do PvP (curvas, retas, subidas), se o Umalator tiver. */
+  function courseData(cm) {
+    if (!cm || !cm.tr || !cm.m) return null;
+    const su = cm.su === "Dirt" ? 2 : 1;
+    const m = COURSES.filter(
+      (c) => c[0] === cm.tr && c[1] === cm.m && c[2] === su,
+    );
+    // Kyoto 1600 tem dois traçados: o externo (3) é o das corridas grandes
+    return m.find((c) => c[3] === 3) || m[0] || null;
+  }
+  let raceGround = null; // condição escolhida na aba (null = a do PvP)
+  let raceCmp = ""; // build com que comparar ("k:2" = Uma 3 do time, "v:id" = veteran)
+  const buildOfT = (t) => {
+    const v = t && t.vet && vetById(t.vet);
+    const b = v || (t && t.plan);
+    return b && b.st.some(Boolean) ? b : null;
+  };
+  /** Onde a skill costuma ativar (metro), pelas condições dela; null se não dá para saber. */
+  function skillSpot(id, d, cd) {
+    const bits = skillInfo(id)[0];
+    const lastCorner = cd && cd[5].length ? cd[5][cd[5].length - 1][0] : null;
+    const lastStraight = cd && cd[6].length ? cd[6][cd[6].length - 1][0] : null;
+    if (bits & (1 << 15) && lastStraight != null) return lastStraight + 40;
+    if (bits & (1 << 14) && lastCorner != null) return lastCorner + 40;
+    if (bits & (1 << 13)) return (2 * d) / 3 + 30;
+    if (bits & (1 << 12)) return (2 * d) / 3 + d / 12;
+    if (bits & (1 << 11)) return d / 6 + d / 4;
+    if (bits & (1 << 10)) return d / 12;
+    return null;
+  }
+  function raceInput(t, b, cm) {
     const dIdx = ["Sprint", "Mile", "Medium", "Long"].indexOf(distOf(cm));
-    const rec = recoveryOf(t, b.sk);
-    const nRec = b.sk.filter(([id]) => {
-      const s = SKILLS[id] || SKILLS[id - 800000];
-      return s && Math.floor(s[2] / 10) === 2002;
-    }).length;
-    const h = L.hpCheck({
+    const sIdx = ["Turf", "Dirt"].indexOf(cm.su);
+    return {
       dist: cm.m,
       surface: cm.su,
-      ground: cm.gr,
+      ground: raceGround || cm.gr,
       style: t.st,
       st: b.st,
-      distApt: dIdx >= 0 ? b.apt[dIdx + 2] : 7,
+      distApt: dIdx >= 0 ? b.apt[dIdx + 2] || 7 : 7,
+      surfApt: sIdx >= 0 ? b.apt[sIdx] || 7 : 7,
       mood: L.MOODS[hpMood][1],
-      recov: rec,
-    });
-    const pctUsed = Math.min(100, Math.round((h.have / h.need) * 100)); // HP que se tem / o que o spurt pede
-    return `<section class="hpcalc ${h.ok ? "ok" : "short"}" aria-label="Stamina check">
-      <div class="hphead"><span class="label">Stamina check</span>
-        <label class="hpmood">Mood <select data-mood aria-label="Mood">${L.MOODS.map(([n], i) => `<option value="${i}" ${i === hpMood ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
-      <div class="hpbar" role="img" aria-label="${h.have} of ${h.need} HP"><span style="width:${pctUsed}%"></span></div>
-      <div class="hpnums">
-        <span><b class="num">${h.ok ? "+" : ""}${h.diff.toLocaleString("en")}</b> HP ${h.ok ? "to spare" : "short"}</span>
-        <span class="muted">Needs <b class="num">${h.staNeeded.toLocaleString("en")}</b> Stamina${nRec ? ` with ${nRec} recovery skill${nRec > 1 ? "s" : ""}` : ""}</span>
+    };
+  }
+  /** Skills de recuperação da build com o ponto onde ativam: [[metro, fração]]. */
+  function recovsOf(t, b, cm, cd) {
+    const evo = evoOf(t);
+    const out = [];
+    for (const [id0, , , ev] of b.sk) {
+      const id = ev && evo.get(id0) ? evo.get(id0) : id0;
+      const s = SKILLS[id] || SKILLS[id - 800000];
+      if (!s || Math.floor(s[2] / 10) !== 2002) continue;
+      if (skillMisfit(id, t)) continue;
+      const frac =
+        id >= 900000 && id < 1000000
+          ? 0.015
+          : s[1] >= 3 && s[1] <= 6
+            ? 0.035
+            : s[1] === 2
+              ? 0.055
+              : 0.015;
+      out.push([skillSpot(id, cm.m, cd) ?? cm.m / 2, frac, id]);
+    }
+    return out;
+  }
+  function raceTabHtml(t) {
+    const cm = pickerPvp;
+    const b = buildOfT(t);
+    if (!cm || !cm.m || !b) return "";
+    const cd = courseData(cm);
+    const rec = recovsOf(t, b, cm, cd);
+    const r = L.raceStats(raceInput(t, b, cm), rec);
+    // build para comparar
+    const team = pickerPvpId ? record(pickerPvpId).team : [];
+    const opts = [
+      ...team
+        .map((x, k) => [x, k])
+        .filter(([x]) => x !== t && x.n && buildOfT(x))
+        .map(([x, k]) => [`k:${k}`, `${x.n} (Uma ${k + 1})`]),
+      ...VETS.filter(
+        (v) =>
+          L.baseName(vetTitle(v)) === L.baseName(t.n || "") && v.id !== t.vet,
+      )
+        .slice(0, 30)
+        .map((v) => [`v:${v.id}`, `Veteran · ${vetTitle(v)} · ${vetDate(v)}`]),
+    ];
+    let o = null;
+    if (raceCmp.startsWith("k:")) {
+      const x = team[+raceCmp.slice(2)];
+      const ob = buildOfT(x);
+      if (ob) o = L.raceStats(raceInput(x, ob, cm), recovsOf(x, ob, cm, cd));
+    } else if (raceCmp.startsWith("v:")) {
+      const v = vetById(raceCmp.slice(2));
+      if (v) o = L.raceStats(raceInput(t, v, cm), recovsOf(t, v, cm, cd));
+    }
+    const delta = (a, bb, digits = 0, unit = "", lowerBetter = false) => {
+      if (!o) return "";
+      const dv = Math.round((a - bb) * 10 ** digits) / 10 ** digits;
+      if (!dv) return '<small class="rdelta">=</small>';
+      const good = lowerBetter ? dv < 0 : dv > 0;
+      return `<small class="rdelta ${good ? "up" : "down"}">${dv > 0 ? "+" : ""}${dv.toLocaleString("en")}${unit}</small>`;
+    };
+    const card = (stat, i, main, sub, extra = "") =>
+      `<div class="rstat"><div class="rsh"><b class="rk">${rankHtml(b.st[i])}</b><span>${stat}</span><b class="num">${b.st[i] || "–"}</b></div>
+        <div class="rsv">${main}</div><small class="muted">${sub}</small>${extra}</div>`;
+    const pctHp = Math.min(100, Math.round((r.have / r.need) * 100));
+    const stats = `<div class="rstats">
+      ${card("Speed", 0, `<b class="num">${r.spurt}</b> m/s ${delta(r.spurt, o && o.spurt, 2)}`, "last spurt speed")}
+      ${card("Stamina", 1, `<b class="num ${r.ok ? "ok" : "bad"}">${r.ok ? "+" : ""}${r.diff.toLocaleString("en")}</b> HP ${delta(r.diff, o && o.diff)}`, `needs ${r.staNeeded.toLocaleString("en")} for a full spurt`, `<div class="hpbar ${r.ok ? "" : "short"}"><span style="width:${pctHp}%"></span></div>`)}
+      ${card("Power", 2, `<b class="num">${r.toTop}</b> s ${delta(r.toTop, o && o.toTop, 1, "s", true)}`, `to top speed in the spurt (${r.accel} m/s²)`)}
+      ${card("Guts", 3, `<b class="num">×${r.gutsCoef}</b> ${delta(r.gutsCoef, o && o.gutsCoef, 3, "", true)}`, "HP use in the final leg")}
+      ${card("Wit", 4, `<b class="num">${r.skillChance}%</b> ${delta(r.skillChance, o && o.skillChance, 0, "%")}`, `skill activation · ${r.kakari}% rushed`)}
+    </div>`;
+    // linha do tempo: fases, curvas, retas, subidas, skills e a curva de HP
+    const d = cm.m;
+    const X = (m) => ((m / d) * 100).toFixed(2);
+    let tl = "";
+    if (cd) {
+      const phases = [
+        [0, d / 6, "Opening"],
+        [d / 6, (2 * d) / 3, "Middle"],
+        [(2 * d) / 3, d, "Final"],
+      ]
+        .map(
+          ([a, z, n]) =>
+            `<span class="tph" style="left:${X(a)}%;width:${X(z - a)}%">${n}</span>`,
+        )
+        .join("");
+      const segs = [
+        ...cd[5].map(
+          ([s0, len], i) =>
+            `<span class="tcor" style="left:${X(s0)}%;width:${X(len)}%" title="Corner ${i + 1}: ${s0}–${s0 + len}m"></span>`,
+        ),
+        ...cd[6].map(
+          ([s0, e]) =>
+            `<span class="tstr" style="left:${X(s0)}%;width:${X(e - s0)}%" title="Straight: ${s0}–${e}m"></span>`,
+        ),
+        ...cd[7].map(
+          ([s0, len, sl]) =>
+            `<span class="tslope ${sl > 0 ? "up" : "down"}" style="left:${X(s0)}%;width:${X(len)}%" title="${sl > 0 ? "Uphill" : "Downhill"} ${s0}–${s0 + len}m"></span>`,
+        ),
+      ].join("");
+      const evo = evoOf(t);
+      const spots = b.sk
+        .map(([id0, , , ev]) => (ev && evo.get(id0) ? evo.get(id0) : id0))
+        .map((id) => [id, skillSpot(id, d, cd)])
+        .filter(([, m]) => m != null)
+        .sort((a, z) => a[1] - z[1]);
+      // skills no mesmo ponto: espalha para os lados antes de empilhar
+      const seen = new Map();
+      for (const sp of spots) {
+        const n = seen.get(sp[1]) || 0;
+        seen.set(sp[1], n + 1);
+        sp[1] = Math.min(
+          d,
+          sp[1] + (n % 2 ? -1 : 1) * Math.ceil(n / 2) * d * 0.028,
+        );
+      }
+      spots.sort((a, z) => a[1] - z[1]);
+      // empilha ícones que ficariam um em cima do outro
+      const lanes = [];
+      const icons = spots
+        .map(([id, m]) => {
+          let lane = lanes.findIndex((last) => m - last > d * 0.035);
+          if (lane < 0) lane = lanes.length;
+          lanes[lane] = m;
+          return `<span class="tsk ${skillMisfit(id, t) ? "misfit" : ""}" style="left:${X(m)}%;top:${lane * 26}px" title="${esc(skillName(id))} · ~${Math.round(m)}m">${skillIcon(id)}</span>`;
+        })
+        .join("");
+      const H = 80;
+      const pts = r.curve
+        .map(([m, hp]) => `${X(m)},${(H - (hp / r.maxHp) * H).toFixed(1)}`)
+        .join(" ");
+      const ptsO =
+        o &&
+        o.curve
+          .map(([m, hp]) => `${X(m)},${(H - (hp / o.maxHp) * H).toFixed(1)}`)
+          .join(" ");
+      tl = `<div class="label sub">Course</div>
+      <div class="tline">
+        <div class="tskills" style="height:${Math.max(1, lanes.length) * 26}px">${icons}</div>
+        <div class="tphases">${phases}</div>
+        <div class="ttrack">${segs}<span class="tspurt" style="left:${X((2 * d) / 3)}%"></span></div>
+        <svg class="thp" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-label="HP over the race">
+          <polyline points="0,0 ${pts}" fill="none" class="thpl"/>
+          ${ptsO ? `<polyline points="0,0 ${ptsO}" fill="none" class="thpo"/>` : ""}
+        </svg>
+        <div class="tscale"><span>0m</span><span>HP</span><span>${d}m</span></div>
       </div>
-      <small class="muted hpdet">HP ${h.have.toLocaleString("en")} · full spurt from 2/3 uses ${h.need.toLocaleString("en")} · ${t.st || "Pace Chaser"}, ${cm.m}m ${cm.su || ""} ${cm.gr || ""}</small>
-    </section>`;
+      <div class="tleg"><span class="lg cor"></span>Corner <span class="lg str"></span>Straight <span class="lg up"></span>Uphill <span class="lg down"></span>Downhill <span class="lg sp"></span>Spurt${o ? ' <span class="lg cmp"></span>Compared build' : ""}</div>`;
+    } else
+      tl = `<p class="muted">No course map for ${esc(cm.tr || "this track")} yet.</p>`;
+    const grounds = ["Firm", "Good", "Soft", "Heavy"];
+    return `<div class="racetab">
+      <div class="rhead">
+        <label>Mood <select data-mood>${L.MOODS.map(([n], i) => `<option value="${i}" ${i === hpMood ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label>Ground <select data-ground>${grounds.map((g) => `<option ${(raceGround || cm.gr) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>
+        ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
+        <small class="muted">${esc(t.st || "Pace Chaser")} · ${esc(courseLine(cm))}</small>
+      </div>
+      ${stats}
+      ${tl}
+    </div>`;
   }
 
   /* ---------- tela de skills (busca com filtros, como a de cartas e parents) ---------- */
@@ -2959,13 +3122,16 @@
             ["build", "Build"],
             ["parents", "Parents"],
             ["deck", "Deck"],
+            ...(pickerPvp && pickerPvp.m && buildOfT(t)
+              ? [["race", "Race"]]
+              : []),
           ]
             .map(
               ([id, l]) =>
                 `<button type="button" role="tab" data-ctab="${id}" aria-selected="${cardTab === id}">${l}</button>`,
             )
             .join("")}</div>
-    <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${runnerVetHtml(t)}<div class="hpwrap">${hpHtml(t)}</div></div>
+    <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${runnerVetHtml(t)}</div>
     <div class="ctab ctab-par" data-tab="parents" ${cardTab === "parents" ? "" : "hidden"}>
       <div><div class="tree">
           ${parent(0)}${parent(3)}
@@ -2975,7 +3141,8 @@
     </div>
     <div class="ctab" data-tab="deck" ${cardTab === "deck" ? "" : "hidden"}>
       <div class="label deckhead"><span></span>${rbHtml(t)}</div><div class="deck">${deck}</div>${rbListHtml(t)}
-    </div></div>`
+    </div>
+    <div class="ctab" data-tab="race" ${cardTab === "race" ? "" : "hidden"}>${cardTab === "race" ? raceTabHtml(t) : ""}</div></div>`
         : `<div class="lower">
       <div><div class="label">Parents</div>
         <div class="tree">

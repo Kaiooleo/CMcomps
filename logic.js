@@ -790,6 +790,82 @@
     };
   }
 
+  const ACCEL_PHASE = {
+    Runaway: [1.17, 0.94, 0.956],
+    "Front Runner": [1.0, 1.0, 0.996],
+    "Pace Chaser": [0.985, 1.0, 0.996],
+    "Late Surger": [0.975, 1.0, 1.0],
+    "End Closer": [0.945, 1.0, 0.997],
+  };
+  const SURF_APT_ACCEL = [0, 0.1, 0.3, 0.5, 0.7, 0.8, 0.9, 1.0, 1.05]; // G … S
+  const DIST_APT_ACCEL = [0, 0.4, 0.5, 0.6, 1.0, 1.0, 1.0, 1.0, 1.0];
+  /**
+   * O que cada status rende na corrida (estimativa, mesmas fórmulas dos simuladores).
+   * o: o mesmo de hpCheck, mais surfApt (1–8). recovs: [[metro, fração do HP]].
+   */
+  function raceStats(o, recovs = []) {
+    const style = HP_STYLE[o.style] ? o.style : "Pace Chaser";
+    const mood = o.mood ?? 1.04;
+    const [, , pow, gut] = o.st.map((x) => raceStat(x || 0, mood));
+    const d = o.dist;
+    const v0 = 20 - (d - 2000) / 1000;
+    const hp = hpCheck({ ...o, recov: recovs.reduce((a, [, f]) => a + f, 0) });
+    const [, c1] = PHASE_COEF[style];
+    const vMid = v0 * c1;
+    const accel =
+      0.0006 *
+      Math.sqrt(500 * Math.max(pow, 1)) *
+      ACCEL_PHASE[style][2] *
+      SURF_APT_ACCEL[o.surfApt || 7] *
+      DIST_APT_ACCEL[o.distApt || 7];
+    const gutsCoef = 1 + 200 / Math.sqrt(600 * Math.max(gut, 1));
+    const w = raceStat(o.st[4] || 0, 1);
+    const skillChance = Math.max(20, 100 - 9000 / Math.max(w, 1));
+    const kakari = Math.min(
+      100,
+      (6.5 / Math.log10(0.1 * Math.max(w, 1) + 1)) ** 2,
+    );
+    // curva de HP ao longo da corrida (um ponto a cada 1/60 da distância)
+    const maxHp = d + 0.8 * HP_STYLE[style] * raceStat(o.st[1] || 0, mood);
+    const heavy =
+      o.ground === "Heavy"
+        ? 1.02
+        : o.ground === "Soft" && o.surface === "Dirt"
+          ? 1.01
+          : 1;
+    const [c0] = PHASE_COEF[style];
+    const rate = (v, late) =>
+      ((20 * (v - v0 + 12) ** 2) / 144) * heavy * (late ? gutsCoef : 1);
+    const curve = [];
+    let cur = maxHp;
+    const N = 60;
+    const recs = recovs.slice().sort((a, b) => a[0] - b[0]);
+    let ri = 0;
+    for (let i = 0; i <= N; i++) {
+      const x = (d * i) / N;
+      curve.push([Math.round(x), Math.max(0, Math.round(cur))]);
+      if (i === N) break;
+      const v = x < d / 6 ? v0 * c0 : x < (2 * d) / 3 ? vMid : hp.spurt;
+      cur -= (d / N / v) * rate(v, x >= (2 * d) / 3);
+      while (ri < recs.length && recs[ri][0] <= x + d / N) {
+        cur = Math.min(maxHp, cur + maxHp * recs[ri][1]);
+        ri++;
+      }
+    }
+    return {
+      ...hp,
+      maxHp: Math.round(maxHp),
+      vMid: Math.round(vMid * 100) / 100,
+      accel: Math.round(accel * 1000) / 1000,
+      toTop: Math.round(((hp.spurt - vMid) / accel) * 10) / 10,
+      gutsCoef: Math.round(gutsCoef * 1000) / 1000,
+      skillChance: Math.round(skillChance),
+      kakari: Math.round(kakari * 10) / 10,
+      witFor90: Math.ceil(900),
+      curve,
+    };
+  }
+
   /** Rank de um status (G … SS+), como na tela do jogo. */
   // faixas da tela de status: de 50 em 50 até D+, de 100 em 100 até A+, e de 50 em 50 no S
   const STAT_RANKS = [
@@ -1244,6 +1320,7 @@
     planSkillCost,
     statRank,
     hpCheck,
+    raceStats,
     MOODS,
     normalizePlan,
     APT_LETTERS,

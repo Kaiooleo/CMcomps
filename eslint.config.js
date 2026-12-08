@@ -72,6 +72,7 @@ module.exports = [
       "racebonus.js",
       "skills.js",
       "skillinfo.js",
+      "courses.js",
       "node_modules/",
     ],
   },

@@ -4401,3 +4401,232 @@ button.skill {
 .hpdet {
   font-size: 11px;
 }
+
+/* aba Race */
+.racetab {
+  display: grid;
+  gap: 12px;
+}
+.rhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.rhead label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rhead select {
+  padding: 3px 6px;
+  font-size: 13px;
+  max-width: 260px;
+}
+.rhead small {
+  margin-left: auto;
+}
+.rstats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.rstat {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.rsh {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.rsh .rkimg {
+  width: 22px;
+  height: 22px;
+}
+.rsh b.num {
+  margin-left: auto;
+  color: var(--fg);
+}
+.rsv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 13px;
+}
+.rsv b.num {
+  font-size: 22px;
+}
+.rsv b.ok {
+  color: #2f9e57;
+}
+.rsv b.bad {
+  color: #d64545;
+}
+.rstat small.muted {
+  font-size: 11px;
+  line-height: 1.3;
+}
+.rstat .hpbar {
+  height: 6px;
+}
+.hpbar.short span {
+  background: #e85a5a;
+}
+.rdelta {
+  font-size: 11px;
+  font-weight: 700;
+}
+.rdelta.up {
+  color: #2f9e57;
+}
+.rdelta.down {
+  color: #d64545;
+}
+.tline {
+  display: grid;
+  gap: 4px;
+}
+.tskills {
+  position: relative;
+}
+.tsk {
+  position: absolute;
+  transform: translateX(-50%);
+  line-height: 0;
+}
+.tsk .skico {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+.tsk.misfit {
+  opacity: 0.4;
+}
+.tphases {
+  position: relative;
+  height: 18px;
+}
+.tph {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-left: 1px solid var(--line);
+  padding-left: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ttrack {
+  position: relative;
+  height: 16px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--fg) 8%, transparent);
+  overflow: hidden;
+}
+.ttrack > span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+.tcor {
+  background: #f2a03d;
+}
+.tstr {
+  background: color-mix(in oklab, #4c9be8 45%, transparent);
+}
+.tslope {
+  top: auto !important;
+  bottom: 0;
+  height: 5px !important;
+}
+.tslope.up {
+  background: #d64545;
+}
+.tslope.down {
+  background: #2f9e57;
+}
+.tspurt {
+  width: 2px;
+  background: var(--fg);
+}
+.thp {
+  width: 100%;
+  height: 80px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--fg) 4%, transparent);
+}
+.thpl,
+.thpo {
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.thpl {
+  stroke: #3fbf6a;
+}
+.thpo {
+  stroke: #9b6cf0;
+  stroke-dasharray: 4 3;
+}
+.tscale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+}
+.tleg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.tleg .lg {
+  display: inline-block;
+  width: 12px;
+  height: 8px;
+  margin-right: -6px;
+  border-radius: 3px;
+}
+.lg.cor {
+  background: #f2a03d;
+}
+.lg.str {
+  background: color-mix(in oklab, #4c9be8 45%, transparent);
+}
+.lg.up {
+  background: #d64545;
+}
+.lg.down {
+  background: #2f9e57;
+}
+.lg.sp {
+  width: 2px !important;
+  background: var(--fg);
+}
+.lg.cmp {
+  background: #9b6cf0;
+}
+@media (max-width: 900px) {
+  .rstats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rhead small {
+    margin-left: 0;
+  }
+}
