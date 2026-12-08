@@ -2004,7 +2004,12 @@
   // skills compráveis: com custo, sem as negativas (×)
   const SKILL_LIST = Object.entries(SKILLS)
     .map(([id, x]) => [+id, x])
-    .filter(([id, x]) => x[3] > 0 && !/×$/.test(x[0]) && id < 1000000);
+    .filter(
+      ([id, x]) =>
+        (x[3] > 0 && !/×$/.test(x[0]) && id < 1000000) ||
+        // evoluções de cenário (4xxxxx): valem para qualquer Uma
+        (x[1] === 6 && id >= 400000 && id < 500000),
+    );
   // única de cada versão: nome da skill (rarity 3–5) → id
   const UNIQUE_ID = new Map(
     Object.entries(SKILLS)
@@ -2073,7 +2078,10 @@
   }
   function uniqueRow(t) {
     const card = CARD_OF_NAME.get(t.n);
-    const id = card && UNIQUE_ID.get(UNIQUE_BY_CARD[card]);
+    const id =
+      card &&
+      ((window.CM_UNIQUE_SKILL || {})[card] ||
+        UNIQUE_ID.get(UNIQUE_BY_CARD[card]));
     if (!id) return "";
     return `<li class="puniq"><span class="skill sk-uniq">${esc(skillName(id))}</span><span></span><small class="muted">Unique skill</small><b class="num spc">0<small> SP</small></b><span></span></li>`;
   }
