@@ -90,21 +90,54 @@
           <a href="#resumo" id="nav-comp">Races</a
           ><a href="#vets" id="nav-vets">Veterans</a>
         </nav>
-        <label class="me"
-          >Name<input
-            id="me-name"
-            type="text"
-            maxlength="30"
-            autocomplete="nickname"
-            placeholder="Your name"
-        /></label>
-        <span class="me" id="me-show" hidden
-          ><b id="me-text"></b
-          ><button class="btn sm" type="button" id="me-edit">
-            Change
-          </button></span
-        >
         <div class="status" id="status" aria-live="polite"></div>
+        <div class="memenu">
+          <button
+            class="mebtn"
+            type="button"
+            id="me-btn"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="me-pop"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+            </svg>
+            <span id="me-btn-name">Profile</span>
+          </button>
+          <div class="mepop" id="me-pop" hidden>
+            <label class="me"
+              >Name<input
+                id="me-name"
+                type="text"
+                maxlength="30"
+                autocomplete="nickname"
+                placeholder="Your name"
+            /></label>
+            <span class="me" id="me-show" hidden
+              ><b id="me-text"></b
+              ><button class="btn sm" type="button" id="me-edit">
+                Change
+              </button></span
+            >
+            <p class="muted mepnote">
+              Your teams are saved <b>in this browser</b>. Save a backup to move
+              them to another device.
+            </p>
+            <div class="mepbk">
+              <button class="btn" type="button" id="bk-down">Save backup</button
+              ><label class="btn" for="bk-file" style="cursor: pointer"
+                >Load backup</label
+              ><input
+                type="file"
+                id="bk-file"
+                accept=".json,application/json"
+                hidden
+              />
+            </div>
+          </div>
+        </div>
       </div>
       <nav class="subnav wrap" id="subnav" aria-label="Races">
         <a href="#resumo" id="nav-resumo">Summary</a
@@ -113,21 +146,6 @@
     </header>
     <main class="wrap" id="app"></main>
     <footer class="wrap foot">
-      <p>
-        Your teams are saved <b>in this browser</b>. To move them to another
-        device or keep them safe if you clear the browser, save a backup.
-      </p>
-      <div class="confirm">
-        <button class="btn" type="button" id="bk-down">Save backup</button
-        ><label class="btn" for="bk-file" style="cursor: pointer"
-          >Load backup</label
-        ><input
-          type="file"
-          id="bk-file"
-          accept=".json,application/json"
-          hidden
-        />
-      </div>
       <p class="credits">
         Uma Musume Pretty Derby © Cygames, Inc. Fan-made site, not affiliated
         with Cygames. Images from the game; data from uma.guide and GameTora.

@@ -1342,7 +1342,7 @@
       : `<div class="nav2">${prev ? `<a class="btn" href="#cm-${esc(prev.id)}">← ${esc(prev.id)}</a>` : ""}<a class="btn" href="#cms">All PvP</a>${next ? `<a class="btn" href="#cm-${esc(next.id)}">${esc(next.id)} →</a>` : ""}</div>`;
     const share = sub
       ? ""
-      : `<button class="btn primary sharebtn" id="share" type="button" title="Make an image of this team to share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>Share image</button>`;
+      : `<button class="btn primary sharebtn" id="share" type="button" title="Make an image of this team to share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span>Share image</span></button>`;
     return `<section class="cmhead">
     <div class="ttl"><div class="label">${esc(cm.sc)}${cm.nm ? " · " + esc(cm.nm) : ""}</div><h1><a class="cmid ${isLoh(cm.id) ? "loh" : ""}" href="#cm-${esc(cm.id)}">${esc(cm.id)}</a>${sub}</h1></div>
     ${share}
@@ -4120,6 +4120,7 @@
     if (!v) return; // vazio não apaga o nome que já existe
     setName(v);
     showName();
+    showMeName();
   }
   nameInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") commitName();
@@ -4132,6 +4133,32 @@
     nameInput.select();
   });
   showName();
+  // menu do perfil: nome e backup, num painel que abre pelo botão do cabeçalho
+  const meBtn = $("#me-btn");
+  const mePop = $("#me-pop");
+  const showMeName = () =>
+    ($("#me-btn-name").textContent = getName() || "Profile");
+  showMeName();
+  meBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = mePop.hidden;
+    mePop.hidden = !open;
+    meBtn.setAttribute("aria-expanded", open);
+    if (open && !getName()) nameInput.focus();
+  });
+  document.addEventListener("click", (e) => {
+    if (!mePop.hidden && !e.target.closest(".memenu")) {
+      mePop.hidden = true;
+      meBtn.setAttribute("aria-expanded", "false");
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !mePop.hidden) {
+      mePop.hidden = true;
+      meBtn.setAttribute("aria-expanded", "false");
+      meBtn.focus();
+    }
+  });
 
   /* ---------- Uma do logo: muda o tema do site (cores do grupo dela) ---------- */
   const PARTNER_KEY = "cmcomps:partner";

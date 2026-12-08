@@ -184,6 +184,7 @@ test("baixar backup e carregar em outro navegador traz os mesmos dados", async (
   // navegador sem "salvar no mesmo arquivo" (celular, Firefox): baixa com o nome da pessoa
   await a.page.evaluate(() => (window.showSaveFilePicker = undefined));
   // nome: digita uma vez e o campo some; "Change" abre o campo de novo
+  await a.page.click("#me-btn");
   await a.page.fill("#me-name", "Kaio");
   await a.page.press("#me-name", "Enter");
   assert.equal(await a.page.isHidden("#me-name"), true);

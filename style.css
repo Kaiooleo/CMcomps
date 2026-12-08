@@ -813,12 +813,17 @@ a.btn {
   font-size: 13px;
 }
 @media (max-width: 600px) {
+  /* celular: o botão vira só o ícone, ao lado do título */
   .cmhead .ttl {
-    flex-basis: 100%;
+    flex: 1 1 0;
   }
   .sharebtn {
-    width: 100%;
-    justify-content: center;
+    order: 0;
+    padding: 10px;
+    box-shadow: none;
+  }
+  .sharebtn span {
+    display: none;
   }
 }
 .result {
@@ -4678,5 +4683,94 @@ button.skill {
   }
   .runner.big .fields .wrbox {
     margin: 0;
+  }
+}
+
+/* menu do perfil (nome e backup) */
+.memenu {
+  position: relative;
+  margin-left: auto;
+}
+.mebtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 180px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mebtn svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.mebtn span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mepop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  display: grid;
+  gap: 10px;
+  width: min(300px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+}
+.mepop[hidden] {
+  display: none;
+}
+.mepop .me {
+  justify-content: space-between;
+}
+.mepop .me input {
+  flex: 1;
+  width: auto;
+}
+.mepnote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.mepbk {
+  display: flex;
+  gap: 6px;
+}
+.hrow .status {
+  margin-left: auto;
+}
+.hrow .status + .memenu {
+  margin-left: 0;
+}
+@media (max-width: 560px) {
+  .hrow {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  .hrow nav a {
+    padding-inline: 10px;
+  }
+  .mebtn {
+    padding: 6px;
+  }
+  .mebtn span,
+  .hrow .status {
+    display: none;
   }
 }
