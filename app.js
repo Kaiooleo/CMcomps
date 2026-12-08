@@ -4125,9 +4125,9 @@
     };
     const partsOf = (t) => ({
       build: !!(t.n && shareOpts.build && buildOfT(t)),
-      par: !!(t.n && t.p.some(Boolean)),
+      par: !!t.n, // pais e deck sempre aparecem, com os espaços vazios, como no card do site
       aff: !!(t.n && affOf(t).parts.some((x) => x.value !== null)),
-      deck: !!(t.n && t.d.some(Boolean)),
+      deck: !!t.n,
     });
     const deckH = ((((1600 - 112 - 48) / 3 - 44 - 88 - 30) / 6) * 4) / 3 + 18;
     const heightOf = (t) => {
@@ -4432,8 +4432,7 @@
         let dx = cx0;
         for (let j = 0; j < 6; j++) {
           const key = t.d[j];
-          if (!key) continue;
-          const card = CARD.get(key);
+          const card = key && CARD.get(key);
           await slot(
             ctx,
             card && card.im,
@@ -4444,11 +4443,13 @@
             7,
             j === L.BORROWED_SLOT ? "borrow" : "card",
           );
-          ctx.fillStyle = SH.muted;
-          ctx.font = SH.font(700, 11);
-          ctx.textAlign = "center";
-          ctx.fillText(L.LB_LABELS[t.lb[j] ?? 4], dx + dw / 2, py + dh + 14);
-          ctx.textAlign = "left";
+          if (key) {
+            ctx.fillStyle = SH.muted;
+            ctx.font = SH.font(700, 11);
+            ctx.textAlign = "center";
+            ctx.fillText(L.LB_LABELS[t.lb[j] ?? 4], dx + dw / 2, py + dh + 14);
+            ctx.textAlign = "left";
+          }
           dx += dw + 6;
         }
       }
@@ -4556,8 +4557,6 @@
     const W = 1080;
     const P = 44;
     const three = d.team.slice(0, 3);
-    const hasPar = three.some((t) => t.n && t.p.some(Boolean));
-    const hasDeck = three.some((t) => t.n && t.d.some(Boolean));
     const buildOf = (t) => {
       const v = t.vet && vetById(t.vet);
       const b = v || t.plan;
@@ -4740,7 +4739,8 @@
       // pais (P e os dois avós, duas vezes) e as cartas, à direita da arte
       let x = tx;
       const ry = y + 118;
-      if (hasPar && t.p.some(Boolean)) {
+      // como no card do site: os espaços vazios também aparecem
+      {
         for (let j = 0; j < 6; j++) {
           const nm = t.p[j];
           const big = j === 0 || j === 3;
@@ -4758,23 +4758,21 @@
         }
         x += 16;
       }
-      if (hasDeck)
-        for (const [key, j] of t.d
-          .map((key, j) => [key, j])
-          .filter(([key]) => key)) {
-          const card = CARD.get(key);
-          await slot(
-            ctx,
-            card && card.im,
-            x,
-            ry,
-            56,
-            56 * (4 / 3),
-            8,
-            j === L.BORROWED_SLOT ? "borrow" : "card",
-          );
-          x += 62;
-        }
+      for (let j = 0; j < 6; j++) {
+        const key = t.d[j];
+        const card = key && CARD.get(key);
+        await slot(
+          ctx,
+          card && card.im,
+          x,
+          ry,
+          56,
+          56 * (4 / 3),
+          8,
+          j === L.BORROWED_SLOT ? "borrow" : "card",
+        );
+        x += 62;
+      }
       // build embaixo: status com o rank
       const b = withBuild && buildOf(t);
       if (b) {
