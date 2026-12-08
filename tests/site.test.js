@@ -81,6 +81,8 @@ test("abre sem erros e mostra o Current CM e a lista de PvPs", async () => {
 test("preencher um PvP salva no navegador e continua lá depois de recarregar", async () => {
   const { context, page, errors } = await openPage();
   await page.goto(base + "#cm-CM5");
+  // PvP vazio abre em "Course"; o time fica na aba "My team"
+  await page.click('.pvptabs [data-tab="team"]');
   await page.click('[data-pl="1st"]');
   await page.fill("#rat-0", "4-5-4-4");
   await page.fill("#rat-1", "17"); // total do dia também vale
@@ -176,6 +178,7 @@ test("preencher um PvP salva no navegador e continua lá depois de recarregar", 
 test("baixar backup e carregar em outro navegador traz os mesmos dados", async () => {
   const a = await openPage();
   await a.page.goto(base + "#cm-CM7");
+  await a.page.click('.pvptabs [data-tab="team"]');
   await a.page.click('[data-pl="2nd"]');
   await a.page.waitForFunction(
     () =>
@@ -241,6 +244,7 @@ test("dados da versão antiga do site são convertidos ao abrir", async () => {
   });
   await page.goto(base + "#cm-CM9");
   await page.reload();
+  await page.click('.pvptabs [data-tab="team"]');
   await page.waitForSelector('[data-pl="3rd"]');
   assert.equal(
     await page.getAttribute('[data-pl="3rd"]', "aria-pressed"),
@@ -260,6 +264,7 @@ test("trocar de Uma pelas abas e voltar leva para a página do PvP", async () =>
   const { context, page, errors } = await openPage();
   await page.goto(base + "#cms");
   await page.goto(base + "#cm-CM2");
+  await page.click('.pvptabs [data-tab="team"]');
   await page.locator(".umacard").first().click();
   await page.waitForFunction(() => location.hash === "#uma-CM2-1");
   await page.locator(".umatabs a").nth(1).click();
@@ -313,7 +318,7 @@ test("voltar para a lista de PvP mantém a posição da rolagem", async () => {
   assert.ok(before > 500);
   await page.click('.tile[href="#cm-CM30"]');
   await page.waitForFunction(() => location.hash === "#cm-CM30");
-  await page.waitForSelector(".umacard");
+  await page.waitForSelector(".pvptabs");
   assert.equal(
     await page.evaluate(() => window.scrollY),
     0,
@@ -335,13 +340,15 @@ test("voltar para a lista de PvP mantém a posição da rolagem", async () => {
 test("JP meta: aba separada do time e cartas Rec só para o estilo certo", async () => {
   const { context, page, errors } = await openPage();
   await page.goto(base + "#cm-LOH16");
+  await page.click('.pvptabs [data-tab="team"]');
   // o painel fica numa aba separada do time
   assert.equal(await page.locator(".jpmeta").isVisible(), false);
   await page.click('.pvptabs [data-tab="meta"]');
   await page.waitForSelector(".jpmeta");
   assert.equal(await page.locator(".umacards").isVisible(), false);
-  // outro LoH (ou o mesmo de novo) sempre abre em "My team"
+  // outro LoH abre na página inicial (Course); "My team" mostra o time
   await page.goto(base + "#cm-LOH15");
+  await page.click('.pvptabs [data-tab="team"]');
   await page.waitForSelector(".umacards");
   assert.equal(await page.locator(".jpmeta").isVisible(), false);
   // seletor de cartas: Rec = cartas do top do JP no estilo da Uma

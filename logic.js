@@ -856,6 +856,7 @@
       ...hp,
       maxHp: Math.round(maxHp),
       vMid: Math.round(vMid * 100) / 100,
+      vOpen: Math.round(v0 * c0 * 100) / 100,
       accel: Math.round(accel * 1000) / 1000,
       toTop: Math.round(((hp.spurt - vMid) / accel) * 10) / 10,
       gutsCoef: Math.round(gutsCoef * 1000) / 1000,

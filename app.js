@@ -1604,21 +1604,26 @@
   </section>`;
   }
 
+  let pvpTab = { id: null, tab: "course" }; // aba aberta na página do PvP
   function viewCM(id) {
     setNav("cms");
     const cm = CM_BY_ID.get(id);
     const d = record(id);
     const total = L.ratingScore(d.rat);
-    // PvPs com JP meta: abas "My team" | "JP meta"; sempre abre em "My team"
+    // abas: "Course" (página inicial) | "My team" | "JP meta" (quando houver)
     const extra = metaHtml(id);
-    const tab = "team";
-    const tabs = extra
-      ? `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button><button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button></nav>`
-      : "";
+    if (pvpTab.id !== id)
+      pvpTab = {
+        id,
+        tab: d.team.some((t) => t.n) ? "team" : "course",
+      };
+    const tab = pvpTab.tab === "meta" && !extra ? "team" : pvpTab.tab;
+    const tabs = `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="course" aria-pressed="${tab === "course"}">Course</button><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button>${extra ? `<button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button>` : ""}</nav>`;
     $("#app").innerHTML = `
   ${pvpHead(cm)}
   ${currentNote(id)}
   ${tabs}
+  <div data-pane="course" ${tab === "course" ? "" : "hidden"}>${courseOverviewHtml(cm)}</div>
   <div data-pane="team" ${tab === "team" ? "" : "hidden"}>
   <section class="umacards">${d.team
     .slice(0, L.TEAM_SIZE)
@@ -1653,6 +1658,7 @@
     document.querySelectorAll(".pvptabs [data-tab]").forEach((b) =>
       b.addEventListener("click", () => {
         const v = b.dataset.tab;
+        pvpTab.tab = v;
         document
           .querySelectorAll(".pvptabs [data-tab]")
           .forEach((x) => x.setAttribute("aria-pressed", x === b));
@@ -2226,6 +2232,173 @@
     }
     w.innerHTML = raceTabHtml(t);
   }
+  /* ---------- gráfico da pista, no estilo do Umalator ---------- */
+  const COURSE_IMG = (cd) =>
+    `https://media.gametora.com/umamusume/racetrack/history/pre_2_5th_anni/full/en/${cd[9]}/${cd[8]}.png`;
+  /** Números das curvas como no jogo: contando da chegada para trás, a última é a 4. */
+  const cornerNums = (cd) =>
+    cd[5].map((_, i) => 4 - ((cd[5].length - 1 - i) % 4));
+  /**
+   * Gráfico da pista: relevo, velocidade/HP (se houver build), subidas, retas e curvas,
+   * fases, as 24 seções e as skills.
+   * opt: { speed: [{ pts: [[m, v]], cls }], hp: [{ pts: [[m, frac]], cls }], skills: [[nome, m, classe]] }
+   */
+  function courseChartHtml(cm, cd, opt = {}) {
+    const d = cm.m;
+    const P = (m) => Math.max(0, Math.min(100, (m / d) * 100));
+    const X = (m) => P(m).toFixed(2);
+    const W = (a, z) => (P(z) - P(a)).toFixed(2);
+    // relevo: altura relativa somando as subidas e descidas
+    let h = 0;
+    const elev = [[0, 0]];
+    for (const [s0, len, sl] of cd[7].slice().sort((a, b) => a[0] - b[0])) {
+      elev.push([s0, h]);
+      h += (len * sl) / 10000 / 100;
+      elev.push([s0 + len, h]);
+    }
+    elev.push([d, h]);
+    const hs = elev.map((e) => e[1]);
+    const hMin = Math.min(...hs),
+      hMax = Math.max(...hs, hMin + 4);
+    const CH = 100;
+    const ey = (v) =>
+      (CH - 6 - ((v - hMin) / (hMax - hMin)) * (opt.speed ? 22 : 70)).toFixed(
+        1,
+      );
+    const elevPath =
+      `M0,${CH} ` +
+      elev.map(([m, v]) => `L${X(m)},${ey(v)}`).join(" ") +
+      ` L100,${CH} Z`;
+    const VMAX = 26;
+    const vy = (v) => (CH - (v / VMAX) * CH).toFixed(1);
+    const lines = (opt.speed || [])
+      .map(
+        (s) =>
+          `<polyline class="${s.cls}" points="${s.pts.map(([m, v]) => `${X(m)},${vy(v)}`).join(" ")}" fill="none"/>`,
+      )
+      .join("");
+    const hpLines = (opt.hp || [])
+      .map(
+        (s) =>
+          `<polyline class="${s.cls}" points="${s.pts.map(([m, f]) => `${X(m)},${(40 - f * 38).toFixed(1)}`).join(" ")}" fill="none"/>`,
+      )
+      .join("");
+    const yTicks = [0, 4, 8, 12, 16, 20, 24]
+      .map(
+        (v) =>
+          `<span style="top:${((1 - v / VMAX) * 100).toFixed(1)}%">${v}</span>`,
+      )
+      .join("");
+    const slopes = cd[7]
+      .map(
+        ([s0, len, sl]) =>
+          `<span class="cc-sl ${sl > 0 ? "up" : "down"}" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="${sl > 0 ? "Uphill" : "Downhill"} ${sl / 10000}% · ${s0}–${s0 + len}m"><b>${sl > 0 ? "↗" : "↘"} ${Math.abs(sl / 10000)}%</b></span>`,
+      )
+      .join("");
+    const nums = cornerNums(cd);
+    const segs = [
+      ...cd[6].map(
+        ([s0, e]) =>
+          `<span class="cc-st" style="left:${X(s0)}%;width:${W(s0, e)}%" title="Straight · ${s0}–${e}m"><b>Straight</b></span>`,
+      ),
+      ...cd[5].map(
+        ([s0, len], i) =>
+          `<span class="cc-co" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="Corner ${nums[i]} · ${s0}–${s0 + len}m"><b>Corner ${nums[i]}</b></span>`,
+      ),
+    ].join("");
+    const ph = [
+      [0, d / 6, "Opening leg", "op"],
+      [d / 6, (2 * d) / 3, "Middle leg", "mi"],
+      [(2 * d) / 3, (5 * d) / 6, "Final leg", "fi"],
+      [(5 * d) / 6, d, "Last spurt", "ls"],
+    ]
+      .map(
+        ([a, z, n, c]) =>
+          `<span class="cc-ph ${c}" style="left:${X(a)}%;width:${W(a, z)}%" title="${n} · ${Math.round(a)}–${Math.round(z)}m"><b>${n}</b></span>`,
+      )
+      .join("");
+    const secs = Array.from(
+      { length: 24 },
+      (_, i) =>
+        `<span style="left:${((i * 100) / 24).toFixed(3)}%;width:${(100 / 24).toFixed(3)}%">${i + 1}</span>`,
+    ).join("");
+    // skills: caixinhas com o nome no ponto onde ativam, em faixas para não sobrepor
+    const lanes = [];
+    const sk = (opt.skills || [])
+      .slice()
+      .sort((a, b) => a[1] - b[1])
+      .map(([name, m, cls]) => {
+        const w = Math.min(30, 1.5 + name.length * 0.62);
+        const x = Math.min(100 - w, P(m));
+        let lane = lanes.findIndex((end) => x >= end);
+        if (lane < 0) lane = lanes.length;
+        lanes[lane] = x + w + 0.3;
+        return `<span class="cc-sk ${cls || ""}" style="left:${x.toFixed(2)}%;top:${lane * 22}px;max-width:${w}%" title="${esc(name)} · ~${Math.round(m)}m">${esc(name)}</span>`;
+      })
+      .join("");
+    const step = d > 2600 ? 400 : 200;
+    const ticks = [];
+    for (let m = 0; m <= d; m += step)
+      ticks.push(
+        `<span style="left:${X(m)}%">${m.toLocaleString("en")}</span>`,
+      );
+    const hasV = !!(opt.speed && opt.speed.length);
+    return `<div class="cc ${hasV ? "" : "cc-plain"}">
+      <div class="cc-row cc-top">
+        ${hasV ? `<div class="cc-y">${yTicks}</div>` : '<span class="cc-lab">Elev.</span>'}
+        <svg viewBox="0 0 100 ${CH}" preserveAspectRatio="none" aria-label="Elevation and speed">
+          <path d="${elevPath}" class="cc-elev"/>
+          ${lines}
+        </svg>
+      </div>
+      ${opt.hp ? `<div class="cc-row cc-hp"><span class="cc-lab">HP</span><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="HP">${hpLines}</svg></div>` : ""}
+      <div class="cc-row cc-band">${slopes}</div>
+      <div class="cc-row cc-band">${segs}</div>
+      <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>
+      <div class="cc-row cc-secs">${secs}</div>
+      ${sk ? `<div class="cc-row cc-skills" style="height:${Math.max(1, lanes.length) * 22}px">${sk}</div>` : ""}
+      <div class="cc-row cc-x">${ticks.join("")}</div>
+    </div>`;
+  }
+
+  /** Página inicial do PvP: dados da pista, condições, mapa do GameTora e o gráfico. */
+  function courseOverviewHtml(cm) {
+    const cd = courseData(cm);
+    const d = cm.m;
+    const fact = (k, v) =>
+      v
+        ? `<div class="cof"><small>${k}</small><b>${esc(String(v))}</b></div>`
+        : "";
+    let extra = "";
+    if (cd && d) {
+      const lastSt = cd[6].length ? cd[6][cd[6].length - 1] : null;
+      const ups = cd[7].filter((x) => x[2] > 0).length;
+      const downs = cd[7].filter((x) => x[2] < 0).length;
+      extra =
+        fact("Corners", cd[5].length) +
+        fact("Final straight", lastSt ? `${lastSt[1] - lastSt[0]}m` : "") +
+        fact("Slopes", `${ups} up · ${downs} down`) +
+        fact("Position keep ends", `${Math.round((5 * d) / 12)}m`) +
+        fact("Spurt starts", `${Math.round((2 * d) / 3)}m`);
+    }
+    const slug = (cm.tr || "")
+      .toLowerCase()
+      .replace(/ /g, "_")
+      .replace("oi", "ooi");
+    return `<section class="panel covw">
+      <div class="cofacts">
+        ${fact("Track", cm.tr)}${fact("Distance", d ? `${d}m · ${distOf(cm)}` : distOf(cm))}${fact("Surface", cm.su)}${fact("Direction", cm.dir)}
+        ${fact("Season", cm.se)}${fact("Weather", cm.we)}${fact("Ground", cm.gr)}${extra}
+      </div>
+      ${
+        cd
+          ? `<figure class="coimg"><a href="https://gametora.com/umamusume/racetracks/${esc(slug)}" target="_blank" rel="noopener"><img src="${COURSE_IMG(cd)}" alt="Map of ${esc(cm.tr)} ${d}m" loading="lazy" onerror="this.closest('figure').hidden=true"></a><figcaption class="muted">Course map from GameTora</figcaption></figure>
+      ${courseChartHtml(cm, cd)}`
+          : `<p class="muted">No course map for ${esc(cm.tr || "this track")} yet.</p>`
+      }
+    </section>`;
+  }
+
   /* ---------- aba Race: o que a build rende na pista do PvP ---------- */
   const COURSES = window.CM_COURSES || [];
   /** Dados da pista do PvP (curvas, retas, subidas), se o Umalator tiver. */
@@ -2341,83 +2514,45 @@
       ${card("Guts", 3, `<b class="num">×${r.gutsCoef}</b> ${delta(r.gutsCoef, o && o.gutsCoef, 3, "", true)}`, "HP use in the final leg")}
       ${card("Wit", 4, `<b class="num">${r.skillChance}%</b> ${delta(r.skillChance, o && o.skillChance, 0, "%")}`, `skill activation · ${r.kakari}% rushed`)}
     </div>`;
-    // linha do tempo: fases, curvas, retas, subidas, skills e a curva de HP
+    // gráfico da pista (como o Umalator): relevo, velocidade, HP, fases e skills
     const d = cm.m;
-    const X = (m) => ((m / d) * 100).toFixed(2);
-    let tl = "";
+    const speedPts = (x) => {
+      const acc = ((x.vMid + x.spurt) / 2) * x.toTop;
+      return [
+        [0, 3],
+        [d * 0.02, x.vOpen],
+        [d / 6, x.vOpen],
+        [d / 6 + 1, x.vMid],
+        [(2 * d) / 3, x.vMid],
+        [Math.min(d, (2 * d) / 3 + acc), x.spurt],
+        [d, x.spurt],
+      ];
+    };
+    const hpPts = (x) => x.curve.map(([m, hp]) => [m, hp / x.maxHp]);
+    let tl;
     if (cd) {
-      const phases = [
-        [0, d / 6, "Opening"],
-        [d / 6, (2 * d) / 3, "Middle"],
-        [(2 * d) / 3, d, "Final"],
-      ]
-        .map(
-          ([a, z, n]) =>
-            `<span class="tph" style="left:${X(a)}%;width:${X(z - a)}%">${n}</span>`,
-        )
-        .join("");
-      const segs = [
-        ...cd[5].map(
-          ([s0, len], i) =>
-            `<span class="tcor" style="left:${X(s0)}%;width:${X(len)}%" title="Corner ${i + 1}: ${s0}–${s0 + len}m"></span>`,
-        ),
-        ...cd[6].map(
-          ([s0, e]) =>
-            `<span class="tstr" style="left:${X(s0)}%;width:${X(e - s0)}%" title="Straight: ${s0}–${e}m"></span>`,
-        ),
-        ...cd[7].map(
-          ([s0, len, sl]) =>
-            `<span class="tslope ${sl > 0 ? "up" : "down"}" style="left:${X(s0)}%;width:${X(len)}%" title="${sl > 0 ? "Uphill" : "Downhill"} ${s0}–${s0 + len}m"></span>`,
-        ),
-      ].join("");
       const evo = evoOf(t);
-      const spots = b.sk
+      const skills = b.sk
         .map(([id0, , , ev]) => (ev && evo.get(id0) ? evo.get(id0) : id0))
         .map((id) => [id, skillSpot(id, d, cd)])
         .filter(([, m]) => m != null)
-        .sort((a, z) => a[1] - z[1]);
-      // skills no mesmo ponto: espalha para os lados antes de empilhar
-      const seen = new Map();
-      for (const sp of spots) {
-        const n = seen.get(sp[1]) || 0;
-        seen.set(sp[1], n + 1);
-        sp[1] = Math.min(
-          d,
-          sp[1] + (n % 2 ? -1 : 1) * Math.ceil(n / 2) * d * 0.028,
-        );
-      }
-      spots.sort((a, z) => a[1] - z[1]);
-      // empilha ícones que ficariam um em cima do outro
-      const lanes = [];
-      const icons = spots
-        .map(([id, m]) => {
-          let lane = lanes.findIndex((last) => m - last > d * 0.035);
-          if (lane < 0) lane = lanes.length;
-          lanes[lane] = m;
-          return `<span class="tsk ${skillMisfit(id, t) ? "misfit" : ""}" style="left:${X(m)}%;top:${lane * 26}px" title="${esc(skillName(id))} · ~${Math.round(m)}m">${skillIcon(id)}</span>`;
-        })
-        .join("");
-      const H = 80;
-      const pts = r.curve
-        .map(([m, hp]) => `${X(m)},${(H - (hp / r.maxHp) * H).toFixed(1)}`)
-        .join(" ");
-      const ptsO =
-        o &&
-        o.curve
-          .map(([m, hp]) => `${X(m)},${(H - (hp / o.maxHp) * H).toFixed(1)}`)
-          .join(" ");
-      tl = `<div class="label sub">Course</div>
-      <div class="tline">
-        <div class="tskills" style="height:${Math.max(1, lanes.length) * 26}px">${icons}</div>
-        <div class="tphases">${phases}</div>
-        <div class="ttrack">${segs}<span class="tspurt" style="left:${X((2 * d) / 3)}%"></span></div>
-        <svg class="thp" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-label="HP over the race">
-          <polyline points="0,0 ${pts}" fill="none" class="thpl"/>
-          ${ptsO ? `<polyline points="0,0 ${ptsO}" fill="none" class="thpo"/>` : ""}
-        </svg>
-        <div class="tscale"><span>0m</span><span>HP</span><span>${d}m</span></div>
-      </div>
-      <div class="tleg"><span class="lg cor"></span>Corner <span class="lg str"></span>Straight <span class="lg up"></span>Uphill <span class="lg down"></span>Downhill <span class="lg sp"></span>Spurt${o ? ' <span class="lg cmp"></span>Compared build' : ""}</div>`;
+        .map(([id, m]) => [
+          skillName(id),
+          m,
+          `${skillClass(id)} ${skillMisfit(id, t) ? "misfit" : ""}`,
+        ]);
+      tl = `<div class="label sub">Course</div>${courseChartHtml(cm, cd, {
+        speed: [
+          ...(o ? [{ pts: speedPts(o), cls: "cc-v2" }] : []),
+          { pts: speedPts(r), cls: "cc-v1" },
+        ],
+        hp: [
+          ...(o ? [{ pts: hpPts(o), cls: "cc-h2" }] : []),
+          { pts: hpPts(r), cls: "cc-h1" },
+        ],
+        skills,
+      })}
+      <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""} <span class="muted">· speed (m/s) on top, HP below · skill spots are estimates</span></div>`;
     } else
       tl = `<p class="muted">No course map for ${esc(cm.tr || "this track")} yet.</p>`;
     const grounds = ["Firm", "Good", "Soft", "Heavy"];

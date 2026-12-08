@@ -4774,3 +4774,270 @@ button.skill {
     display: none;
   }
 }
+
+/* gráfico da pista (estilo Umalator) */
+.cc {
+  display: grid;
+  gap: 2px;
+  padding: 8px 8px 4px 34px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 11px;
+}
+.cc-row {
+  position: relative;
+}
+.cc-top {
+  height: 150px;
+}
+.cc-top svg,
+.cc-hp svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cc-y {
+  position: absolute;
+  left: -30px;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+}
+.cc-y span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 10px;
+}
+.cc-elev {
+  fill: color-mix(in oklab, #9ccc3c 55%, transparent);
+}
+.cc-v1,
+.cc-v2,
+.cc-h1,
+.cc-h2 {
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.cc-v1 {
+  stroke: #2f6fd6;
+}
+.cc-v2 {
+  stroke: #d64545;
+}
+.cc-h1 {
+  stroke: #2f9e57;
+}
+.cc-h2 {
+  stroke: #d64545;
+  stroke-dasharray: 4 3;
+}
+.cc-hp {
+  height: 44px;
+  border-top: 1px dashed var(--line);
+}
+.cc-lab {
+  position: absolute;
+  left: -30px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+.cc-band {
+  height: 24px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--fg) 5%, transparent);
+}
+.cc-band > span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.cc-band b {
+  overflow: hidden;
+  padding: 0 4px;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+.cc-sl.up {
+  background: #e7c46a;
+}
+.cc-sl.down {
+  background: #5cc6b8;
+}
+.cc-st {
+  background: #c5ddf7;
+  color: #2b5b8f;
+}
+.cc-co {
+  background: #f8cfa8;
+  color: #9a5413;
+}
+.cc-ph.op {
+  background: #2fa36b;
+  color: #fff;
+}
+.cc-ph.mi {
+  background: #ece06a;
+  color: #6b6111;
+}
+.cc-ph.fi {
+  background: #d98ab8;
+  color: #fff;
+}
+.cc-ph.ls {
+  background: #c14f8a;
+  color: #fff;
+}
+.cc-pk {
+  width: 2px;
+  margin-left: -1px;
+  background: var(--fg);
+  opacity: 0.7;
+}
+.cc-secs {
+  height: 18px;
+}
+.cc-secs span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+  line-height: 18px;
+}
+.cc-skills {
+  margin-top: 2px;
+}
+.cc-sk {
+  position: absolute;
+  height: 20px;
+  padding: 0 5px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #4c84d9;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cc-sk.sk-gold {
+  background: #d9a024;
+}
+.cc-sk.sk-uniq {
+  background: #9b6cf0;
+}
+.cc-sk.sk-evo {
+  background: #d9579b;
+}
+.cc-sk.misfit {
+  opacity: 0.4;
+}
+.cc-x {
+  height: 16px;
+}
+.cc-x span {
+  position: absolute;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-size: 10px;
+}
+.cc-x span:first-child {
+  transform: none;
+}
+.cc-x span:last-child {
+  transform: translateX(-100%);
+}
+.lg.v1 {
+  background: #2f6fd6;
+}
+.lg.v2 {
+  background: #d64545;
+}
+
+/* página inicial do PvP */
+.covw {
+  display: grid;
+  gap: 14px;
+}
+.cofacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.cof {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.cof small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.cof b {
+  font-size: 15px;
+}
+.coimg {
+  margin: 0;
+}
+.coimg img {
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  border-radius: 10px;
+}
+.coimg figcaption {
+  margin-top: 4px;
+  font-size: 11px;
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .cc {
+    padding-left: 28px;
+  }
+  .cc-band b {
+    font-size: 10px;
+    padding: 0 2px;
+  }
+}
+.cc-plain .cc-top {
+  height: 60px;
+}
+@media (max-width: 560px) {
+  .cc-secs span {
+    font-size: 0;
+  }
+  .cc-secs span:nth-child(4n) {
+    font-size: 9px;
+  }
+  .cc-x span:nth-child(even):not(:last-child) {
+    display: none;
+  }
+  .cc-band {
+    height: 20px;
+  }
+  .cc-band b {
+    font-size: 9px;
+  }
+}
