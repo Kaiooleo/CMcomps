@@ -3954,3 +3954,44 @@ button.skill {
     height: 22px;
   }
 }
+.vpvfams {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 6px;
+}
+.vpvfam {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.vpvfam .av {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.vpvfam .av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vpvfam b {
+  font-size: 13px;
+}
+.vpvfam .sparks {
+  margin-top: 3px;
+}
+.vpvfam .spark {
+  font-size: 11px;
+}
+.vpvdeck {
+  flex-wrap: wrap;
+}
+.vpvwins {
+  margin: 0;
+  font-size: 13px;
+}

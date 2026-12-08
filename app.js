@@ -1827,7 +1827,14 @@
           ),
           // parent: também dá para escolher uma veteran sua (traz os avós e os sparks)
           isParent
-            ? { onPick: (v) => change(() => useVetAsParent(t, j, v)) }
+            ? {
+                onPick: (v) =>
+                  vetPreview(
+                    v,
+                    () => change(() => useVetAsParent(t, j, v)),
+                    "parent",
+                  ),
+              }
             : null,
         );
       }),
@@ -1931,7 +1938,7 @@
    * Ficha da veteran antes de ligar: status, aptidões, skills, sparks, pais e deck.
    * onLink(lineage): lineage = true também troca os pais e o deck pelos dela.
    */
-  function vetPreview(v, onLink) {
+  function vetPreview(v, onLink, mode = "ace") {
     let dlg = $("#vetpv");
     if (!dlg) {
       dlg = document.createElement("dialog");
@@ -1943,13 +1950,58 @@
       });
     }
     const style = L.VET_STYLES[v.style];
-    const own = v.fac.map(sparkChip).join("");
-    const par = [10, 11, 12, 20, 21, 22]
-      .map((pos) => v.par.find((p) => p.pos === pos))
-      .filter(Boolean)
+    const isAce = mode === "ace";
+    // como ace: valem os sparks dos pais e avós; como parent: os dela e os dos pais dela (que viram avós)
+    const keyKinds = (fac) =>
+      fac.filter((id) =>
+        ["blue", "pink", "green"].includes(L.factorKind(L.splitFactor(id).key)),
+      );
+    const famRow = (p, label, all) => {
+      const fac = all ? p.fac : keyKinds(p.fac);
+      const whites = p.fac.length - keyKinds(p.fac).length;
+      return `<div class="vpvfam ${p.pos % 10 ? "gp" : ""}"><span class="av">${charImg(p.n, true)}</span><div><b>${esc(p.n || "Unknown")}</b> <small class="muted">${label}</small>
+        <div class="sparks">${fac.map(sparkChip).join("")}${!all && whites ? `<span class="spark sp-skill">+${whites} white</span>` : ""}</div></div></div>`;
+    };
+    const byPos = (pos) => v.par.find((p) => p.pos === pos);
+    const fam = isAce
+      ? [
+          [10, "Parent 1"],
+          [11, "GP 1.1"],
+          [12, "GP 1.2"],
+          [20, "Parent 2"],
+          [21, "GP 2.1"],
+          [22, "GP 2.2"],
+        ]
+          .filter(([pos]) => byPos(pos))
+          .map(([pos, l]) => famRow(byPos(pos), l, false))
+          .join("")
+      : [
+          [10, "becomes a grandparent"],
+          [20, "becomes a grandparent"],
+        ]
+          .filter(([pos]) => byPos(pos))
+          .map(([pos, l]) => famRow(byPos(pos), l, true))
+          .join("");
+    // soma dos azuis e rosas que essa linhagem traz
+    const pool = isAce
+      ? v.par.flatMap((p) => p.fac)
+      : [
+          v.fac,
+          ...v.par
+            .filter((p) => p.pos === 10 || p.pos === 20)
+            .map((p) => p.fac),
+        ].flat();
+    const tot = new Map();
+    for (const id of pool) {
+      const { key, stars: st } = L.splitFactor(id);
+      const k = L.factorKind(key);
+      if (k === "blue" || k === "pink") tot.set(key, (tot.get(key) || 0) + st);
+    }
+    const totals = [...tot.entries()]
+      .sort((a, b) => a[0] - b[0])
       .map(
-        (p) =>
-          `<span class="vpvp ${p.pos % 10 ? "gp" : ""}" title="${esc(p.n || "Unknown")}"><span class="av">${charImg(p.n, true)}</span></span>`,
+        ([key, n]) =>
+          `<span class="spark sp-${L.factorKind(key)}">${esc(factorName(key))} <b>${n}★</b></span>`,
       )
       .join("");
     const deck = v.deck
@@ -1958,22 +2010,28 @@
         return `<span class="vpvd">${c ? cardImg(c.k) : ""}<small>${L.LB_LABELS[lb]}</small></span>`;
       })
       .join("");
+    const wins = (v.win || []).length;
     const lineage = v.par.length || v.deck.length;
+    const body = isAce
+      ? `${buildSummaryHtml(v.st, v.apt, v.sk)}
+        ${fam ? `<div class="label sub">Parents and grandparents</div>${totals ? `<div class="sparks">${totals}</div>` : ""}<div class="vpvfams">${fam}</div>` : ""}
+        ${deck ? `<div class="label sub">Deck</div><div class="vpvdeck">${deck}</div>` : ""}`
+      : `<div class="label sub">Sparks</div><div class="sparks own">${v.fac.map(sparkChip).join("") || '<span class="muted">No sparks.</span>'}</div>
+        ${totals ? `<div class="label sub">Blue and pink with its parents</div><div class="sparks">${totals}</div>` : ""}
+        ${fam ? `<div class="vpvfams">${fam}</div>` : ""}
+        ${wins ? `<p class="muted vpvwins">${wins} race wins (count for G1 affinity)</p>` : ""}`;
+    const acts = isAce
+      ? `${lineage ? '<button type="button" class="btn" data-pv="build">Link build only</button>' : ""}
+        <button type="button" class="btn primary" data-pv="all">${lineage ? "Link with parents and deck" : "Link"}</button>`
+      : '<button type="button" class="btn primary" data-pv="all">Use as parent</button>';
     dlg.innerHTML = `<div class="vpvhead">
         <span class="av">${charImg(vetTitle(v), true)}</span>
         <div><h2 id="vetpv-title">${esc(vetTitle(v))}${v.nick ? ` <small class="muted">· ${esc(v.nick)}</small>` : ""}</h2>
-        <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}<span class="muted">${esc(vetDate(v))}</span>${v.score ? `<span class="muted">Score ${v.score.toLocaleString("en")}</span>` : ""}</div></div>
+        <div class="meta"><span class="chip">${isAce ? "As ace" : "As parent"}</span>${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}<span class="muted">${esc(vetDate(v))}</span>${v.score ? `<span class="muted">Score ${v.score.toLocaleString("en")}</span>` : ""}</div></div>
         <button type="button" class="btn" data-pv="close" aria-label="Close">×</button>
       </div>
-      <div class="rvet vpvbody vpvscroll">${buildSummaryHtml(v.st, v.apt, v.sk)}
-        ${own ? `<div class="sparks">${own}</div>` : ""}
-        ${par || deck ? `<div class="vpvline">${par ? `<span class="vpvpar">${par}</span>` : ""}${deck ? `<span class="vpvdeck">${deck}</span>` : ""}</div>` : ""}
-      </div>
-      <div class="vpvact">
-        <button type="button" class="btn" data-pv="close">Cancel</button>
-        ${lineage ? '<button type="button" class="btn" data-pv="build">Link build only</button>' : ""}
-        <button type="button" class="btn primary" data-pv="all">${lineage ? "Link with parents and deck" : "Link"}</button>
-      </div>`;
+      <div class="rvet vpvbody vpvscroll">${body}</div>
+      <div class="vpvact"><button type="button" class="btn" data-pv="close">Cancel</button>${acts}</div>`;
     dlg.querySelectorAll("[data-pv]").forEach((b) =>
       b.addEventListener("click", () => {
         dlg.close();
