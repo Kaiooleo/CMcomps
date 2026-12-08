@@ -693,14 +693,48 @@
     if (!a || !b || a[4] !== b[4] || b[1] !== 1 || /×$/.test(b[0])) return null;
     return id + 1;
   }
+  /**
+   * Custo de uma skill da build. Como no jogo, uma dourada (ou ◎) comprada sem a
+   * branca antes já inclui o custo da branca (com a dica da branca: whiteHint).
+   */
+  function planSkillCost(plan, skills, [id, hint, whiteHint]) {
+    const s = skills[id];
+    if (!s || (s[1] >= 3 && s[1] <= 5)) return 0;
+    let cost = skillCost(s[3], hint, plan.fast);
+    const pre = skillPrereq(id, skills);
+    if (pre && !plan.sk.some(([x]) => x === pre))
+      cost += skillCost(skills[pre][3], whiteHint || 0, plan.fast);
+    return cost;
+  }
   /** Total de SP de uma build planejada (únicas da própria Uma não custam). */
   function planSp(plan, skills) {
     if (!plan) return 0;
-    return plan.sk.reduce((sum, [id, hint]) => {
-      const s = skills[id];
-      if (!s || (s[1] >= 3 && s[1] <= 5)) return sum;
-      return sum + skillCost(s[3], hint, plan.fast);
-    }, 0);
+    return plan.sk.reduce((sum, x) => sum + planSkillCost(plan, skills, x), 0);
+  }
+  /** Rank de um status (G … SS+), como na tela do jogo. */
+  const STAT_RANKS = [
+    [1300, "SS+"],
+    [1200, "SS"],
+    [1100, "S+"],
+    [1000, "S"],
+    [900, "A+"],
+    [800, "A"],
+    [700, "B+"],
+    [600, "B"],
+    [500, "C+"],
+    [400, "C"],
+    [350, "D+"],
+    [300, "D"],
+    [250, "E+"],
+    [200, "E"],
+    [150, "F+"],
+    [100, "F"],
+    [50, "G+"],
+    [0, "G"],
+  ];
+  function statRank(n) {
+    if (!(n > 0)) return "";
+    return STAT_RANKS.find(([min]) => n >= min)[1];
   }
   function normalizePlan(p) {
     if (!p || typeof p !== "object") return null;
@@ -713,7 +747,7 @@
       apt: fit(p.apt, 10, 0, (x) => int(x, 0, 8)),
       sk: (Array.isArray(p.sk) ? p.sk : [])
         .filter((x) => Array.isArray(x) && +x[0] > 0)
-        .map((x) => [Math.round(+x[0]), int(x[1], 0, 5)])
+        .map((x) => [Math.round(+x[0]), int(x[1], 0, 5), int(x[2], 0, 5)])
         .slice(0, 80),
       fast: !!p.fast,
     };
@@ -1116,6 +1150,8 @@
     skillCost,
     skillPrereq,
     planSp,
+    planSkillCost,
+    statRank,
     normalizePlan,
     APT_LETTERS,
     VET_STYLES,

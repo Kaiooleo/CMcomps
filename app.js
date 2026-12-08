@@ -766,6 +766,8 @@
     });
   }
 
+  /** Classe de cor de um rank ou aptidão (SS e S+ usam a cor do S). */
+  const rankClass = (r) => (r ? r[0] : "");
   /** Resumo de uma build: stats, aptidões e skills (veteran ou build planejada). */
   function buildSummaryHtml(st, apt, sk) {
     const aptl = (i) =>
@@ -780,7 +782,7 @@
           `<span class="skill ${skillClass(sid)}">${esc(skillName(sid))}${skillRarity(sid) >= 3 && skillRarity(sid) <= 5 && lv > 1 ? ` <small>Lv ${lv}</small>` : ""}</span>`,
       )
       .join("");
-    return `<div class="vstats">${st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="num">${x || "–"}</b></span>`).join("")}</div>
+    return `<div class="vstats">${st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="rk rk-${rankClass(L.statRank(x))}">${L.statRank(x)}</b><b class="num">${x || "–"}</b></span>`).join("")}</div>
       <div class="rapts">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(aptl).join("")}</div>
       <div class="skills">${skills || '<span class="muted">No skills.</span>'}</div>`;
   }
@@ -1983,18 +1985,20 @@
       fast: false,
     });
   }
-  function planRowHtml(plan, [id, hint]) {
-    const sk = SKILLS[id];
-    const cost = sk ? L.skillCost(sk[3], hint, plan.fast) : 0;
-    const full = sk ? sk[3] : 0;
-    // de qual dourada (ou ◎) da lista esta é o pré-requisito
-    const forGold = plan.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
+  const hintSel = (attr, id, hint) =>
+    `<select ${attr}="${id}" aria-label="Hint level">${HINT_LABELS.map((h, i) => `<option value="${i}" ${hint === i ? "selected" : ""}>${h}</option>`).join("")}</select>`;
+  function planRowHtml(plan, row) {
+    const [id, hint, whiteHint] = row;
+    const cost = L.planSkillCost(plan, SKILLS, row);
+    // dourada (ou ◎) sem a branca na lista: a branca vem dentro dela, como no jogo
+    const pre = L.skillPrereq(id, SKILLS);
+    const inner = pre && !plan.sk.some(([x]) => x === pre) ? pre : null;
     return `<li data-sk="${id}">
       <span class="skill ${skillClass(id)}">${esc(skillName(id))}</span>
-      ${forGold ? `<small class="muted pfor">needed for ${esc(skillName(forGold[0]))}</small>` : ""}
-      <select data-hint="${id}" aria-label="Hint level">${HINT_LABELS.map((h, i) => `<option value="${i}" ${hint === i ? "selected" : ""}>${h}</option>`).join("")}</select>
-      <b class="num spc" title="${cost < full ? `${full} SP without discount` : ""}">${cost}<small> SP</small></b>
+      ${hintSel("data-hint", id, hint)}
+      <b class="num spc">${cost}<small> SP</small></b>
       <button type="button" class="x" data-rmsk="${id}" aria-label="Remove ${esc(skillName(id))}">×</button>
+      ${inner ? `<span class="pfor"><small class="muted">includes ${esc(skillName(inner))}</small>${hintSel("data-whint", id, whiteHint || 0)}</span>` : ""}
     </li>`;
   }
   function uniqueRow(t) {
@@ -2026,13 +2030,13 @@
     const gold = p.sk.filter(([id]) => skillRarity(id) === 2).length;
     return `<div class="rvet rplan">
       <div class="label rvhead"><span>Build plan</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
-      <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}</small><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></label>`).join("")}</div>
+      <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}<b class="rk rk-${rankClass(L.statRank(p.st[i]))}" data-rk="${i}">${L.statRank(p.st[i])}</b></small><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></label>`).join("")}</div>
       <div class="papts">${apts}</div>
       <div class="pskhead">
         <div class="pq"><input type="search" id="plan-q" placeholder="Add a skill…" autocomplete="off" aria-label="Search skills"><ul class="pres" hidden></ul></div>
         <label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label>
       </div>
-      <ol class="pskills">${uniqueRow(t)}${p.sk.map((x) => planRowHtml(p, x)).join("") || '<li class="muted pnone">No skills yet. A gold skill brings its white version along.</li>'}</ol>
+      <ol class="pskills">${uniqueRow(t)}${p.sk.map((x) => planRowHtml(p, x)).join("") || '<li class="muted pnone">No skills yet.</li>'}</ol>
       <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span></div>
     </div>`;
   }
@@ -2050,7 +2054,11 @@
     box.querySelectorAll("[data-st]").forEach((inp) =>
       inp.addEventListener("input", () => {
         const n = parseInt(inp.value, 10);
-        p.st[+inp.dataset.st] = n > 0 ? Math.min(2000, n) : 0;
+        const i = +inp.dataset.st;
+        p.st[i] = n > 0 ? Math.min(2000, n) : 0;
+        const rk = box.querySelector(`[data-rk="${i}"]`);
+        rk.textContent = L.statRank(p.st[i]);
+        rk.className = `rk rk-${rankClass(L.statRank(p.st[i]))}`;
         persist();
       }),
     );
@@ -2072,6 +2080,13 @@
         redraw();
       }),
     );
+    box.querySelectorAll("[data-whint]").forEach((sel) =>
+      sel.addEventListener("change", () => {
+        const row = p.sk.find(([id]) => id === +sel.dataset.whint);
+        if (row) row[2] = +sel.value;
+        redraw();
+      }),
+    );
     box.querySelectorAll("[data-rmsk]").forEach((b) =>
       b.addEventListener("click", () => {
         const id = +b.dataset.rmsk;
@@ -2081,11 +2096,17 @@
     );
     const q = box.querySelector("#plan-q"),
       res = box.querySelector(".pres");
+    // branca já incluída numa dourada da lista: só volta se tirar a dourada
+    const blockedBy = (id) =>
+      p.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
     const add = (id) => {
+      if (blockedBy(id)) return;
+      // a dourada substitui a branca (que passa a vir dentro dela, com a mesma dica)
       const pre = L.skillPrereq(id, SKILLS);
-      // a dourada (ou o ◎) só pode ser comprada depois da branca: entra junto
-      if (pre && !p.sk.some(([x]) => x === pre)) p.sk.push([pre, 0]);
-      if (!p.sk.some(([x]) => x === id)) p.sk.push([id, 0]);
+      const white = pre && p.sk.find(([x]) => x === pre);
+      if (white) p.sk = p.sk.filter((x) => x !== white);
+      if (!p.sk.some(([x]) => x === id))
+        p.sk.push([id, 0, white ? white[1] : 0]);
       redraw(true);
     };
     q.addEventListener("input", () => {
@@ -2102,10 +2123,12 @@
         .slice(0, 10);
       res.innerHTML =
         hits
-          .map(
-            ([id, x]) =>
-              `<li><button type="button" class="skill ${skillClass(id)}" data-add="${id}">${esc(skillName(id))} <small class="muted">${x[3]} SP</small></button></li>`,
-          )
+          .map(([id, x]) => {
+            const g = blockedBy(id);
+            return g
+              ? `<li><button type="button" class="skill ${skillClass(id)}" disabled title="Remove ${esc(skillName(g[0]))} first">${esc(skillName(id))} <small class="muted">in ${esc(skillName(g[0]))}</small></button></li>`
+              : `<li><button type="button" class="skill ${skillClass(id)}" data-add="${id}">${esc(skillName(id))} <small class="muted">${x[3]} SP</small></button></li>`;
+          })
           .join("") || '<li class="muted">No skill found.</li>';
       res.hidden = false;
       res

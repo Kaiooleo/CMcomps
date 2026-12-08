@@ -744,4 +744,11 @@ test("custo de skills: dica, Fast Learner, pré-requisito e total da build", () 
     ],
   });
   assert.equal(L.planSp(plan, skills), 144 + 162);
+  // dourada sem a branca na lista: o custo da branca vem junto (com a dica dela)
+  const gold = L.normalizePlan({ sk: [[200331, 2, 1]] });
+  assert.equal(L.planSp(gold, skills), 144 + 162);
+  assert.equal(L.statRank(0), "");
+  assert.equal(L.statRank(599), "C+");
+  assert.equal(L.statRank(600), "B");
+  assert.equal(L.statRank(1200), "SS");
 });

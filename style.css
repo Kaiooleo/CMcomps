@@ -3211,14 +3211,61 @@ button.skill {
 .aptl small {
   color: var(--muted);
 }
+/* cores de aptidão e rank, como no jogo: S dourado, A laranja, B rosa… */
+:root {
+  --rk-S: #e8a400;
+  --rk-A: #f2711c;
+  --rk-B: #e8457a;
+  --rk-C: #4caf3e;
+  --rk-D: #2f96d8;
+  --rk-E: #9a5bd6;
+  --rk-F: #7d7fd0;
+  --rk-G: #8f969d;
+}
 .ap-S,
-.ap-A {
-  color: var(--gold);
+.rk-S {
+  color: var(--rk-S);
+}
+.ap-A,
+.rk-A {
+  color: var(--rk-A);
+}
+.ap-B,
+.rk-B {
+  color: var(--rk-B);
+}
+.ap-C,
+.rk-C {
+  color: var(--rk-C);
+}
+.ap-D,
+.rk-D {
+  color: var(--rk-D);
+}
+.ap-E,
+.rk-E {
+  color: var(--rk-E);
+}
+.ap-F,
+.rk-F {
+  color: var(--rk-F);
 }
 .ap-G,
-.ap-F,
-.ap-E {
-  color: var(--faint);
+.rk-G {
+  color: var(--rk-G);
+}
+.aptl b,
+.papt select,
+.rk {
+  font-weight: 800;
+  font-style: italic;
+}
+.rk {
+  margin-left: 6px;
+  font-size: 13px;
+}
+.vstats .rk {
+  margin: 0 4px 0 0;
 }
 .lsparks {
   margin-top: 12px;
@@ -3398,8 +3445,15 @@ button.skill {
 .pskills .pfor {
   grid-row: 2;
   grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding-left: 4px;
   font-size: 11px;
+}
+.pres .skill[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .pskills select {
   padding: 3px 4px;
