@@ -3755,3 +3755,30 @@ button.skill {
   margin: 10px 0 0;
   padding-left: 20px;
 }
+
+/* sub-abas de Competitions (Summary, PvP, torneio) */
+.subnav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-block: 0 8px;
+  scrollbar-width: none;
+}
+.subnav[hidden] {
+  display: none;
+}
+.subnav a {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+}
+.subnav a[aria-current="page"] {
+  border-color: var(--accent);
+  color: var(--fg);
+  background: color-mix(in oklab, var(--accent) 18%, var(--surface));
+}

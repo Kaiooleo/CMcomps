@@ -257,11 +257,15 @@
   /* ---------- navegação ---------- */
   function setNav(tab) {
     $("#back").hidden = !/^#(cm|rank|uma|race|opt|vet)-/.test(location.hash);
-    for (const id of ["resumo", "cms", "tour", "vets"]) {
+    // aba principal: Competitions (Summary, PvP e torneio como sub-abas) ou Veterans
+    const top = tab === "vets" ? "vets" : "comp";
+    for (const id of ["comp", "vets", "resumo", "cms", "tour"]) {
       const a = $("#nav-" + id);
-      if (a) a.toggleAttribute("aria-current", id === tab);
+      if (a) a.removeAttribute("aria-current");
     }
-    $("#nav-" + tab).setAttribute("aria-current", "page");
+    $("#nav-" + top).setAttribute("aria-current", "page");
+    if (top === "comp") $("#nav-" + tab).setAttribute("aria-current", "page");
+    $("#subnav").hidden = top !== "comp";
   }
   function route() {
     const h = location.hash.slice(1);
