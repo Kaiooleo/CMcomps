@@ -27,13 +27,15 @@ function tileHtml(c) {
 function viewList() {
   setNav("cms");
   const q = listQuery.toLowerCase();
-  // o PvP atual primeiro, depois do mais novo para o mais antigo; os que ainda não valem por último
+  // o PvP atual primeiro, depois do mais novo para o mais antigo; os que ainda não valem por último, do mais próximo ao mais distante
   const rank = { current: 0, past: 1, future: 2 };
   const rows = CAT.cms
     .map((c, i) => [c, i])
     .sort(
       ([a, i], [z, j]) =>
-        (rank[phase(a.id)] ?? 1) - (rank[phase(z.id)] ?? 1) || j - i,
+        (rank[phase(a.id)] ?? 1) - (rank[phase(z.id)] ?? 1) ||
+        // passados: do mais novo ao mais antigo; futuros: do mais próximo ao mais distante
+        (phase(a.id) === "future" ? i - j : j - i),
     )
     .map(([c]) => c)
     .filter(
