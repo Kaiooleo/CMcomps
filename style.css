@@ -3995,3 +3995,71 @@ button.skill {
   margin: 0;
   font-size: 13px;
 }
+
+/* card da Uma: abas Build / Parents / Deck */
+.cbody {
+  min-width: 0;
+}
+.ctabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ctabs button {
+  padding: 8px 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ctabs button[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+}
+.ctab[hidden] {
+  display: none;
+}
+.ctab-par {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.ctab .rvet {
+  grid-column: auto;
+}
+.ctab .deck {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .ctab-par {
+    grid-template-columns: 1fr;
+  }
+  .ctab .deck {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .runner.big .rtop {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .runner.big .rname {
+    font-size: 18px;
+  }
+  .ctabs {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--surface);
+  }
+  .ctabs button {
+    flex: 1;
+    padding: 8px 4px;
+  }
+}

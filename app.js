@@ -64,6 +64,7 @@
   // a lista detalhada fica aberta/fechada entre uma tela e outra
   let rbOpen = false;
   let sparkEdit = false; // editor de sparks dos pais aberto
+  let cardTab = "build"; // aba aberta no card da Uma: build, parents ou deck
   function rbListHtml(t) {
     const r = deckRb(t);
     if (!r) return "";
@@ -1867,6 +1868,17 @@
         );
       }),
     );
+    card.querySelectorAll("[data-ctab]").forEach((b) =>
+      b.addEventListener("click", () => {
+        cardTab = b.dataset.ctab;
+        card
+          .querySelectorAll("[data-ctab]")
+          .forEach((x) => x.setAttribute("aria-selected", x === b));
+        card
+          .querySelectorAll(".ctab")
+          .forEach((x) => (x.hidden = x.dataset.tab !== cardTab));
+      }),
+    );
     card.addEventListener("click", (e) => {
       const btn = e.target.closest(".rb");
       if (!btn) return;
@@ -2487,14 +2499,38 @@
           <label>Races<span class="wins"><input name="r" type="number" min="1" inputmode="numeric" value="${t.r ?? ""}" placeholder="${total || ""}" aria-label="Races this Uma ran (empty = all ${total || "races of this PvP"})"></span></label>
           <div class="wrbox"><span class="label">WR</span><b class="num wrp">${umaWr(t, total)}</b></div>
         </div>${big && k >= L.TEAM_SIZE ? `<button type="button" class="btn rmuma" id="rm-uma">Remove this Uma</button>` : ""}</div></div>
-    <div class="lower">${big ? runnerVetHtml(t) : ""}
+    ${
+      big
+        ? `<div class="cbody"><div class="ctabs" role="tablist" aria-label="Uma sections">${[
+            ["build", "Build"],
+            ["parents", "Parents"],
+            ["deck", "Deck"],
+          ]
+            .map(
+              ([id, l]) =>
+                `<button type="button" role="tab" data-ctab="${id}" aria-selected="${cardTab === id}">${l}</button>`,
+            )
+            .join("")}</div>
+    <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${runnerVetHtml(t)}</div>
+    <div class="ctab ctab-par" data-tab="parents" ${cardTab === "parents" ? "" : "hidden"}>
+      <div><div class="tree">
+          ${parent(0)}${parent(3)}
+          ${parent(1)}${parent(2)}${parent(4)}${parent(5)}
+        </div>${lineageSparksHtml(t)}</div>
+      <div>${affinityHtml(t)}</div>
+    </div>
+    <div class="ctab" data-tab="deck" ${cardTab === "deck" ? "" : "hidden"}>
+      <div class="label deckhead"><span></span>${rbHtml(t)}</div><div class="deck">${deck}</div>${rbListHtml(t)}
+    </div></div>`
+        : `<div class="lower">
       <div><div class="label">Parents</div>
         <div class="tree">
           ${parent(0)}${parent(3)}
           ${parent(1)}${parent(2)}${parent(4)}${parent(5)}
-        </div>${big ? affinityHtml(t) + lineageSparksHtml(t) : ""}</div>
-      <div><div class="label deckhead"><span>Deck</span>${big ? rbHtml(t) : ""}</div><div class="deck">${deck}</div>${big ? rbListHtml(t) : ""}</div>
-    </div>
+        </div></div>
+      <div><div class="label deckhead"><span>Deck</span></div><div class="deck">${deck}</div></div>
+    </div>`
+    }
   </article>`;
   }
 
