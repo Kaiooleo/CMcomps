@@ -6181,6 +6181,45 @@
       se: sim.se,
     };
   }
+  /* ---------- "Use a PvP": pista e condições de um PvP ---------- */
+  const simPvps = () => CAT.cms.filter((c) => c.m && courseData(c));
+  /** O PvP com esta pista e estas condições (o atual primeiro, depois o mais perto dele). */
+  function pvpOfCourse(cm) {
+    const same = simPvps().filter(
+      (c) =>
+        courseData(c)[8] === cm.cid &&
+        groundOf(c) === cm.gr &&
+        c.we === cm.we &&
+        c.se === cm.se,
+    );
+    const cur = CAT.cms.findIndex((c) => c.id === CONF.cur);
+    const far = (c) => Math.abs(CAT.cms.indexOf(c) - cur);
+    return same.sort((a, b) => far(a) - far(b))[0] || null;
+  }
+  /**
+   * Botão com o PvP em uso e a lista: abre no Current PvP; os próximos ficam
+   * acima dele (o mais distante no topo) e os anteriores abaixo.
+   */
+  function pvpPickerHtml(cm) {
+    const on = pvpOfCourse(cm);
+    const row = (c) => {
+      const ph = phase(c.id);
+      return `<button type="button" role="option" data-pvp="${esc(c.id)}" class="${ph}" aria-selected="${on === c}"><b>${esc(c.id)}</b><span>${esc(`${c.tr} ${c.m}m · ${c.su} · ${distOf(c)}`)}</span><small>${cond(c)}</small>${ph === "current" ? '<span class="chip cur">Current</span>' : ""}</button>`;
+    };
+    const all = simPvps();
+    const next = all.filter((c) => phase(c.id) === "future").reverse();
+    const rest = all.filter((c) => phase(c.id) !== "future").reverse();
+    const head = (t) => `<div class="pvph">${t}</div>`;
+    return `<span class="pvpick"><button type="button" class="pvpick-b" aria-haspopup="listbox" aria-expanded="false">${on ? `<b>${esc(on.id)}</b>` : '<span class="muted">Choose…</span>'}</button><div class="pvpick-l" role="listbox" aria-label="PvPs" hidden>${next.length ? head("Upcoming") + next.map(row).join("") : ""}${head("Current and past")}${rest.map(row).join("")}</div></span>`;
+  }
+  // clicar fora fecha a lista de PvPs
+  document.addEventListener("click", (e) => {
+    const open = document.querySelector(".pvpick-l:not([hidden])");
+    if (open && !open.parentElement.contains(e.target)) {
+      open.hidden = true;
+      open.previousElementSibling.setAttribute("aria-expanded", "false");
+    }
+  });
   /** Leva a build de uma Uma (PvP ou campeonato) e a pista dela para o Simulator. */
   function openInSim(t, b, cm) {
     loadSim();
@@ -6234,12 +6273,6 @@
     );
     const opt = (v, label, sel) =>
       `<option value="${esc(String(v))}" ${sel ? "selected" : ""}>${esc(label)}</option>`;
-    const fromPvp = CAT.cms
-      .filter((c) => c.m && courseData(c))
-      .slice()
-      .reverse()
-      .map((c) => opt(c.id, `${c.id} · ${courseLine(c)}`, false))
-      .join("");
     const { vets, pvps } = simSources();
     // no celular, pista e build já montadas começam fechadas (o resultado sobe na tela)
     const filled = !!(t.n && t.plan && t.plan.st.some(Boolean));
@@ -6284,7 +6317,7 @@
           cm.se,
           "Season",
         )}</label>
-        <label>Use a PvP <select data-sim="from"><option value="">—</option>${fromPvp}</select></label>
+        <div class="simfrom"><span class="lbl">Use a PvP</span>${pvpPickerHtml(cm)}</div>
       </div>
       <div class="meta simchips">${[
         cm.tr,
@@ -6333,6 +6366,61 @@
       saveSim();
       viewSim();
     };
+    // "Use a PvP": abre a lista no Current PvP; escolher troca pista e condições
+    const pick = root.querySelector(".pvpick");
+    if (pick) {
+      const btn = pick.querySelector(".pvpick-b");
+      const list = pick.querySelector(".pvpick-l");
+      const close = () => {
+        list.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+      };
+      btn.addEventListener("click", () => {
+        if (!list.hidden) return close();
+        list.hidden = false;
+        btn.setAttribute("aria-expanded", "true");
+        // não passar da borda da tela (celular)
+        list.style.left = "0px";
+        const over =
+          list.getBoundingClientRect().right - (window.innerWidth - 12);
+        if (over > 0) list.style.left = `${-over}px`;
+        const at =
+          list.querySelector('[aria-selected="true"]') ||
+          list.querySelector(".current") ||
+          list.querySelector("[data-pvp]");
+        if (at) {
+          // o atual no topo (com o título do grupo), os próximos para cima
+          const h = at.previousElementSibling;
+          list.scrollTop =
+            (h && h.classList.contains("pvph") ? h : at).offsetTop - 6;
+          at.focus();
+        }
+      });
+      list.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-pvp]");
+        if (!b) return;
+        const c = CM_BY_ID.get(b.dataset.pvp);
+        const cdx = c && courseData(c);
+        if (!cdx) return;
+        sim.cid = cdx[8];
+        sim.gr = groundOf(c) || sim.gr;
+        sim.we = c.we || sim.we;
+        sim.se = c.se || sim.se;
+        redo();
+      });
+      list.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          close();
+          btn.focus();
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const items = [...list.querySelectorAll("[data-pvp]")];
+          const i = items.indexOf(document.activeElement);
+          const n = items[i + (e.key === "ArrowDown" ? 1 : -1)];
+          if (n) n.focus();
+        }
+      });
+    }
     // abas: Skills & Stats / Simulator (troca sem redesenhar a página)
     root.addEventListener("click", (e) => {
       const b = e.target.closest("[data-stab]");
@@ -6356,16 +6444,7 @@
         if (c) sim.cid = c[8];
       } else if (k === "cid") sim.cid = +el.value;
       else if (k === "gr" || k === "we" || k === "se") sim[k] = el.value;
-      else if (k === "from") {
-        const c = CM_BY_ID.get(el.value);
-        const cdx = c && courseData(c);
-        if (cdx) {
-          sim.cid = cdx[8];
-          sim.gr = c.gr || sim.gr;
-          sim.we = c.we || sim.we;
-          sim.se = c.se || sim.se;
-        }
-      } else if (k === "st") sim.t.st = el.value;
+      else if (k === "st") sim.t.st = el.value;
       else if (k === "load") {
         const [kind, a, b] = el.value.split(":");
         if (kind === "v") {
