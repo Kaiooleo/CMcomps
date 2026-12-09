@@ -159,27 +159,6 @@ function courseChartHtml(cm, cd, opt = {}) {
       : "";
   };
   // grupos de skills, um por build (cada um numa cor só, a mesma da linha de velocidade)
-  // ponto na linha de velocidade onde cada skill começa (na cor da build)
-  const vAt = (pts, m) => {
-    const j = pts.findIndex(([pm]) => pm >= m);
-    if (j < 0) return pts[pts.length - 1][1];
-    if (j === 0) return pts[0][1];
-    const [m0, v0] = pts[j - 1],
-      [m1, v1] = pts[j];
-    return v0 + ((v1 - v0) * (m - m0)) / Math.max(1, m1 - m0);
-  };
-  const dots = (opt.groups || [])
-    .filter((g) => g.line && g.line.length)
-    .flatMap((g) =>
-      g.items
-        // na largada a velocidade ainda está abaixo do eixo
-        .filter((k) => !k.idle && k.a > d * 0.04)
-        .map(
-          (k) =>
-            `<i class="cc-dot ${g.cls}" data-skid="${k.id}" style="left:${X(k.a)}%;top:${vy(vAt(g.line, k.a))}%"></i>`,
-        ),
-    )
-    .join("");
   const groups = (
     opt.groups || [
       { items: opt.skills || [], passives: opt.passives || [] },
@@ -219,7 +198,7 @@ function courseChartHtml(cm, cd, opt = {}) {
   });
   return `<div class="cc ${hasV ? "cc-race" : "cc-plain"}" data-d="${d}" ${series.length ? `data-series='${esc(JSON.stringify(series))}'` : ""}>
     <i class="cc-cur" hidden></i><div class="cc-tip" hidden></div>
-    ${hasV ? `<div class="cc-ov">${ticks.map((t) => t.replace("<span", '<i class="cc-gl"').replace(/>[^<]*<\/span>/, "></i>")).join("")}<div class="cc-hl" hidden><b></b></div></div>` : ""}
+    ${hasV ? `<div class="cc-ov"><div class="cc-hl" hidden><b></b></div></div>` : ""}
     <div class="cc-row cc-top">
       ${hasV ? `<div class="cc-y">${yTicks}</div>` : '<span class="cc-lab">Elev.</span>'}
       ${opt.hp ? `<div class="cc-y2">${hpTicks}</div>` : ""}
@@ -229,7 +208,7 @@ function courseChartHtml(cm, cd, opt = {}) {
         ${lines}
       </svg>
       ${opt.hp ? hpNotes : ""}
-      ${dots}
+
       ${inside ? `<div class="cc-bands">${bands}</div>` : ""}
     </div>
     ${inside ? "" : bands}
@@ -321,20 +300,7 @@ document.addEventListener("pointermove", (e) => {
     const hp = a[2] != null && b[2] != null ? a[2] + (b[2] - a[2]) * t : null;
     rows += `<div><span class="lg ${s.c.replace("cc-", "")}"></span>${v.toFixed(2)} m/s${hp != null ? ` · ${Math.max(0, Math.round(hp)).toLocaleString("en")} HP` : ""}</div>`;
   }
-  // skills ativas neste ponto (as instantâneas valem num raio de 1% da pista)
-  const act = [];
-  cc.querySelectorAll(".cc-grp .cc-sk:not(.idle)").forEach((b) => {
-    const a = +b.dataset.a,
-      z = +b.dataset.z;
-    const tol = b.classList.contains("tick") ? d * 0.01 : 0;
-    if (m >= a - tol && m <= Math.max(z, a) + tol) {
-      const g = b.closest(".cc-grp");
-      act.push(
-        `<div class="cc-tact"><span class="lg ${g.classList.contains("b2") ? "v2" : g.classList.contains("bd") ? "vd" : "v1"}"></span>${esc(b.textContent)}</div>`,
-      );
-    }
-  });
-  tip.innerHTML = `<b>${Math.round(m).toLocaleString("en")}m</b>${rows}${act.length ? `<div class="cc-tsk">${act.join("")}</div>` : ""}`;
+  tip.innerHTML = `<b>${Math.round(m).toLocaleString("en")}m</b>${rows}`;
   cur.hidden = tip.hidden = false;
   // a caixa fica do lado com mais espaço
   const right = x < c.width / 2;
@@ -374,9 +340,6 @@ function ccHighlight(cc, btn) {
       : `${a.toLocaleString("en")}m`;
   hl.hidden = false;
   bar.classList.add("hl-on");
-  cc.querySelectorAll(`.cc-dot[data-skid="${bar.dataset.skid}"]`).forEach((x) =>
-    x.classList.add("hl-on"),
-  );
 }
 const ccOf = (el) => {
   const rt = el.closest(".racetab, .tcmp");
