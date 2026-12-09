@@ -523,22 +523,24 @@ function bindRaceEvents(card, t, persist) {
       const cm = pickerPvp;
       const q = skPick.q;
       skPick.q = "";
-      openSkillPicker(t, {
-        pool: DEBUFFS || [],
-        label: debuffLabel,
-        add: (id) => setDebuffs(cm, [...debuffsOf(cm), id]),
-        remove: (id) =>
-          setDebuffs(
-            cm,
-            debuffsOf(cm).filter((x) => x !== id),
-          ),
-        blockedBy: () => null,
-        list: () => debuffsOf(cm).map((id) => [id]),
-        done: () => {
-          skPick.q = q;
-          refreshHp(card, t);
-        },
-      });
+      debuffPool().then((pool) =>
+        openSkillPicker(t, {
+          pool,
+          label: debuffLabel,
+          add: (id) => setDebuffs(cm, [...debuffsOf(cm), id]),
+          remove: (id) =>
+            setDebuffs(
+              cm,
+              debuffsOf(cm).filter((x) => x !== id),
+            ),
+          blockedBy: () => null,
+          list: () => debuffsOf(cm).map((id) => [id]),
+          done: () => {
+            skPick.q = q;
+            refreshHp(card, t);
+          },
+        }),
+      );
       return;
     }
     const dbrm = e.target.closest("[data-dbrm]");

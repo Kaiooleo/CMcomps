@@ -2536,22 +2536,24 @@
         const cm = pickerPvp;
         const q = skPick.q;
         skPick.q = "";
-        openSkillPicker(t, {
-          pool: DEBUFFS || [],
-          label: debuffLabel,
-          add: (id) => setDebuffs(cm, [...debuffsOf(cm), id]),
-          remove: (id) =>
-            setDebuffs(
-              cm,
-              debuffsOf(cm).filter((x) => x !== id),
-            ),
-          blockedBy: () => null,
-          list: () => debuffsOf(cm).map((id) => [id]),
-          done: () => {
-            skPick.q = q;
-            refreshHp(card, t);
-          },
-        });
+        debuffPool().then((pool) =>
+          openSkillPicker(t, {
+            pool,
+            label: debuffLabel,
+            add: (id) => setDebuffs(cm, [...debuffsOf(cm), id]),
+            remove: (id) =>
+              setDebuffs(
+                cm,
+                debuffsOf(cm).filter((x) => x !== id),
+              ),
+            blockedBy: () => null,
+            list: () => debuffsOf(cm).map((id) => [id]),
+            done: () => {
+              skPick.q = q;
+              refreshHp(card, t);
+            },
+          }),
+        );
         return;
       }
       const dbrm = e.target.closest("[data-dbrm]");
@@ -3132,6 +3134,78 @@
       sc.onload = sc.onerror = () => res();
       document.head.append(sc);
     }));
+  /* Simulações num Web Worker (raceworker.js), uma por vez, sem travar a tela. A fila dá
+     prioridade às corridas (o gráfico) sobre o ganho de cada skill; pedidos de ganho de uma
+     build que já mudou são descartados. Sem Worker, roda na própria página. */
+  let raceWorker = null;
+  let raceJob = null; // o que está rodando agora
+  const raceJobs = []; // { pri, fn, args, tag, res }
+  let raceJobId = 0;
+  let gainTag = ""; // build atual dos ganhos (os de outras builds saem da fila)
+  function raceCall(fn, args, pri = 2, tag = "") {
+    return new Promise((res) => {
+      raceJobs.push({ pri, fn, args, tag, res });
+      racePump();
+    });
+  }
+  function racePump() {
+    if (raceJob) return;
+    // descarta ganhos de builds antigas
+    for (let i = raceJobs.length; --i >= 0; )
+      if (raceJobs[i].tag && raceJobs[i].tag !== gainTag) {
+        raceJobs[i].res(undefined);
+        raceJobs.splice(i, 1);
+      }
+    if (!raceJobs.length) return;
+    let k = 0;
+    raceJobs.forEach((j, i) => {
+      if (j.pri > raceJobs[k].pri) k = i;
+    });
+    const job = (raceJob = raceJobs.splice(k, 1)[0]);
+    const done = (r) => {
+      raceJob = null;
+      job.res(r);
+      racePump();
+    };
+    if (!raceWorker && typeof window.Worker === "function") {
+      try {
+        raceWorker = new window.Worker("raceworker.js");
+        raceWorker.onmessage = (e) => {
+          const f = raceWorker._done;
+          raceWorker._done = null;
+          if (e.data.err) console.error(e.data.err);
+          if (f) f(e.data.err ? null : e.data.r);
+        };
+        raceWorker.onerror = (e) => {
+          console.error(e.message || e);
+          // sem Worker: o pedido volta para a fila e roda na própria página
+          const j = raceWorker && raceWorker._job;
+          raceWorker = false;
+          raceJob = null;
+          if (j) raceJobs.push(j);
+          racePump();
+        };
+      } catch {
+        raceWorker = false;
+      }
+    }
+    if (raceWorker) {
+      raceWorker._done = done;
+      raceWorker._job = job;
+      raceWorker.postMessage({ id: ++raceJobId, fn: job.fn, args: job.args });
+    } else
+      loadRaceEngine().then(() =>
+        setTimeout(() => {
+          let r = null;
+          try {
+            r = window.CMRace[job.fn](...job.args);
+          } catch (e) {
+            console.error(e);
+          }
+          done(r);
+        }, 0),
+      );
+  }
   // corridas por simulação (escolha da pessoa) e semente ("Rerun" sorteia outra)
   const RUN_OPTS = [200, 500, 1000, 2000];
   let raceRuns = 200;
@@ -3239,19 +3313,14 @@
       return null;
     }
     raceQueue.set(key, [redraw]);
-    loadRaceEngine().then(() =>
-      setTimeout(() => {
-        let r = { error: true };
-        try {
-          if (window.CMRace) r = window.CMRace.simulate(inp);
-        } catch (e) {
-          console.error(e);
-        }
-        raceCache.set(key, r);
+    // o motor também na página (efeitos e debuffs das skills): o resultado espera por ele
+    Promise.all([raceCall("simulate", [inp], 2), loadRaceEngine()]).then(
+      ([r]) => {
+        raceCache.set(key, r || { error: true });
         const fns = raceQueue.get(key) || [];
         raceQueue.delete(key);
         fns.forEach((f) => f());
-      }, 20),
+      },
     );
     return null;
   }
@@ -3323,47 +3392,40 @@
       ${alts}`;
   }
   const gainCache = new Map(); // entrada + skill → ganho em corpos
-  let gainBusy = false;
+  const gainPending = new Set(); // ganhos na fila
   /** Ganho de cada skill (corpos); calcula aos poucos, uma skill por vez, e redesenha. */
   function gainsOf(inp, redraw) {
     const n = Math.min(500, inp.samples / 2);
     // debuffs: "d:<id>" = quanto aquele custa; "d:*" = todos juntos
     const jobs = [
-      ...inp.skills.map((id) => [id, (R) => R.skillGain(inp, id, n)]),
+      ...inp.skills.map((id) => [id, "skillGain", [inp, id, n]]),
       ...(inp.debuffs || []).map((id) => [
         "d:" + id,
-        (R) => R.debuffGain(inp, id, n),
+        "debuffGain",
+        [inp, id, n],
       ]),
       ...((inp.debuffs || []).length > 1
-        ? [["d:*", (R) => R.debuffGain(inp, null, n)]]
+        ? [["d:*", "debuffGain", [inp, null, n]]]
         : []),
     ];
     const key = JSON.stringify(inp);
+    gainTag = key;
     const out = {};
     const todo = [];
-    for (const [id, fn] of jobs) {
+    for (const [id, fn, args] of jobs) {
       const k = key + "|" + id;
       if (gainCache.has(k)) out[id] = gainCache.get(k);
-      else todo.push([k, fn]);
+      else if (!gainPending.has(k)) todo.push([k, fn, args]);
     }
-    if (todo.length && !gainBusy && window.CMRace) {
-      gainBusy = true;
-      const step = () => {
-        const [k, fn] = todo.shift();
-        let g = null;
-        try {
-          g = fn(window.CMRace);
-        } catch (e) {
-          console.error(e);
-        }
+    for (const [k, fn, args] of todo) {
+      gainPending.add(k);
+      raceCall(fn, args, 1, key).then((g) => {
+        gainPending.delete(k);
+        if (g === undefined) return; // build mudou: descartado
         gainCache.set(k, g);
-        if (todo.length) setTimeout(step, 0);
-        else {
-          gainBusy = false;
-          redraw();
-        }
-      };
-      setTimeout(step, 30);
+        // redesenha quando os ganhos desta build acabam
+        if (![...gainPending].some((x) => x.startsWith(key + "|"))) redraw();
+      });
     }
     return out;
   }
@@ -3759,12 +3821,18 @@
     `${v > 0.005 ? "+" : v < -0.005 ? "−" : ""}${Math.abs(v).toFixed(2)}`;
   /** Simulator: debuffs de outras Umas que atingem esta (ativam pelas condições da pista e da fase). */
   let DEBUFFS = null;
+  /** Lista de debuffs para escolher (precisa do motor carregado). */
+  async function debuffPool() {
+    await loadRaceEngine();
+    DEBUFFS ||= window.CMRace
+      ? window.CMRace.debuffList()
+          .map(Number)
+          .filter((id) => SKILLS[id])
+          .sort((a, b) => skillName(a).localeCompare(skillName(b)))
+      : [];
+    return DEBUFFS;
+  }
   function debuffBarHtml(r, gains = {}) {
-    if (!window.CMRace) return "";
-    DEBUFFS ||= window.CMRace.debuffList()
-      .map(Number)
-      .filter((id) => SKILLS[id])
-      .sort((a, b) => skillName(a).localeCompare(skillName(b)));
     const on = debuffsOf(pickerPvp || {});
     const label = debuffLabel;
     const chips = on
