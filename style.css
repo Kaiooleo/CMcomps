@@ -6335,14 +6335,14 @@ button.cc-sk {
   color: #d9534f;
 }
 /* nomes curtos nas faixas da pista quando o gráfico é estreito */
-.cc-band .ls {
+.cc-band .lbs {
   display: none;
 }
 @media (max-width: 700px) {
-  .cc-band .lf {
+  .cc-band .lbf {
     display: none;
   }
-  .cc-band .ls {
+  .cc-band .lbs {
     display: inline;
   }
   .cc {
@@ -6433,5 +6433,16 @@ button.cc-sk {
   .racetab .rsktab button.skill {
     padding: 3px 6px;
     font-size: 12px;
+  }
+}
+@media (max-width: 700px) {
+  .cc-plain .cc-y {
+    display: none;
+  }
+  .cc.cc-plain {
+    padding-left: 6px;
+  }
+  .cc-plain .cc-ov {
+    left: 6px;
   }
 }

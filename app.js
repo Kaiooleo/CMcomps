@@ -2764,11 +2764,11 @@
     const segs = [
       ...cd[6].map(
         ([s0, e]) =>
-          `<span class="cc-st" style="left:${X(s0)}%;width:${W(s0, e)}%" title="Straight · ${s0}–${e}m"><b><span class="lf">Straight</span><span class="ls">Str</span></b></span>`,
+          `<span class="cc-st" style="left:${X(s0)}%;width:${W(s0, e)}%" title="Straight · ${s0}–${e}m"><b><span class="lbf">Straight</span><span class="lbs">Str</span></b></span>`,
       ),
       ...cd[5].map(
         ([s0, len], i) =>
-          `<span class="cc-co" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="Corner ${nums[i]} · ${s0}–${s0 + len}m"><b><span class="lf">Corner ${nums[i]}</span><span class="ls">C${nums[i]}</span></b></span>`,
+          `<span class="cc-co" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="Corner ${nums[i]} · ${s0}–${s0 + len}m"><b><span class="lbf">Corner ${nums[i]}</span><span class="lbs">C${nums[i]}</span></b></span>`,
       ),
     ].join("");
     const ph = [
@@ -2779,7 +2779,7 @@
     ]
       .map(
         ([a, z, n, c, sh]) =>
-          `<span class="cc-ph ${c}" style="left:${X(a)}%;width:${W(a, z)}%" title="${n} · ${Math.round(a)}–${Math.round(z)}m"><b><span class="lf">${n}</span><span class="ls">${sh}</span></b></span>`,
+          `<span class="cc-ph ${c}" style="left:${X(a)}%;width:${W(a, z)}%" title="${n} · ${Math.round(a)}–${Math.round(z)}m"><b><span class="lbf">${n}</span><span class="lbs">${sh}</span></b></span>`,
       )
       .join("");
     const secs = Array.from(
@@ -5922,7 +5922,6 @@
       <div class="ln muted">${courseLine(cm)} · ${cond(cm)}</div>
       </div>
     </section>
-    ${t.n && cd ? `<section class="panel simpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>` : ""}
     <section class="panel simpanel ${foldCls(buildOpen)}">
       ${foldHead("sim-build", "Build", buildSum, buildOpen)}
       <div class="foldb">
@@ -5934,6 +5933,13 @@
       ${t.n && t.plan ? planHtml(t) : ""}
       </div>
     </section>
+    ${
+      t.n && cd
+        ? `<section class="panel simpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>`
+        : cd
+          ? `<section class="panel simpanel simmap"><div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, cm.gr].filter(Boolean).join(" · "))}</span></div>${courseChartHtml(cm, cd)}</section>`
+          : ""
+    }
     </div>`;
     const root = $(".simroot");
     const redo = () => {

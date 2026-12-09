@@ -191,7 +191,6 @@ function viewSim() {
     <div class="ln muted">${courseLine(cm)} · ${cond(cm)}</div>
     </div>
   </section>
-  ${t.n && cd ? `<section class="panel simpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>` : ""}
   <section class="panel simpanel ${foldCls(buildOpen)}">
     ${foldHead("sim-build", "Build", buildSum, buildOpen)}
     <div class="foldb">
@@ -203,6 +202,13 @@ function viewSim() {
     ${t.n && t.plan ? planHtml(t) : ""}
     </div>
   </section>
+  ${
+    t.n && cd
+      ? `<section class="panel simpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>`
+      : cd
+        ? `<section class="panel simpanel simmap"><div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, cm.gr].filter(Boolean).join(" · "))}</span></div>${courseChartHtml(cm, cd)}</section>`
+        : ""
+  }
   </div>`;
   const root = $(".simroot");
   const redo = () => {
