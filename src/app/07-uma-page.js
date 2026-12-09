@@ -454,7 +454,7 @@ function runnerVetHtml(t) {
   if (!v)
     return `<div class="rvet empty">${t.vet ? '<span class="muted">The linked veteran was deleted.</span><button type="button" class="btn" data-vact="unlink">Unlink</button>' : ""}<button type="button" class="btn" data-vact="link">${t.vet ? "Link another" : "Link a veteran"}</button><button type="button" class="btn" data-vact="plan">Plan a build</button></div>`;
   return `<div class="rvet">
-    <div class="label rvhead"><span>Veteran${v.nick ? ` · ${esc(v.nick)}` : ""}</span><span><a class="btn" href="#vet-${esc(v.id)}">Open</a><button type="button" class="btn" data-vact="link">Change</button><button type="button" class="btn" data-vact="unlink">Unlink</button></span></div>
+    <div class="label rvhead"><span>Veteran${v.nick ? ` · ${esc(v.nick)}` : ""} ${vetRatingHtml(v)}</span><span><a class="btn" href="#vet-${esc(v.id)}">Open</a><button type="button" class="btn" data-vact="link">Change</button><button type="button" class="btn" data-vact="unlink">Unlink</button></span></div>
     ${buildSummaryHtml(v.st, v.apt, v.sk)}
   </div>`;
 }

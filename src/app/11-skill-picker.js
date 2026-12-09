@@ -472,14 +472,38 @@ const lowStarCard = (t) => {
   const u = uniqueOf(t);
   return !!u && u < 100000;
 };
+/** Rating de uma veteran: o do jogo (vem no arquivo importado) ou, sem ele, o calculado. */
+function vetRatingHtml(v) {
+  const u = v.sk.find(([id]) => id < 200000);
+  const r = L.rating(
+    v,
+    v.sk.filter(([id]) => id >= 200000).map(([id]) => id),
+    u ? [u[0], u[1] || 1] : null,
+    window.CM_GRADES || {},
+  );
+  const total = v.score || r.total;
+  return rateBadge(
+    total,
+    v.score
+      ? "Rating from the game"
+      : `Stats ${fmtN(r.stats)} · Skills ${fmtN(r.skills)} · Unique ${fmtN(r.unique)}`,
+  );
+}
+const fmtN = (x) => Math.round(x).toLocaleString("en");
+function rateBadge(total, title, extra = "") {
+  const k = L.rankOf(total);
+  return `<span class="prate" title="${esc(title)}"><small class="muted">Rating</small>${rankIcon(k.rank)}<b class="num">${fmtN(total)}</b>${k.next ? `<small class="muted">${fmtN(k.toNext)} to ${k.next}</small>` : ""}${extra}</span>`;
+}
 function ratingHtml(t, b) {
   const r = buildRating(t, b);
-  const k = L.rankOf(r.total);
-  const n = (x) => Math.round(x).toLocaleString("en");
   const stars = lowStarCard(t)
     ? `<select class="pstars" data-stars aria-label="Card stars" title="Card stars (the unique is worth more from 3★)"><option value="3">3★+</option><option value="2" ${t.stars === 2 ? "selected" : ""}>1–2★</option></select>`
     : "";
-  return `<span class="prate" title="Stats ${n(r.stats)} · Skills ${n(r.skills)} · Unique Lv ${ulvOf(t)}: ${n(r.unique)}"><small class="muted">Rating</small>${rankIcon(k.rank)}<b class="num">${n(r.total)}</b>${k.next ? `<small class="muted">${n(k.toNext)} to ${k.next}</small>` : ""}${stars}</span>`;
+  return rateBadge(
+    r.total,
+    `Stats ${fmtN(r.stats)} · Skills ${fmtN(r.skills)} · Unique Lv ${ulvOf(t)}: ${fmtN(r.unique)}`,
+    stars,
+  );
 }
 /** Liga os campos da build planejada (redesenha só o bloco dela). */
 function bindPlan(card, t, persist) {
