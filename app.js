@@ -4217,11 +4217,6 @@
     const p = t.plan;
     const evo = evoOf(t);
     const total = L.planSp(p, SKILLS);
-    // SP efetivo (como no Hakuraku): todas as skills pelo preço cheio, sem dicas nem Fast Learner
-    const full = L.planSp(
-      { ...p, fast: false, sk: p.sk.map(([id, , , e]) => [id, 0, 0, e]) },
-      SKILLS,
-    );
     // S … G com os ícones do jogo, e "–" (sem aptidão)
     const aptItems = [
       ...L.APT_LETTERS.slice(1)
@@ -4256,7 +4251,7 @@
         .join(
           "",
         )}<li class="padd"><button type="button" data-browse>+ Add skill</button></li></ol>
-      <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span class="psum"><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span><small class="muted" title="All skills at full price (no hints, no Fast Learner), whites inside golds included">Effective <b class="num">${full.toLocaleString("en")}</b> SP</small></span></div>
+      <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span></div>
     </div>`;
   }
   /** Liga os campos da build planejada (redesenha só o bloco dela). */
