@@ -261,7 +261,7 @@ function viewSim() {
       t.n && cd
         ? `<div class="ctab" data-tab="race">${raceTabHtml(t)}</div>`
         : cd
-          ? `<div class="simmap"><div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, cm.gr].filter(Boolean).join(" · "))}</span></div>${courseChartHtml(cm, cd)}${t.n ? "" : '<p class="muted">Choose an Uma in Skills &amp; Stats to simulate a race.</p>'}</div>`
+          ? `<div class="simmap"><div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted rccond">${[cm.se, cm.we, cm.gr].filter(Boolean).map(condHtml).join(" · ")}</span></div>${courseChartHtml(cm, cd)}${t.n ? "" : '<p class="muted">Choose an Uma in Skills &amp; Stats to simulate a race.</p>'}</div>`
           : ""
     }</div>
   </section>

@@ -126,17 +126,20 @@
   /** Clima e estação com o ícone do jogo (img/weather.webp, img/seasons.webp: 4 ícones em coluna). */
   const condIcon = (sprite, i, label) =>
     `<span class="condi"><i class="cimg" style="background-image:url(img/${sprite}.webp);background-position:0 ${(i * 100) / 3}%" aria-hidden="true"></i>${esc(label)}</span>`;
-  /** Chip da pista ou das condições; estação e clima ganham o ícone do jogo. */
-  function condChip(x) {
+  /** Estação ou clima com o ícone do jogo; o resto, só o texto. */
+  function condHtml(x) {
     const se = SEASONS.indexOf(x === "Fall" ? "Autumn" : x);
     const we = WEATHERS.indexOf(x);
-    const html =
-      se >= 0
-        ? condIcon("seasons", se, x)
-        : we >= 0
-          ? condIcon("weather", we, x)
-          : esc(x);
-    return `<span class="chip${se >= 0 || we >= 0 ? " cchip" : ""}">${html}</span>`;
+    return se >= 0
+      ? condIcon("seasons", se, x)
+      : we >= 0
+        ? condIcon("weather", we, x)
+        : esc(x);
+  }
+  /** Chip da pista ou das condições (estação e clima com o ícone). */
+  function condChip(x) {
+    const html = condHtml(x);
+    return `<span class="chip${html.startsWith("<") ? " cchip" : ""}">${html}</span>`;
   }
   const cond = (c) => [c.se, c.we, c.gr].filter(Boolean).map(esc).join(" · ");
   const isLoh = (id) => id.startsWith("LOH");
@@ -3978,7 +3981,7 @@
     const vr = view(r);
     // pista e condições logo acima do gráfico (como o título do Umalator)
     const gr = groundOf(cm);
-    const tl = `<div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, gr, `Mood ${L.MOODS[hpMood][0]}`].filter(Boolean).join(" · "))}</span><span class="muted">${esc(t.st || "Pace Chaser")}</span><span class="rchead">${o ? `<label class="rdiff"><input type="checkbox" data-rdiff ${raceDiff ? "checked" : ""}> Only differences</label>` : ""}<label>Race <select data-rview>${[
+    const tl = `<div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted rccond">${[cm.se, cm.we, gr, `Mood ${L.MOODS[hpMood][0]}`].filter(Boolean).map(condHtml).join(" · ")}</span><span class="muted">${esc(t.st || "Pace Chaser")}</span><span class="rchead">${o ? `<label class="rdiff"><input type="checkbox" data-rdiff ${raceDiff ? "checked" : ""}> Only differences</label>` : ""}<label>Race <select data-rview>${[
       ["typical", "Typical"],
       ["best", "Best"],
       ["worst", "Worst"],
@@ -6368,7 +6371,7 @@
         t.n && cd
           ? `<div class="ctab" data-tab="race">${raceTabHtml(t)}</div>`
           : cd
-            ? `<div class="simmap"><div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, cm.gr].filter(Boolean).join(" · "))}</span></div>${courseChartHtml(cm, cd)}${t.n ? "" : '<p class="muted">Choose an Uma in Skills &amp; Stats to simulate a race.</p>'}</div>`
+            ? `<div class="simmap"><div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted rccond">${[cm.se, cm.we, cm.gr].filter(Boolean).map(condHtml).join(" · ")}</span></div>${courseChartHtml(cm, cd)}${t.n ? "" : '<p class="muted">Choose an Uma in Skills &amp; Stats to simulate a race.</p>'}</div>`
             : ""
       }</div>
     </section>

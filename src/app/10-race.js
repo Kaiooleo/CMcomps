@@ -822,7 +822,7 @@ function raceTabHtml(t) {
   const vr = view(r);
   // pista e condições logo acima do gráfico (como o título do Umalator)
   const gr = groundOf(cm);
-  const tl = `<div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, gr, `Mood ${L.MOODS[hpMood][0]}`].filter(Boolean).join(" · "))}</span><span class="muted">${esc(t.st || "Pace Chaser")}</span><span class="rchead">${o ? `<label class="rdiff"><input type="checkbox" data-rdiff ${raceDiff ? "checked" : ""}> Only differences</label>` : ""}<label>Race <select data-rview>${[
+  const tl = `<div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted rccond">${[cm.se, cm.we, gr, `Mood ${L.MOODS[hpMood][0]}`].filter(Boolean).map(condHtml).join(" · ")}</span><span class="muted">${esc(t.st || "Pace Chaser")}</span><span class="rchead">${o ? `<label class="rdiff"><input type="checkbox" data-rdiff ${raceDiff ? "checked" : ""}> Only differences</label>` : ""}<label>Race <select data-rview>${[
     ["typical", "Typical"],
     ["best", "Best"],
     ["worst", "Worst"],

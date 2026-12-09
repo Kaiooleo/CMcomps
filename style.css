@@ -5990,6 +5990,7 @@ button.cc-sk {
 /* seta própria nos seletores maiores (a do sistema destoa no Windows) */
 .simrow select,
 .rhead select,
+.rchead select,
 .fields select,
 .vform select,
 .rdeb select,
@@ -6198,4 +6199,15 @@ button.cc-sk {
 .cchip .cimg {
   width: 16px;
   height: 16px;
+}
+/* condições no título do gráfico: ícone pequeno antes da estação e do clima */
+.rccond .condi {
+  display: inline;
+  color: inherit;
+}
+.rccond .cimg {
+  width: 15px;
+  height: 15px;
+  margin-right: 3px;
+  vertical-align: -3px;
 }
