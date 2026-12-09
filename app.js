@@ -2955,7 +2955,7 @@
       </div>
       ${
         cd
-          ? `<figure class="coimg"><a href="https://gametora.com/umamusume/racetracks/${esc(slug)}" target="_blank" rel="noopener"><img src="${COURSE_IMG(cd)}" alt="Map of ${esc(cm.tr)} ${d}m" loading="lazy" onerror="this.closest('figure').hidden=true"></a><figcaption class="muted">Course map: GameTora</figcaption></figure>
+          ? `<figure class="coimg"><a href="https://gametora.com/umamusume/racetracks/${esc(slug)}" target="_blank" rel="noopener"><img src="${COURSE_IMG(cd)}" alt="Map of ${esc(cm.tr)} ${d}m" loading="lazy" data-alt="https://media.gametora.com/umamusume/racetrack/simple/en/${cd[9]}/${cd[8]}.png" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.closest('figure').hidden=true"></a><figcaption class="muted">Course map: GameTora</figcaption></figure>
       ${courseChartHtml(cm, cd)}`
           : `<p class="muted">No course map for ${esc(cm.tr || "this track")} yet.</p>`
       }
