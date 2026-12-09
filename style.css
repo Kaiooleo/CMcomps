@@ -6305,3 +6305,133 @@ button.cc-sk {
     min-width: 50px;
   }
 }
+/* resumo da simulação (velocidade do spurt, HP, tempo) */
+.rsimsum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 2px 0 8px;
+}
+.rsimsum > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 13px;
+}
+.rsimsum > span > small:first-child {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rsimsum b {
+  font-size: 18px;
+}
+.rsimsum b.ok {
+  color: var(--ok, #2f9e57);
+}
+.rsimsum b.bad {
+  color: #d9534f;
+}
+/* nomes curtos nas faixas da pista quando o gráfico é estreito */
+.cc-band .ls {
+  display: none;
+}
+@media (max-width: 700px) {
+  .cc-band .lf {
+    display: none;
+  }
+  .cc-band .ls {
+    display: inline;
+  }
+  .cc {
+    padding: 6px 4px 4px 24px;
+  }
+  .cc:has(.cc-y2) {
+    padding-right: 28px;
+  }
+  .cc-y {
+    left: -22px;
+    width: 18px;
+  }
+  .cc-y span,
+  .cc-y2 span {
+    font-size: 10px;
+  }
+  .cc-y2 {
+    right: -28px;
+    width: 26px;
+  }
+  .cc-ov {
+    left: 24px;
+    right: 4px;
+  }
+  .cc:has(.cc-y2) .cc-ov {
+    right: 28px;
+  }
+  .cc.cc-race .cc-top {
+    height: 190px;
+  }
+  .cc-band {
+    height: 20px;
+  }
+  .cc-band b {
+    padding: 0 2px;
+    font-size: 10px;
+  }
+  .cc-hnote {
+    font-size: 10px;
+  }
+  .rctitle {
+    gap: 2px 8px;
+    margin-top: 10px;
+  }
+  .rctitle b {
+    font-size: 15px;
+  }
+  .rctitle span {
+    font-size: 12px;
+  }
+  .rctitle .rchead {
+    margin-left: 0;
+    width: 100%;
+  }
+  .rsimsum {
+    gap: 4px 14px;
+  }
+  .rsimsum b {
+    font-size: 16px;
+  }
+  /* controles da aba em duas colunas */
+  .rhead {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: center;
+  }
+  .rhead > label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+  }
+  .rhead > label select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .rhead > small {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 700px) {
+  .racetab .rsktab td,
+  .racetab .rsktab th {
+    font-size: 12px;
+  }
+  .racetab .rsktab button.skill {
+    padding: 3px 6px;
+    font-size: 12px;
+  }
+}

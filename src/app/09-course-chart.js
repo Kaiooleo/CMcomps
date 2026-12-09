@@ -101,22 +101,22 @@ function courseChartHtml(cm, cd, opt = {}) {
   const segs = [
     ...cd[6].map(
       ([s0, e]) =>
-        `<span class="cc-st" style="left:${X(s0)}%;width:${W(s0, e)}%" title="Straight · ${s0}–${e}m"><b>Straight</b></span>`,
+        `<span class="cc-st" style="left:${X(s0)}%;width:${W(s0, e)}%" title="Straight · ${s0}–${e}m"><b><span class="lf">Straight</span><span class="ls">Str</span></b></span>`,
     ),
     ...cd[5].map(
       ([s0, len], i) =>
-        `<span class="cc-co" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="Corner ${nums[i]} · ${s0}–${s0 + len}m"><b>Corner ${nums[i]}</b></span>`,
+        `<span class="cc-co" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="Corner ${nums[i]} · ${s0}–${s0 + len}m"><b><span class="lf">Corner ${nums[i]}</span><span class="ls">C${nums[i]}</span></b></span>`,
     ),
   ].join("");
   const ph = [
-    [0, d / 6, "Opening leg", "op"],
-    [d / 6, (2 * d) / 3, "Middle leg", "mi"],
-    [(2 * d) / 3, (5 * d) / 6, "Final leg", "fi"],
-    [(5 * d) / 6, d, "Last spurt", "ls"],
+    [0, d / 6, "Opening leg", "op", "Open"],
+    [d / 6, (2 * d) / 3, "Middle leg", "mi", "Middle"],
+    [(2 * d) / 3, (5 * d) / 6, "Final leg", "fi", "Final"],
+    [(5 * d) / 6, d, "Last spurt", "ls", "Spurt"],
   ]
     .map(
-      ([a, z, n, c]) =>
-        `<span class="cc-ph ${c}" style="left:${X(a)}%;width:${W(a, z)}%" title="${n} · ${Math.round(a)}–${Math.round(z)}m"><b>${n}</b></span>`,
+      ([a, z, n, c, sh]) =>
+        `<span class="cc-ph ${c}" style="left:${X(a)}%;width:${W(a, z)}%" title="${n} · ${Math.round(a)}–${Math.round(z)}m"><b><span class="lf">${n}</span><span class="ls">${sh}</span></b></span>`,
     )
     .join("");
   const secs = Array.from(

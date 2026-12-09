@@ -413,11 +413,8 @@ test("aba Race: simula a build, mostra as skills, compara com uma cópia e guard
   await page.keyboard.press("Escape");
   await page.click('[data-ctab="race"]');
   // 200 corridas com o motor do Umalator
-  await page.waitForSelector(".rstats", { timeout: 60000 });
-  assert.match(
-    await page.textContent(".rstats"),
-    /full spurt in \d+% of races/,
-  );
+  await page.waitForSelector(".rsimsum", { timeout: 60000 });
+  assert.match(await page.textContent(".rsimsum"), /full spurt \d+%/);
   await page.waitForSelector(".cc-box");
   // tabela de skills: a de End Closer nunca ativa num Pace Chaser
   await page.waitForFunction(
@@ -475,7 +472,7 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   await page.selectOption('[data-sim="we"]', "Rain");
   for (const [i, v] of [1300, 900, 1100, 600, 1000].entries())
     await page.fill(`[data-st="${i}"]`, String(v));
-  await page.waitForSelector(".simroot .rstats", { timeout: 60000 });
+  await page.waitForSelector(".simroot .rsimsum", { timeout: 60000 });
   assert.match(await page.textContent(".simroot .rctitle"), /Kyoto/);
   // debuff recebido: aparece na barra e no gráfico; Rerun e Runs refazem a simulação
   await page.click("[data-dbpick]");
@@ -488,9 +485,9 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   await page.waitForSelector(".rcmpL", { timeout: 60000 });
   await page.selectOption("[data-cmp]", "");
   await page.click("[data-rerun]");
-  await page.waitForSelector(".simroot .rstats", { timeout: 60000 });
+  await page.waitForSelector(".simroot .rsimsum", { timeout: 60000 });
   await page.selectOption("[data-runs]", "500");
-  await page.waitForSelector(".simroot .rstats", { timeout: 60000 });
+  await page.waitForSelector(".simroot .rsimsum", { timeout: 60000 });
   assert.equal(await page.inputValue("[data-runs]"), "500");
   // a última simulação fica guardada
   await page.reload();

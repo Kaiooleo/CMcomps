@@ -393,9 +393,6 @@ function raceTabHtml(t) {
     o = cmpOf(t, raceCopy);
   }
   if (o && o.error) o = null;
-  const card = (stat, i, main, sub, extra = "") =>
-    `<div class="rstat"><div class="rsh"><b class="rk">${rankHtml(b.st[i])}</b><span>${stat}</span><b class="num">${b.st[i] || "–"}</b></div>
-      <div class="rsv">${main}</div><small class="muted">${sub}</small>${extra}</div>`;
   const grounds = ["Firm", "Good", "Soft", "Heavy"];
   const head = `<div class="rhead">
       <label>Mood ${gameSelect(
@@ -450,19 +447,12 @@ function raceTabHtml(t) {
   const bal = Math.round(r.balance.median);
   const ok = bal >= 0;
   const full = Math.round(r.fullSpurt * 100);
-  const statsOpen = foldOpen("race-stats");
-  const stats = `<div class="${foldCls(statsOpen)} rfold">${foldHead(
-    "race-stats",
-    "Stats",
-    `full spurt ${full}% · ${ok ? "+" : ""}${bal} HP · ${fmtTime(r.time.median)}`,
-    statsOpen,
-  )}<div class="foldb"><div class="rstats">
-    ${card("Speed", 0, `<b class="num">${f.spurt}</b> m/s`, `last spurt speed · ${fmtTime(r.time.median)}`)}
-    ${card("Stamina", 1, `<b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> HP`, `full spurt in ${full}% of races · needs ${r.staminaFor[90].toLocaleString("en")} for 90%`, `<div class="hpbar ${full >= 90 ? "" : "short"}"><span style="width:${full}%"></span></div>`)}
-    ${card("Power", 2, `<b class="num">${r.toTop > 0 ? r.toTop.toFixed(1) : "–"}</b> s`, `to top speed in the spurt (${f.accel} m/s²)${r.charged ? " · Fully Charged" : ""}`)}
-    ${card("Guts", 3, `<b class="num">×${f.gutsCoef}</b>`, "HP use in the final leg")}
-    ${card("Wit", 4, `<b class="num">${f.skillChance}%</b>`, `skill activation · ${Math.round(r.rushed * 100)}% rushed`)}
-  </div></div></div>`;
+  // resumo: só o que importa (velocidade do spurt e HP); o resto aparece no gráfico
+  const stats = `<div class="rsimsum">
+    <span><small>Spurt speed</small><b class="num">${f.spurt}</b> m/s</span>
+    <span><small>HP left</small><b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> <small class="muted">full spurt ${full}% · ${r.staminaFor[90].toLocaleString("en")} Stamina for 90%</small></span>
+    <span><small>Time</small><b class="num">${fmtTime(r.time.median)}</b>${r.rushed >= 0.005 ? ` <small class="muted">${Math.round(r.rushed * 100)}% rushed</small>` : ""}</span>
+  </div>`;
   // gráfico: uma corrida típica (tempo mediano) e onde cada skill costuma ativar
   const view = (x) => x.races[raceView] || x.races.typical;
   const speedPts = (x) => view(x).curve.map(([m, , vv]) => [m, vv]);
@@ -636,7 +626,7 @@ function raceTabHtml(t) {
     )
     .join(
       "",
-    )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${courseChartHtml(
+    )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${stats}${courseChartHtml(
     cm,
     cd,
     {
@@ -661,7 +651,6 @@ function raceTabHtml(t) {
   return `<div class="racetab">
     ${head}
     ${copyEd}
-    ${stats}
     ${tl}
   </div>`;
 }

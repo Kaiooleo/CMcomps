@@ -2764,22 +2764,22 @@
     const segs = [
       ...cd[6].map(
         ([s0, e]) =>
-          `<span class="cc-st" style="left:${X(s0)}%;width:${W(s0, e)}%" title="Straight · ${s0}–${e}m"><b>Straight</b></span>`,
+          `<span class="cc-st" style="left:${X(s0)}%;width:${W(s0, e)}%" title="Straight · ${s0}–${e}m"><b><span class="lf">Straight</span><span class="ls">Str</span></b></span>`,
       ),
       ...cd[5].map(
         ([s0, len], i) =>
-          `<span class="cc-co" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="Corner ${nums[i]} · ${s0}–${s0 + len}m"><b>Corner ${nums[i]}</b></span>`,
+          `<span class="cc-co" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="Corner ${nums[i]} · ${s0}–${s0 + len}m"><b><span class="lf">Corner ${nums[i]}</span><span class="ls">C${nums[i]}</span></b></span>`,
       ),
     ].join("");
     const ph = [
-      [0, d / 6, "Opening leg", "op"],
-      [d / 6, (2 * d) / 3, "Middle leg", "mi"],
-      [(2 * d) / 3, (5 * d) / 6, "Final leg", "fi"],
-      [(5 * d) / 6, d, "Last spurt", "ls"],
+      [0, d / 6, "Opening leg", "op", "Open"],
+      [d / 6, (2 * d) / 3, "Middle leg", "mi", "Middle"],
+      [(2 * d) / 3, (5 * d) / 6, "Final leg", "fi", "Final"],
+      [(5 * d) / 6, d, "Last spurt", "ls", "Spurt"],
     ]
       .map(
-        ([a, z, n, c]) =>
-          `<span class="cc-ph ${c}" style="left:${X(a)}%;width:${W(a, z)}%" title="${n} · ${Math.round(a)}–${Math.round(z)}m"><b>${n}</b></span>`,
+        ([a, z, n, c, sh]) =>
+          `<span class="cc-ph ${c}" style="left:${X(a)}%;width:${W(a, z)}%" title="${n} · ${Math.round(a)}–${Math.round(z)}m"><b><span class="lf">${n}</span><span class="ls">${sh}</span></b></span>`,
       )
       .join("");
     const secs = Array.from(
@@ -3486,9 +3486,6 @@
       o = cmpOf(t, raceCopy);
     }
     if (o && o.error) o = null;
-    const card = (stat, i, main, sub, extra = "") =>
-      `<div class="rstat"><div class="rsh"><b class="rk">${rankHtml(b.st[i])}</b><span>${stat}</span><b class="num">${b.st[i] || "–"}</b></div>
-        <div class="rsv">${main}</div><small class="muted">${sub}</small>${extra}</div>`;
     const grounds = ["Firm", "Good", "Soft", "Heavy"];
     const head = `<div class="rhead">
         <label>Mood ${gameSelect(
@@ -3543,19 +3540,12 @@
     const bal = Math.round(r.balance.median);
     const ok = bal >= 0;
     const full = Math.round(r.fullSpurt * 100);
-    const statsOpen = foldOpen("race-stats");
-    const stats = `<div class="${foldCls(statsOpen)} rfold">${foldHead(
-      "race-stats",
-      "Stats",
-      `full spurt ${full}% · ${ok ? "+" : ""}${bal} HP · ${fmtTime(r.time.median)}`,
-      statsOpen,
-    )}<div class="foldb"><div class="rstats">
-      ${card("Speed", 0, `<b class="num">${f.spurt}</b> m/s`, `last spurt speed · ${fmtTime(r.time.median)}`)}
-      ${card("Stamina", 1, `<b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> HP`, `full spurt in ${full}% of races · needs ${r.staminaFor[90].toLocaleString("en")} for 90%`, `<div class="hpbar ${full >= 90 ? "" : "short"}"><span style="width:${full}%"></span></div>`)}
-      ${card("Power", 2, `<b class="num">${r.toTop > 0 ? r.toTop.toFixed(1) : "–"}</b> s`, `to top speed in the spurt (${f.accel} m/s²)${r.charged ? " · Fully Charged" : ""}`)}
-      ${card("Guts", 3, `<b class="num">×${f.gutsCoef}</b>`, "HP use in the final leg")}
-      ${card("Wit", 4, `<b class="num">${f.skillChance}%</b>`, `skill activation · ${Math.round(r.rushed * 100)}% rushed`)}
-    </div></div></div>`;
+    // resumo: só o que importa (velocidade do spurt e HP); o resto aparece no gráfico
+    const stats = `<div class="rsimsum">
+      <span><small>Spurt speed</small><b class="num">${f.spurt}</b> m/s</span>
+      <span><small>HP left</small><b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> <small class="muted">full spurt ${full}% · ${r.staminaFor[90].toLocaleString("en")} Stamina for 90%</small></span>
+      <span><small>Time</small><b class="num">${fmtTime(r.time.median)}</b>${r.rushed >= 0.005 ? ` <small class="muted">${Math.round(r.rushed * 100)}% rushed</small>` : ""}</span>
+    </div>`;
     // gráfico: uma corrida típica (tempo mediano) e onde cada skill costuma ativar
     const view = (x) => x.races[raceView] || x.races.typical;
     const speedPts = (x) => view(x).curve.map(([m, , vv]) => [m, vv]);
@@ -3729,7 +3719,7 @@
       )
       .join(
         "",
-      )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${courseChartHtml(
+      )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${stats}${courseChartHtml(
       cm,
       cd,
       {
@@ -3754,7 +3744,6 @@
     return `<div class="racetab">
       ${head}
       ${copyEd}
-      ${stats}
       ${tl}
     </div>`;
   }
