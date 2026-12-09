@@ -197,7 +197,19 @@ function viewSim() {
       )}</label>
       <label>Use a PvP <select data-sim="from"><option value="">—</option>${fromPvp}</select></label>
     </div>
-    <div class="ln muted">${courseLine(cm)} · ${cond(cm)}</div>
+    <div class="meta simchips">${[
+      cm.tr,
+      `${cm.m}m`,
+      cm.su,
+      distOf(cm),
+      cm.dir,
+      cm.se,
+      cm.we,
+      cm.gr,
+    ]
+      .filter(Boolean)
+      .map((x) => `<span class="chip">${esc(x)}</span>`)
+      .join("")}</div>
     </div>
   </section>
   <section class="panel simpanel simtabs">

@@ -2947,7 +2947,7 @@ select[name="st"] option {
   min-width: 0;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--fg);
   font: inherit;
@@ -6627,4 +6627,43 @@ button.cc-sk {
 .simrow select[class*="st-"] {
   color: var(--st);
   font-weight: 600;
+}
+/* mesma seta em todos os seletores com imagem (mood, clima, estação) */
+.gsel-b::after {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a93a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat;
+}
+.rhead .gsel-b {
+  gap: 6px;
+  padding-right: 9px;
+}
+/* Simulator: botão da Uma igual aos outros botões; espaço antes do plano */
+.simuma {
+  border-radius: 999px;
+}
+.simpanel .stab[data-stabp="build"] > .simrow {
+  margin-bottom: 12px;
+}
+.simchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+/* abas da Uma no celular: numa linha só */
+@media (max-width: 560px) {
+  .ctabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ctabs button {
+    flex: 1 1 auto;
+    padding: 8px 4px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
 }
