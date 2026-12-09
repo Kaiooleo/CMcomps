@@ -6453,3 +6453,76 @@ button.cc-sk {
 .simmap > p {
   margin-top: 10px;
 }
+/* skills para comprar */
+.rfind-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 8px;
+}
+.rfprog {
+  flex: 1 1 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.rfprog span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.rfind td.pos {
+  color: var(--ok, #2f9e57);
+  font-weight: 700;
+}
+.rcmore {
+  gap: 5px;
+  font-size: 12px;
+}
+.rcmore .lg,
+.rcmp th .lg {
+  display: inline-block;
+  width: 10px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 2px;
+}
+.lg.c2 {
+  background: #d99a1c;
+}
+.lg.c3 {
+  background: #8b5cf6;
+}
+.rfind .nw {
+  white-space: nowrap;
+}
+.rcmpw {
+  overflow-x: auto;
+}
+.rcmp th {
+  white-space: nowrap;
+}
+.rcmore {
+  white-space: nowrap;
+  max-width: 100%;
+}
+.rcmn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+}
+.rfold .foldb {
+  overflow-x: auto;
+}
+@media (max-width: 560px) {
+  .rfind td:nth-child(2),
+  .rfind th:nth-child(2) {
+    display: none;
+  }
+}
+.rfind [data-fadd] {
+  white-space: nowrap;
+}

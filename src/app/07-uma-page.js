@@ -483,8 +483,11 @@ function bindRaceEvents(card, t, persist) {
       }
     } else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
     else if (el.matches("[data-cmp]")) raceCmp = el.value;
+    else if (el.matches("[data-cmpadd]") && el.value)
+      raceCmpMore = [...raceCmpMore, el.value].slice(0, 2);
     else if (el.matches("[data-rview]")) raceView = el.value;
     else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
+    else if (el.matches("[data-fsort]")) finderSort = el.value;
     else if (el.matches("[data-cst]") && raceCopy)
       raceCopy.st[+el.dataset.cst] = Math.max(
         1,
@@ -511,6 +514,36 @@ function bindRaceEvents(card, t, persist) {
         box.dataset.id = skb.dataset.skid;
         if (!same) box.innerHTML = skillDetailHtml(+skb.dataset.skid);
       }
+      return;
+    }
+    const cmprm = e.target.closest("[data-cmprm]");
+    if (cmprm) {
+      raceCmpMore = raceCmpMore.filter((v) => v !== cmprm.dataset.cmprm);
+      refreshHp(card, t);
+      return;
+    }
+    // skills para comprar: testar, mostrar todas, pôr no plano
+    if (e.target.closest("[data-ffind]")) {
+      const inp = engineInput(t, buildOfT(t), pickerPvp);
+      if (inp) finderOn.add(JSON.stringify(inp));
+      refreshHp(card, t);
+      return;
+    }
+    if (e.target.closest("[data-fall]")) {
+      finderAll = !finderAll;
+      refreshHp(card, t);
+      return;
+    }
+    const fadd = e.target.closest("[data-fadd]");
+    if (fadd && t.plan) {
+      // a busca continua valendo para a build nova
+      const before = engineInput(t, buildOfT(t), pickerPvp);
+      planAddSkill(t.plan, +fadd.dataset.fadd);
+      persist();
+      const after = engineInput(t, buildOfT(t), pickerPvp);
+      if (before && after && finderOn.has(JSON.stringify(before)))
+        finderOn.add(JSON.stringify(after));
+      route();
       return;
     }
     if (e.target.closest("[data-rerun]")) {

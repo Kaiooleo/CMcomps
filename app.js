@@ -2496,8 +2496,11 @@
         }
       } else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
       else if (el.matches("[data-cmp]")) raceCmp = el.value;
+      else if (el.matches("[data-cmpadd]") && el.value)
+        raceCmpMore = [...raceCmpMore, el.value].slice(0, 2);
       else if (el.matches("[data-rview]")) raceView = el.value;
       else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
+      else if (el.matches("[data-fsort]")) finderSort = el.value;
       else if (el.matches("[data-cst]") && raceCopy)
         raceCopy.st[+el.dataset.cst] = Math.max(
           1,
@@ -2524,6 +2527,36 @@
           box.dataset.id = skb.dataset.skid;
           if (!same) box.innerHTML = skillDetailHtml(+skb.dataset.skid);
         }
+        return;
+      }
+      const cmprm = e.target.closest("[data-cmprm]");
+      if (cmprm) {
+        raceCmpMore = raceCmpMore.filter((v) => v !== cmprm.dataset.cmprm);
+        refreshHp(card, t);
+        return;
+      }
+      // skills para comprar: testar, mostrar todas, pôr no plano
+      if (e.target.closest("[data-ffind]")) {
+        const inp = engineInput(t, buildOfT(t), pickerPvp);
+        if (inp) finderOn.add(JSON.stringify(inp));
+        refreshHp(card, t);
+        return;
+      }
+      if (e.target.closest("[data-fall]")) {
+        finderAll = !finderAll;
+        refreshHp(card, t);
+        return;
+      }
+      const fadd = e.target.closest("[data-fadd]");
+      if (fadd && t.plan) {
+        // a busca continua valendo para a build nova
+        const before = engineInput(t, buildOfT(t), pickerPvp);
+        planAddSkill(t.plan, +fadd.dataset.fadd);
+        persist();
+        const after = engineInput(t, buildOfT(t), pickerPvp);
+        if (before && after && finderOn.has(JSON.stringify(before)))
+          finderOn.add(JSON.stringify(after));
+        route();
         return;
       }
       if (e.target.closest("[data-rerun]")) {
@@ -3099,6 +3132,7 @@
   /** Terreno da corrida: o do CM/campeonato/Simulator; só no LoH dá para escolher. */
   const groundOf = (cm) =>
     !cm.sim && isLoh(cm.id || "") ? raceGround || cm.gr || "Firm" : cm.gr;
+  let raceCmpMore = []; // outras builds no mesmo gráfico (até 2, além da comparada)
   let raceCmp = ""; // build com que comparar ("k:2" = Uma 3 do time, "v:id" = veteran, "p:plan", "c:copy")
   let raceCopy = null; // cópia editável da build ({ t, st, apt, sk }), só nesta sessão
   const buildOfT = (t) => {
@@ -3142,6 +3176,7 @@
   const raceJobs = []; // { pri, fn, args, tag, res }
   let raceJobId = 0;
   let gainTag = ""; // build atual dos ganhos (os de outras builds saem da fila)
+  let finderTag = ""; // idem, para a busca de skills para comprar
   function raceCall(fn, args, pri = 2, tag = "") {
     return new Promise((res) => {
       raceJobs.push({ pri, fn, args, tag, res });
@@ -3152,7 +3187,11 @@
     if (raceJob) return;
     // descarta ganhos de builds antigas
     for (let i = raceJobs.length; --i >= 0; )
-      if (raceJobs[i].tag && raceJobs[i].tag !== gainTag) {
+      if (
+        raceJobs[i].tag &&
+        raceJobs[i].tag !==
+          (raceJobs[i].tag.startsWith("f:") ? finderTag : gainTag)
+      ) {
         raceJobs[i].res(undefined);
         raceJobs.splice(i, 1);
       }
@@ -3503,12 +3542,25 @@
         ? [["x:nodeb", "This build without debuffs"]]
         : []),
       ...(planB ? [["p:plan", "Build plan"]] : []),
-      ...VETS.filter(
-        (v) =>
-          L.baseName(vetTitle(v)) === L.baseName(t.n || "") && v.id !== t.vet,
-      )
-        .slice(0, 30)
-        .map((v) => [`v:${v.id}`, `Veteran · ${vetTitle(v)} · ${vetDate(v)}`]),
+      ...(sim
+        ? (() => {
+            // Simulator: qualquer veteran ou build de PvP, cada uma com a sua Uma
+            const { vets, pvps } = simSources();
+            return [
+              ...vets.map(([v, l]) => [v, `Veteran · ${l}`]),
+              ...pvps.map(([v, l]) => [`s${v}`, l]),
+            ];
+          })()
+        : VETS.filter(
+            (v) =>
+              L.baseName(vetTitle(v)) === L.baseName(t.n || "") &&
+              v.id !== t.vet,
+          )
+            .slice(0, 30)
+            .map((v) => [
+              `v:${v.id}`,
+              `Veteran · ${vetTitle(v)} · ${vetDate(v)}`,
+            ])),
       ...team
         .map((x, k) => [x, k])
         .filter(([x]) => x !== t && x.n && buildOfT(x))
@@ -3523,15 +3575,65 @@
       oInp = ci;
       return ci && engineRun(ci, redraw);
     };
-    if (raceCmp.startsWith("k:")) {
-      const x = team[+raceCmp.slice(2)];
-      const ob = buildOfT(x);
-      if (ob) o = cmpOf(x, ob);
-    } else if (raceCmp.startsWith("v:")) {
-      const v = vetById(raceCmp.slice(2));
-      if (v) o = cmpOf(t, v);
-    } else if (raceCmp === "p:plan" && planB) o = cmpOf(t, planB);
-    else if (raceCmp === "x:nodeb" && inp && inp.debuffs) {
+    // quem corre na build v: [Uma, build]
+    const subjectOf = (v) => {
+      if (v.startsWith("k:")) {
+        const x = team[+v.slice(2)];
+        return [x, x && buildOfT(x)];
+      }
+      if (v.startsWith("v:")) {
+        const vt = vetById(v.slice(2));
+        if (!vt || !sim) return [t, vt];
+        return [simUma(vetTitle(vt), L.VET_STYLES[vt.style] || t.st, vt), vt];
+      }
+      if (v.startsWith("sk:")) {
+        const [, cid, k] = v.split(":");
+        const x = DATA[cid] && DATA[cid].team[+k];
+        return [x, x && buildOfT(x)];
+      }
+      if (v === "p:plan" && planB) return [t, planB];
+      return [null, null];
+    };
+    // nome curto para legenda e tabela
+    const shortOf = (v) => {
+      if (v.startsWith("v:")) {
+        const vt = vetById(v.slice(2));
+        return vt ? vetTitle(vt) : v;
+      }
+      const [x] = subjectOf(v);
+      return v === "p:plan" ? "Build plan" : (x && x.n) || v;
+    };
+    // as outras builds do gráfico (âmbar e roxo): só o resultado e o resumo
+    const extraOf = (v) => {
+      const [x, ob] = subjectOf(v);
+      if (v === "x:nodeb" && inp && inp.debuffs) {
+        const ci = { ...inp };
+        delete ci.debuffs;
+        return { r: engineRun(ci, redraw), f };
+      }
+      if (!x || !ob) return null;
+      const ci = engineInput(x, ob, cm);
+      return (
+        ci && { r: engineRun(ci, redraw), f: L.raceSim(raceInput(x, ob, cm)) }
+      );
+    };
+    raceCmpMore = raceCmpMore.filter(
+      (v) => v !== raceCmp && opts.some(([k]) => k === v),
+    );
+    const extras = raceCmp
+      ? raceCmpMore
+          .map((v) => {
+            const e = extraOf(v);
+            return e && e.r && !e.r.error
+              ? { ...e, v, label: shortOf(v) }
+              : null;
+          })
+          .filter(Boolean)
+      : [];
+    if (/^(k|v|sk|p):/.test(raceCmp)) {
+      const [x, ob] = subjectOf(raceCmp);
+      if (x && ob) o = cmpOf(x, ob);
+    } else if (raceCmp === "x:nodeb" && inp && inp.debuffs) {
       // a mesma build sem os debuffs: a diferença é o que eles custam
       of = f;
       oInp = { ...inp };
@@ -3548,6 +3650,9 @@
       o = cmpOf(t, raceCopy);
     }
     if (o && o.error) o = null;
+    const cmpName = /^(k|v|sk|p):/.test(raceCmp)
+      ? shortOf(raceCmp)
+      : "Compared";
     const grounds = ["Firm", "Good", "Soft", "Heavy"];
     const head = `<div class="rhead">
         <label>Mood ${gameSelect(
@@ -3559,6 +3664,34 @@
         ${!sim && isLoh(cm.id || "") ? `<label>Ground <select data-ground>${grounds.map((g) => `<option ${groundOf(cm) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>` : ""}
         <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
+        ${
+          raceCmp
+            ? raceCmpMore
+                .map(
+                  (v, i) =>
+                    `<span class="skill rcmore" title="${esc((opts.find(([k]) => k === v) || ["", v])[1])}"><span class="lg c${i + 2}"></span><span class="rcmn">${esc(shortOf(v))}</span><button type="button" class="x" data-cmprm="${esc(v)}" aria-label="Remove">×</button></span>`,
+                )
+                .join("") +
+              (raceCmpMore.length < 2 &&
+              opts.some(
+                ([k]) =>
+                  k !== "c:copy" && k !== raceCmp && !raceCmpMore.includes(k),
+              )
+                ? `<label>+ <select data-cmpadd aria-label="Also compare"><option value="">Also compare…</option>${opts
+                    .filter(
+                      ([k]) =>
+                        k !== "c:copy" &&
+                        k !== raceCmp &&
+                        !raceCmpMore.includes(k),
+                    )
+                    .map(
+                      ([v, l]) =>
+                        `<option value="${esc(v)}">${esc(l)}</option>`,
+                    )
+                    .join("")}</select></label>`
+                : "")
+            : ""
+        }
         ${inp && inp.skills.some((id) => skillKind(+id).lane) ? `<label title="Lane skills only give speed while moving sideways. Off: only the moves the simulator can see (Dodging Danger out and back in). On: as if always moving while the skill lasts (the most it can give).">Lane moves <select data-rlane><option value="" ${raceAssumeLane ? "" : "selected"}>Simulated</option><option value="1" ${raceAssumeLane ? "selected" : ""}>Always (max)</option></select></label>` : ""}
         <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <button type="button" class="btn sm" data-rerun title="Run again with new random races">↻ Rerun</button>
@@ -3579,19 +3712,76 @@
         sum += ((o.finish[i][0] - r.finish[i][0]) * r.finish[i][1]) / 2.5;
       const len = sum / n;
       const pctS = (x) => `${Math.round(x.fullSpurt * 100)}%`;
-      const row = (k, a, z) =>
-        `<tr><th>${k}</th><td class="num">${a}</td><td class="num">${z}</td></tr>`;
+      const lenVs = (x) => {
+        const m = Math.min(x.finish.length, r.finish.length);
+        let s2 = 0;
+        for (let i = 0; i < m; i++)
+          s2 += ((x.finish[i][0] - r.finish[i][0]) * r.finish[i][1]) / 2.5;
+        return s2 / m;
+      };
+      const xs = extras.filter((e) => e.r.finish);
+      const lenL = (v) =>
+        Math.abs(v) < 0.05
+          ? "same"
+          : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
+      const row = (k, a, z, more = []) =>
+        `<tr><th>${k}</th><td class="num">${a}</td><td class="num">${z}</td>${more.map((v) => `<td class="num">${v}</td>`).join("")}</tr>`;
       cmpBox = `<div class="rcmp">
         <p class="rcmpL ${len >= 0.05 ? "up" : len <= -0.05 ? "down" : ""}">${Math.abs(len) < 0.05 ? "Same finish" : `${len > 0 ? "This build" : "Compared"} finishes <b>${Math.abs(len).toFixed(2)}</b> lengths ahead`}</p>
-        <table><thead><tr><th></th><th><span class="lg v1"></span>This build</th><th><span class="lg v2"></span>Compared</th></tr></thead><tbody>
-          ${row("Time", fmtTime(r.time.median, 2), fmtTime(o.time.median, 2))}
-          ${row("Full spurt", pctS(r), pctS(o))}
-          ${row("HP left", Math.round(r.balance.median), Math.round(o.balance.median))}
-          ${row("Spurt speed", `${f.spurt} m/s`, `${of.spurt} m/s`)}
-          ${row("To top speed", `${r.toTop.toFixed(1)}s`, `${o.toTop.toFixed(1)}s`)}
-          ${row("Skill activation", `${f.skillChance}%`, `${of.skillChance}%`)}
-          ${row("Rushed", `${Math.round(r.rushed * 100)}%`, `${Math.round(o.rushed * 100)}%`)}
-        </tbody></table></div>`;
+        <div class="rcmpw"><table><thead><tr><th></th><th><span class="lg v1"></span>This build</th><th><span class="lg v2"></span>${esc(cmpName)}</th>${xs.map((e, i) => `<th><span class="lg c${i + 2}"></span>${esc(e.label)}</th>`).join("")}</tr></thead><tbody>
+          ${
+            xs.length
+              ? row(
+                  "Lengths vs this build",
+                  "",
+                  lenL(-len),
+                  xs.map((e) => lenL(-lenVs(e.r))),
+                )
+              : ""
+          }
+          ${row(
+            "Time",
+            fmtTime(r.time.median, 2),
+            fmtTime(o.time.median, 2),
+            xs.map((e) => fmtTime(e.r.time.median, 2)),
+          )}
+          ${row(
+            "Full spurt",
+            pctS(r),
+            pctS(o),
+            xs.map((e) => pctS(e.r)),
+          )}
+          ${row(
+            "HP left",
+            Math.round(r.balance.median),
+            Math.round(o.balance.median),
+            xs.map((e) => Math.round(e.r.balance.median)),
+          )}
+          ${row(
+            "Spurt speed",
+            `${f.spurt} m/s`,
+            `${of.spurt} m/s`,
+            xs.map((e) => `${e.f.spurt} m/s`),
+          )}
+          ${row(
+            "To top speed",
+            `${r.toTop.toFixed(1)}s`,
+            `${o.toTop.toFixed(1)}s`,
+            xs.map((e) => `${e.r.toTop.toFixed(1)}s`),
+          )}
+          ${row(
+            "Skill activation",
+            `${f.skillChance}%`,
+            `${of.skillChance}%`,
+            xs.map((e) => `${e.f.skillChance}%`),
+          )}
+          ${row(
+            "Rushed",
+            `${Math.round(r.rushed * 100)}%`,
+            `${Math.round(o.rushed * 100)}%`,
+            xs.map((e) => `${Math.round(e.r.rushed * 100)}%`),
+          )}
+        </tbody></table></div></div>`;
     }
     // editor da cópia: status e skills
     const copyEd =
@@ -3786,10 +3976,19 @@
       cd,
       {
         speed: [
+          ...extras.map((e, i) => ({
+            pts: speedPts(e.r),
+            cls: `cc-c${i + 2}`,
+          })),
           ...(o ? [{ pts: speedPts(o), cls: "cc-v2" }] : []),
           { pts: speedPts(r), cls: "cc-v1" },
         ],
         hp: [
+          ...extras.map((e, i) => ({
+            pts: hpPts(e.r),
+            cls: `cc-c${i + 2}h`,
+            max: e.r.maxHp,
+          })),
           ...(o ? [{ pts: hpPts(o), cls: "cc-h2", max: o.maxHp }] : []),
           { pts: hpPts(r), cls: "cc-h1", max: r.maxHp },
         ],
@@ -3798,10 +3997,11 @@
         inline: true,
       },
     )}
-      <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""}</div>
+      <div class="tleg"><span class="lg v1"></span>This build${o ? ` <span class="lg v2"></span>${esc(cmpName)}` : ""}${extras.map((e, i) => ` <span class="lg c${i + 2}"></span>${esc(e.label)}`).join("")}</div>
       <div class="rskinfo" hidden></div>
       ${cmpBox}
       ${skTable}
+      ${t.plan ? finderHtml(t, inp, redraw) : ""}
       <p class="rcredit muted">Race engine: <a href="https://alpha123.github.io/uma-tools/umalator-global/" target="_blank" rel="noopener">Umalator</a> (GPL-3.0)</p>`;
     return `<div class="racetab">
       ${head}
@@ -3856,6 +4056,93 @@
         ? `<small class="dbtot" title="All debuffs together (with vs without)">Total <b class="${all.mean < -0.005 ? "bad" : ""}">${lenTxt(all.mean)}</b> lengths</small>`
         : "";
     return `<div class="rdeb"><span class="label sub">Debuffs</span>${chips}${total}<button type="button" class="btn sm" data-dbpick>+ Add debuff</button></div>`;
+  }
+
+  /* ---------- Skills para comprar (como a "Skill table" do Umalator) ----------
+     Para a build e a pista atuais, testa cada skill que ela ainda não tem (brancas e
+     douradas que servem para o estilo, a distância e o piso) e ordena pelo ganho. */
+  const finderOn = new Set(); // builds em que a busca foi pedida
+  let finderSort = "len"; // len (corpos) ou sp (corpos por 100 SP)
+  let finderAll = false;
+  const FINDER_RUNS = 100;
+  function finderCandidates(t) {
+    const sk = t.plan.sk;
+    const have = new Set(sk.map(([x]) => x));
+    return SKILL_LIST.map(([id]) => id).filter((id) => {
+      const x = SKILLS[id];
+      if (!x || x[1] < 1 || x[1] > 2 || id >= 900000 || have.has(id))
+        return false;
+      if (!skillOk(id) || L.skillBlocker(id, sk, SKILLS)) return false;
+      // só as que o motor conhece
+      if (window.CMRace && !window.CMRace.skill(String(id))) return false;
+      return !(window.CM_SKILL_INFO && skillMisfit(id, t));
+    });
+  }
+  /** SP para comprar (sem dica): dourada inclui a branca que ainda não está no plano. */
+  function finderCost(t, id) {
+    const cost = (x) => (SKILLS[x] ? SKILLS[x][3] || 0 : 0);
+    const pre = L.skillPrereq(id, SKILLS);
+    return (
+      cost(id) + (pre && !t.plan.sk.some(([x]) => x === pre) ? cost(pre) : 0)
+    );
+  }
+  function finderHtml(t, inp, redraw) {
+    if (!inp) return "";
+    const key = JSON.stringify(inp);
+    const open = foldOpen("race-finder", true);
+    if (!finderOn.has(key))
+      return `<div class="${foldCls(open)} rfold">${foldHead("race-finder", "Skills to buy", "which skills add the most here", open)}<div class="foldb"><button type="button" class="btn" data-ffind>Test skills for this build</button></div></div>`;
+    finderTag = "f:" + key;
+    const cands = finderCandidates(t);
+    const res = [];
+    let pending = 0;
+    for (const id of cands) {
+      const k = "f|" + key + "|" + id;
+      if (gainCache.has(k)) {
+        const g = gainCache.get(k);
+        if (g) res.push([id, g.mean]);
+        continue;
+      }
+      pending++;
+      if (gainPending.has(k)) continue;
+      gainPending.add(k);
+      const withIt = { ...inp, skills: [...inp.skills, String(id)] };
+      raceCall(
+        "skillGain",
+        [withIt, String(id), FINDER_RUNS],
+        1,
+        finderTag,
+      ).then((g) => {
+        gainPending.delete(k);
+        if (g === undefined) return;
+        gainCache.set(k, g);
+        // redesenha de vez em quando enquanto testa (e no fim)
+        const left = [...gainPending].filter((x) =>
+          x.startsWith("f|" + key + "|"),
+        ).length;
+        if (left % 15 === 0) redraw();
+      });
+    }
+    const per = (id, v) => {
+      const c = finderCost(t, id);
+      return c ? (v / c) * 100 : 0;
+    };
+    res.sort((a, b) =>
+      finderSort === "sp" ? per(b[0], b[1]) - per(a[0], a[1]) : b[1] - a[1],
+    );
+    const shown = finderAll ? res : res.slice(0, 25);
+    const rows = shown
+      .map(([id, v]) => {
+        const c = finderCost(t, id);
+        return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td><td><button type="button" class="btn sm" data-fadd="${id}">+ Add</button></td></tr>`;
+      })
+      .join("");
+    const done = cands.length - pending;
+    return `<div class="${foldCls(open)} rfold">${foldHead("race-finder", "Skills to buy", pending ? `testing ${done}/${cands.length}…` : `${cands.length} skills tested`, open)}<div class="foldb">
+      <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<label>Sort <select data-fsort><option value="len" ${finderSort === "len" ? "selected" : ""}>Lengths</option><option value="sp" ${finderSort === "sp" ? "selected" : ""}>Lengths per 100 SP</option></select></label><small class="muted">${FINDER_RUNS * 2} races each · white and gold skills that fit this style, distance and surface</small></div>
+      ${rows ? `<table class="rsktab rfind"><thead><tr><th>Skill</th><th>SP</th><th>Lengths</th><th class="nw">/100 SP</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : ""}
+      ${res.length > 25 ? `<button type="button" class="btn sm" data-fall>${finderAll ? "Show top 25" : `Show all ${res.length}`}</button>` : ""}
+    </div></div>`;
   }
 
   /* ---------- tela de skills (busca com filtros, como a de cartas e parents) ---------- */
@@ -4386,17 +4673,7 @@
     // branca já incluída numa dourada da lista: só volta se tirar a dourada
     const blockedBy = (id) => L.skillBlocker(id, p.sk, SKILLS);
     const add = (id, evolve = false, quiet = false) => {
-      if (blockedBy(id)) return;
-      const had = p.sk.find(([x]) => x === id);
-      if (had && evolve) had[3] = 1;
-      // a dourada substitui a branca (que passa a vir dentro dela, com a mesma dica)
-      const pre = L.skillPrereq(id, SKILLS);
-      const white = pre && p.sk.find(([x]) => x === pre);
-      if (white) p.sk = p.sk.filter((x) => x !== white);
-      // a dourada também tira a ◎ feita sobre a mesma ○
-      p.sk = p.sk.filter(([x]) => !L.skillBlocker(x, [[id]], SKILLS));
-      if (!p.sk.some(([x]) => x === id))
-        p.sk.push([id, 0, white ? white[1] : 0, evolve ? 1 : 0]);
+      if (!planAddSkill(p, id, evolve)) return;
       if (!quiet) redraw();
     };
     box.querySelector("[data-browse]").addEventListener("click", () =>
@@ -4407,6 +4684,19 @@
         done: () => redraw(),
       }),
     );
+  }
+  /** Põe uma skill no plano (a dourada substitui a branca e tira a ◎ da mesma ○). */
+  function planAddSkill(p, id, evolve = false) {
+    if (L.skillBlocker(id, p.sk, SKILLS)) return false;
+    const had = p.sk.find(([x]) => x === id);
+    if (had && evolve) had[3] = 1;
+    const pre = L.skillPrereq(id, SKILLS);
+    const white = pre && p.sk.find(([x]) => x === pre);
+    if (white) p.sk = p.sk.filter((x) => x !== white);
+    p.sk = p.sk.filter(([x]) => !L.skillBlocker(x, [[id]], SKILLS));
+    if (!p.sk.some(([x]) => x === id))
+      p.sk.push([id, 0, white ? white[1] : 0, evolve ? 1 : 0]);
+    return true;
   }
   /** Soma dos sparks azuis e rosas dos pais e avós + únicos e brancos. */
   const BLUE_KEYS = [1, 2, 3, 4, 5];

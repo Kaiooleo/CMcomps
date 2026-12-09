@@ -526,17 +526,7 @@ function bindPlan(card, t, persist) {
   // branca já incluída numa dourada da lista: só volta se tirar a dourada
   const blockedBy = (id) => L.skillBlocker(id, p.sk, SKILLS);
   const add = (id, evolve = false, quiet = false) => {
-    if (blockedBy(id)) return;
-    const had = p.sk.find(([x]) => x === id);
-    if (had && evolve) had[3] = 1;
-    // a dourada substitui a branca (que passa a vir dentro dela, com a mesma dica)
-    const pre = L.skillPrereq(id, SKILLS);
-    const white = pre && p.sk.find(([x]) => x === pre);
-    if (white) p.sk = p.sk.filter((x) => x !== white);
-    // a dourada também tira a ◎ feita sobre a mesma ○
-    p.sk = p.sk.filter(([x]) => !L.skillBlocker(x, [[id]], SKILLS));
-    if (!p.sk.some(([x]) => x === id))
-      p.sk.push([id, 0, white ? white[1] : 0, evolve ? 1 : 0]);
+    if (!planAddSkill(p, id, evolve)) return;
     if (!quiet) redraw();
   };
   box.querySelector("[data-browse]").addEventListener("click", () =>
@@ -547,6 +537,19 @@ function bindPlan(card, t, persist) {
       done: () => redraw(),
     }),
   );
+}
+/** Põe uma skill no plano (a dourada substitui a branca e tira a ◎ da mesma ○). */
+function planAddSkill(p, id, evolve = false) {
+  if (L.skillBlocker(id, p.sk, SKILLS)) return false;
+  const had = p.sk.find(([x]) => x === id);
+  if (had && evolve) had[3] = 1;
+  const pre = L.skillPrereq(id, SKILLS);
+  const white = pre && p.sk.find(([x]) => x === pre);
+  if (white) p.sk = p.sk.filter((x) => x !== white);
+  p.sk = p.sk.filter(([x]) => !L.skillBlocker(x, [[id]], SKILLS));
+  if (!p.sk.some(([x]) => x === id))
+    p.sk.push([id, 0, white ? white[1] : 0, evolve ? 1 : 0]);
+  return true;
 }
 /** Soma dos sparks azuis e rosas dos pais e avós + únicos e brancos. */
 const BLUE_KEYS = [1, 2, 3, 4, 5];
