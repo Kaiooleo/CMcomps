@@ -744,10 +744,10 @@
     return plan.sk.reduce((sum, x) => sum + planSkillCost(plan, skills, x), 0);
   }
   /**
-   * SP efetivo, como no Hakuraku (hakuraku.moe, VeteranCard.tsx): preço cheio de cada skill
-   * (sem dicas nem Fast Learner) mais o da skill "par": dourada → a de id vizinho (…1 → +1,
-   * senão −1); branca terminada em 1 (◎) → a ○ seguinte, se também for branca. Única da
-   * própria Uma não conta; evoluída vale o mesmo que a skill de origem.
+   * SP efetivo, como no Hakuraku (hakuraku.moe): preço cheio de cada skill (sem dicas nem
+   * Fast Learner) mais o das skills de baixo: dourada …1 → a branca seguinte; dourada …3 →
+   * a ○ e a ◎ de antes; branca …1 (◎) → a ○ seguinte. Única da própria Uma não conta;
+   * evoluída vale o mesmo que a skill de origem. Conferido com 3 veteranas do Hakuraku.
    */
   function effectiveSp(plan, skills) {
     if (!plan) return 0;
@@ -756,8 +756,14 @@
       const s = skills[id];
       if (!s || (s[1] >= 3 && s[1] <= 5)) return sum;
       let up = 0;
-      if (s[1] === 2) up = cost(id % 10 === 1 ? id + 1 : id - 1);
-      else if (
+      if (s[1] === 2 && id % 10 === 1) up = cost(id + 1);
+      else if (s[1] === 2) {
+        // dourada feita sobre um par ○/◎ (id …3: ○ em −1, ◎ em −2): conta as duas
+        up = cost(id - 1);
+        const w = skills[id - 2];
+        if (w && w[1] === 1 && w[4] === s[4] && !/×$/.test(w[0]))
+          up += cost(id - 2);
+      } else if (
         s[1] === 1 &&
         id % 10 === 1 &&
         skills[id + 1] &&

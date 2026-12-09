@@ -778,3 +778,13 @@ test("SP efetivo como no Hakuraku (Narita Brian: 30 skills, 4.990)", () => {
   ];
   assert.equal(L.effectiveSp({ sk: ids.map((i) => [i, 0, 0, 0]) }, S), 4990);
 });
+
+test("SP efetivo: dourada sobre ○/◎ conta as duas (Oguri Cap: 4.620)", () => {
+  const S = global.window.CM_SKILLS;
+  const ids = [
+    200042, 200132, 200152, 200182, 200192, 200222, 200292, 200352, 200362,
+    200492, 200512, 200722, 201113, 201322, 201532, 201591, 201662, 201702,
+    201902, 202092, 202152, 202372, 202551, 210101, 210111, 210141, 210261,
+  ];
+  assert.equal(L.effectiveSp({ sk: ids.map((i) => [i, 0, 0, 0]) }, S), 4620);
+});
