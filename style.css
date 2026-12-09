@@ -6446,3 +6446,10 @@ button.cc-sk {
     left: 6px;
   }
 }
+/* Simulator: abas Skills & Stats / Simulator, como no card da Uma */
+.simtabs .ctabs {
+  margin-bottom: 12px;
+}
+.simmap > p {
+  margin-top: 10px;
+}

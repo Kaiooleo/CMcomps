@@ -126,6 +126,7 @@ function simSources() {
   }
   return { vets, pvps };
 }
+let simTab = "race"; // aba aberta no Simulator: build (Skills & Stats) ou race
 function viewSim() {
   setNav("sim");
   loadSim();
@@ -151,17 +152,6 @@ function viewSim() {
   // no celular, pista e build já montadas começam fechadas (o resultado sobe na tela)
   const filled = !!(t.n && t.plan && t.plan.st.some(Boolean));
   const courseOpen = foldOpen("sim-course", !(narrow() && filled));
-  const buildOpen = foldOpen("sim-build", !(narrow() && filled));
-  const buildSum = t.n
-    ? [
-        esc(t.n),
-        esc(t.st || ""),
-        t.plan && t.plan.st.some(Boolean) ? t.plan.st.join(" / ") : "",
-        t.plan ? `${t.plan.sk.length} skills` : "",
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : "No Uma yet";
   const group = (label, items) =>
     items.length
       ? `<optgroup label="${esc(label)}">${items.map(([v, l]) => opt(v, l, false)).join("")}</optgroup>`
@@ -191,9 +181,17 @@ function viewSim() {
     <div class="ln muted">${courseLine(cm)} · ${cond(cm)}</div>
     </div>
   </section>
-  <section class="panel simpanel ${foldCls(buildOpen)}">
-    ${foldHead("sim-build", "Build", buildSum, buildOpen)}
-    <div class="foldb">
+  <section class="panel simpanel simtabs">
+    <div class="ctabs" role="tablist" aria-label="Simulator sections">${[
+      ["build", "Skills & Stats"],
+      ["race", "Simulator"],
+    ]
+      .map(
+        ([id, l]) =>
+          `<button type="button" role="tab" data-stab="${id}" aria-selected="${simTab === id}">${l}</button>`,
+      )
+      .join("")}</div>
+    <div class="stab" data-stabp="build" ${simTab === "build" ? "" : "hidden"}>
     <div class="simrow">
       <button type="button" class="simuma" data-sim="uma">${t.n ? `<span class="av">${charImg(t.n)}</span><b>${esc(t.n)}</b>` : "<b>Choose an Uma</b>"}</button>
       <label>Style <select data-sim="st">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
@@ -201,20 +199,32 @@ function viewSim() {
     </div>
     ${t.n && t.plan ? planHtml(t) : ""}
     </div>
+    <div class="stab" data-stabp="race" ${simTab === "race" ? "" : "hidden"}>${
+      t.n && cd
+        ? `<div class="ctab" data-tab="race">${raceTabHtml(t)}</div>`
+        : cd
+          ? `<div class="simmap"><div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, cm.gr].filter(Boolean).join(" · "))}</span></div>${courseChartHtml(cm, cd)}${t.n ? "" : '<p class="muted">Choose an Uma in Skills &amp; Stats to simulate a race.</p>'}</div>`
+          : ""
+    }</div>
   </section>
-  ${
-    t.n && cd
-      ? `<section class="panel simpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>`
-      : cd
-        ? `<section class="panel simpanel simmap"><div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, cm.gr].filter(Boolean).join(" · "))}</span></div>${courseChartHtml(cm, cd)}</section>`
-        : ""
-  }
   </div>`;
   const root = $(".simroot");
   const redo = () => {
     saveSim();
     viewSim();
   };
+  // abas: Skills & Stats / Simulator (troca sem redesenhar a página)
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-stab]");
+    if (!b) return;
+    simTab = b.dataset.stab;
+    root
+      .querySelectorAll("[data-stab]")
+      .forEach((x) => x.setAttribute("aria-selected", x === b));
+    root
+      .querySelectorAll("[data-stabp]")
+      .forEach((x) => (x.hidden = x.dataset.stabp !== simTab));
+  });
   root.addEventListener("change", (e) => {
     const el = e.target.closest("[data-sim]");
     if (!el) return;

@@ -465,6 +465,9 @@ test("aba Race: simula a build, mostra as skills, compara com uma cópia e guard
 test("Simulator: qualquer pista e build, guarda a última e recebe a build de um PvP", async () => {
   const { context, page, errors } = await openPage();
   await page.goto(base + "#sim");
+  // sem Uma: o mapa da pista já aparece na aba Simulator
+  await page.waitForSelector(".simmap .cc");
+  await page.click('[data-stab="build"]');
   await page.click('[data-sim="uma"]');
   await page.fill("#pk-q", "Kitasan Black");
   await page.locator("#pk-list button").first().click();
@@ -472,6 +475,7 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   await page.selectOption('[data-sim="we"]', "Rain");
   for (const [i, v] of [1300, 900, 1100, 600, 1000].entries())
     await page.fill(`[data-st="${i}"]`, String(v));
+  await page.click('[data-stab="race"]');
   await page.waitForSelector(".simroot .rsimsum", { timeout: 60000 });
   assert.match(await page.textContent(".simroot .rctitle"), /Kyoto/);
   // debuff recebido: aparece na barra e no gráfico; Rerun e Runs refazem a simulação
@@ -491,7 +495,7 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   assert.equal(await page.inputValue("[data-runs]"), "500");
   // a última simulação fica guardada
   await page.reload();
-  await page.waitForSelector('[data-sim="uma"]');
+  await page.waitForSelector('[data-sim="uma"]', { state: "attached" });
   assert.match(await page.textContent('[data-sim="uma"]'), /Kitasan Black/);
   assert.equal(await page.inputValue('[data-sim="we"]'), "Rain");
   assert.equal(await page.locator(".rdeb .skill.deb").count(), 1);
