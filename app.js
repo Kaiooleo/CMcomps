@@ -664,6 +664,16 @@
   };
   const APT_NAMES =
     "Turf Dirt Sprint Mile Medium Long Front Pace Late End".split(" ");
+  /** Rating da build no topo do card resumido: o do jogo (veteran importada) ou o calculado. */
+  function cardRatingHtml(t) {
+    const v = t.vet && vetById(t.vet);
+    const b = v || t.plan;
+    if (!b || !(b.st.some(Boolean) || b.sk.length)) return "";
+    const rt = ratingTotal(t, b);
+    return rt
+      ? `<span class="crate"><span class="label">Rating</span>${rankIcon(L.rankOf(rt).rank)}<b class="num">${rt.toLocaleString("en")}</b></span>`
+      : "";
+  }
   function miniBuildHtml(t, course) {
     const v = t.vet && vetById(t.vet);
     const b = v ? v : t.plan;
@@ -683,12 +693,7 @@
           `<span class="mapt"><small>${APT_NAMES[i]}</small>${aptIcon(b.apt[i]) || "–"}</span>`,
       )
       .join("");
-    // rating da build: o do jogo (veteran importada) ou o calculado
-    const rt = ratingTotal(t, b);
-    const rate = rt
-      ? `<span class="mapt mrate" title="Rating"><small>Rating</small>${rankIcon(L.rankOf(rt).rank)}<b class="num">${rt.toLocaleString("en")}</b></span>`
-      : "";
-    return `<span class="label">Build</span><span class="mbuild"><span class="mstats">${b.st.map((x) => `<span>${rankHtml(x)}<b class="num">${x || "–"}</b></span>`).join("")}</span><span class="mapts">${apts}<small class="muted">${b.sk.length} skills</small>${rate}</span></span>`;
+    return `<span class="label">Build</span><span class="mbuild"><span class="mstats">${b.st.map((x) => `<span>${rankHtml(x)}<b class="num">${x || "–"}</b></span>`).join("")}</span><span class="mapts">${apts}<small class="muted">${b.sk.length} skills</small></span></span>`;
   }
 
   /** Card resumido de uma opção, no estilo da página do CM; clicar abre a build. */
@@ -711,6 +716,7 @@
       <b class="nm">${esc(t.n)}</b>
       <span class="tags"><span class="chip ${k === 0 ? "tpick" : "topt"}">${k === 0 ? "Chosen" : "Option"}</span>${t.st ? `<span class="chip ${stClass(t.st)}">${esc(t.st)}</span>` : ""}${clash ? `<span class="chip tclash">${esc(clash)}</span>` : ""}</span>
       <span class="wrbox"><span class="label">Race Bonus</span><b class="num">${rb ? rb.total + "%" : "–"}</b></span>
+      ${cardRatingHtml(t)}
     </span>
     <span class="minis">
       ${miniBuildHtml(t, RACE_BY_ID.get(id))}<span class="label">Parents</span>${parentsSummary(t.p)}
@@ -1702,6 +1708,7 @@
       <b class="nm">${esc(t.n)}</b>
       <span class="tags"><span class="chip ${t.ro === "Debuffer" ? "deb" : "ace"}">${esc(t.ro)}</span>${t.st ? `<span class="chip ${stClass(t.st)}">${esc(t.st)}</span>` : ""}</span>
       <span class="wrbox"><span class="label">WR</span><b class="num">${umaWr(t, total)}</b><small>${t.w != null ? `${t.w} / ${t.r || total || "?"} wins` : t.r ? `${t.r} races` : "no wins"}</small></span>
+      ${cardRatingHtml(t)}
     </span>
     <span class="minis">
       ${miniBuildHtml(t, CM_BY_ID.get(cmId))}<span class="label">Parents</span>${parentsSummary(t.p)}

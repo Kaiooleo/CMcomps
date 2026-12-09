@@ -6231,15 +6231,17 @@ button.cc-sk {
   width: 22px;
   height: 22px;
 }
-/* rating no card resumido: no fim da linha das aptidões */
-.umacard .mrate {
-  margin-left: auto;
-  gap: 3px;
+/* rating no topo do card resumido, embaixo do WR */
+.umacard .crate {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
 }
-.umacard .mrate small {
+.umacard .crate .label {
   margin-right: 2px;
-  color: var(--muted);
 }
-.umacard .mrate b {
-  font-size: 13px;
+.umacard .crate .rkimg {
+  width: 20px;
+  height: 20px;
 }

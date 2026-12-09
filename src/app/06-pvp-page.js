@@ -90,6 +90,7 @@ function umaCardHtml(cmId, t, k) {
     <b class="nm">${esc(t.n)}</b>
     <span class="tags"><span class="chip ${t.ro === "Debuffer" ? "deb" : "ace"}">${esc(t.ro)}</span>${t.st ? `<span class="chip ${stClass(t.st)}">${esc(t.st)}</span>` : ""}</span>
     <span class="wrbox"><span class="label">WR</span><b class="num">${umaWr(t, total)}</b><small>${t.w != null ? `${t.w} / ${t.r || total || "?"} wins` : t.r ? `${t.r} races` : "no wins"}</small></span>
+    ${cardRatingHtml(t)}
   </span>
   <span class="minis">
     ${miniBuildHtml(t, CM_BY_ID.get(cmId))}<span class="label">Parents</span>${parentsSummary(t.p)}
