@@ -6025,15 +6025,21 @@ button.cc-sk {
 .dbtot {
   color: var(--muted);
 }
-/* card da Uma: pais à esquerda, deck à direita (como antes) */
+/* card da Uma: pais à esquerda, deck à direita (como antes), mais enxuto */
 .pdgrid:not([hidden]) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 340px) minmax(0, 560px);
+  justify-content: space-between;
   gap: 24px;
   align-items: start;
 }
+.runner.big .pdgrid .tree {
+  gap: 8px 8px;
+  padding-top: 4px;
+}
 .pdgrid .deck {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
 }
 .pdgrid .affin,
 .pdgrid > div > :last-child:not(.tree) {
@@ -6041,8 +6047,21 @@ button.cc-sk {
 }
 @media (max-width: 900px) {
   .pdgrid:not([hidden]) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
+  .pdgrid .deck {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* aba Build mais enxuta */
+.runner.big .ctab[data-tab="build"] .rplan {
+  max-width: 860px;
+}
+.runner.big .ctab[data-tab="build"] .pstats input {
+  padding: 3px 8px;
+}
+.runner.big .ctab[data-tab="build"] .pskills li {
+  padding: 2px 6px;
 }
 /* seletor com os ícones do jogo */
 .gsel {

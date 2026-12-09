@@ -640,7 +640,7 @@ function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
       ? `<div class="cbody"><div class="ctabs" role="tablist" aria-label="Uma sections">${[
           ["pardeck", "Parents & Deck"],
           ["build", "Build"],
-          ...(pickerPvp && pickerPvp.m && t.n ? [["race", "Race"]] : []),
+          ...(pickerPvp && pickerPvp.m && t.n ? [["race", "Sim"]] : []),
         ]
           .map(
             ([id, l]) =>
