@@ -39,6 +39,7 @@ function loadSim() {
       sv && sv.t && sv.t.plan,
       {
         ulv: (sv && sv.t && sv.t.ulv) || null,
+        stars: (sv && sv.t && sv.t.stars) || null,
         p: (sv && sv.t && sv.t.p) || Array(6).fill(null),
         d: (sv && sv.t && sv.t.d) || Array(6).fill(null),
       },
@@ -59,6 +60,7 @@ function saveSim() {
           n: sim.t.n,
           st: sim.t.st,
           ulv: sim.t.ulv,
+          stars: sim.t.stars,
           plan: sim.t.plan,
           p: sim.t.p,
           d: sim.t.d,

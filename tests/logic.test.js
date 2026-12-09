@@ -788,3 +788,41 @@ test("SP efetivo: dourada sobre ○/◎ conta as duas (Oguri Cap: 4.620)", () =>
   ];
   assert.equal(L.effectiveSp({ sk: ids.map((i) => [i, 0, 0, 0]) }, S), 4620);
 });
+
+test("Rating: status, skills com aptidão, única e rank como no jogo", () => {
+  global.window = global.window || {};
+  require("../grades.js");
+  const G = global.window.CM_GRADES;
+  // valores de status conferidos com as tabelas do GameWith/BWIKI
+  const pts = {
+    50: 25,
+    100: 66,
+    228: 226,
+    392: 558,
+    629: 1233,
+    1029: 2786,
+    1192: 3787,
+    1200: 3841,
+    1500: 6773,
+    2000: 14280,
+    2500: 23905,
+  };
+  for (const [s, v] of Object.entries(pts))
+    assert.equal(L.statRating(+s), v, `stat ${s}`);
+  // uma veterana real (rank_score do jogo: 17121)
+  const b = {
+    st: [1075, 814, 801, 571, 753],
+    apt: [7, 8, 2, 7, 7, 6, 3, 7, 7, 5],
+  };
+  const sk = [
+    200042, 200132, 200172, 200292, 200352, 200461, 200491, 200592, 200732,
+    201112, 201392, 201591, 201611, 201662, 201702, 201902, 202022, 202152,
+    202452, 202472, 210011, 210042, 210052, 210072, 210101, 210111,
+  ];
+  assert.equal(L.rating(b, sk, [100141, 6], G).total, 17121);
+  // ranks: limites do jogo
+  assert.equal(L.rankOf(17121).rank, "S+");
+  assert.equal(L.rankOf(19599).rank, "SS+");
+  assert.equal(L.rankOf(23400).rank, "UG9");
+  assert.deepEqual(L.rankOf(23899), { rank: "UG9", next: "UF", toNext: 1 });
+});

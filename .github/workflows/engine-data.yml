@@ -30,6 +30,6 @@ jobs:
           if git diff --quiet; then echo "Nada mudou."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add engine/data raceengine.js
+          git add engine/data raceengine.js grades.js
           git commit -m "Dados do motor de corrida atualizados (Umalator Global)"
           git push

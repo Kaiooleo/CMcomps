@@ -1,7 +1,9 @@
-// Baixa os dados do motor de corrida (skills e pistas do Umalator Global) para engine/data/.
+// Baixa os dados do motor de corrida (skills e pistas do Umalator Global) para engine/data/
+// e os valores de rating das skills (grades.js).
 // Depois rode `npm run build:engine`. Usado pela atualização automática (.github/workflows/engine-data.yml).
 const fs = require("fs");
 const path = require("path");
+const { buildGrades } = require("./build-grades");
 
 const BASE =
   process.env.ENGINE_DATA_URL ||
@@ -53,6 +55,8 @@ const dir = path.join(__dirname, "..", "engine", "data");
       );
     }
   }
+  // valores de rating das skills (grades.js)
+  if (await buildGrades()) changed = true;
   if (!changed) console.log("Nada mudou.");
 })().catch((e) => {
   console.error(e.message);

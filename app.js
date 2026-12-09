@@ -4606,7 +4606,7 @@
     ).join("");
     const gold = p.sk.filter(([id]) => skillRarity(id) === 2).length;
     return `<div class="rvet rplan">
-      <div class="label rvhead"><span>Plan</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
+      <div class="label rvhead"><span>Plan ${ratingHtml(t, p)}</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
       <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}</small><span class="pin"><b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></span></label>`).join("")}</div>
       <div class="papts">${apts}</div>
       <div class="label">Skills</div>
@@ -4624,6 +4624,32 @@
         )}<li class="padd"><button type="button" data-browse>+ Add skill</button></li></ol>
       <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span class="psum"><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span><small class="muted" title="Like Hakuraku: every skill at full price (no hints, no Fast Learner), plus the white inside each gold">Effective <b class="num">${L.effectiveSp(p, SKILLS).toLocaleString("en")}</b> SP</small></span></div>
     </div>`;
+  }
+  /** Rating da build (評価点), do jeito que o jogo calcula no fim do treino. */
+  function buildRating(t, b) {
+    const evo = evoOf(t);
+    const ids = b.sk
+      .filter(([id]) => id >= 200000) // a única entra à parte, pelo nível
+      .map(([id, , , ev]) => (ev && evo.get(id)) || id);
+    let u = uniqueOf(t);
+    // carta de 1–2★: a única vale 120 por nível; despertada a 3★ ou mais vira a versão
+    // de 3★ (id + 90000), que vale 170
+    if (u && u < 100000 && t.stars !== 2) u += 90000;
+    return L.rating(b, ids, u ? [u, ulvOf(t)] : null, window.CM_GRADES || {});
+  }
+  /** A carta da Uma é de 1–2★ (a única muda de valor quando ela vai a 3★). */
+  const lowStarCard = (t) => {
+    const u = uniqueOf(t);
+    return !!u && u < 100000;
+  };
+  function ratingHtml(t, b) {
+    const r = buildRating(t, b);
+    const k = L.rankOf(r.total);
+    const n = (x) => Math.round(x).toLocaleString("en");
+    const stars = lowStarCard(t)
+      ? `<select class="pstars" data-stars aria-label="Card stars" title="Card stars (the unique is worth more from 3★)"><option value="3">3★+</option><option value="2" ${t.stars === 2 ? "selected" : ""}>1–2★</option></select>`
+      : "";
+    return `<span class="prate" title="Stats ${n(r.stats)} · Skills ${n(r.skills)} · Unique Lv ${ulvOf(t)}: ${n(r.unique)}"><small class="muted">Rating</small>${rankIcon(k.rank)}<b class="num">${n(r.total)}</b>${k.next ? `<small class="muted">${n(k.toNext)} to ${k.next}</small>` : ""}${stars}</span>`;
   }
   /** Liga os campos da build planejada (redesenha só o bloco dela). */
   function bindPlan(card, t, persist) {
@@ -4644,6 +4670,7 @@
         p.st[i] = n > 0 ? Math.min(2000, n) : 0;
         const rk = box.querySelector(`[data-rk="${i}"]`);
         rk.innerHTML = rankHtml(p.st[i]);
+        box.querySelector(".prate").outerHTML = ratingHtml(t, p);
         refreshHp(card, t);
         persist();
       }),
@@ -4651,10 +4678,16 @@
     box.querySelectorAll("[data-apt]").forEach((sel) =>
       sel.addEventListener("change", () => {
         p.apt[+sel.dataset.apt] = +sel.value;
+        box.querySelector(".prate").outerHTML = ratingHtml(t, p);
         refreshHp(card, t);
         persist();
       }),
     );
+    box.addEventListener("change", (e) => {
+      if (!e.target.matches("[data-stars]")) return;
+      t.stars = +e.target.value === 2 ? 2 : undefined;
+      redraw();
+    });
     box.querySelector("[data-fast]").addEventListener("change", (e) => {
       p.fast = e.target.checked;
       redraw();
@@ -6150,6 +6183,7 @@
         sv && sv.t && sv.t.plan,
         {
           ulv: (sv && sv.t && sv.t.ulv) || null,
+          stars: (sv && sv.t && sv.t.stars) || null,
           p: (sv && sv.t && sv.t.p) || Array(6).fill(null),
           d: (sv && sv.t && sv.t.d) || Array(6).fill(null),
         },
@@ -6170,6 +6204,7 @@
             n: sim.t.n,
             st: sim.t.st,
             ulv: sim.t.ulv,
+            stars: sim.t.stars,
             plan: sim.t.plan,
             p: sim.t.p,
             d: sim.t.d,

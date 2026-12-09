@@ -381,6 +381,7 @@
       pw: Array(SLOTS).fill(null), // selas de vitória de cada pai/avó (null = desconhecido)
       plan: null, // build planejada: { st, apt, sk: [[skill, dica, dica da branca, evoluída]], fast }
       ulv: null, // nível da única (1–6) usado na aba Race; null = padrão
+      stars: null, // 2 = carta de 1–2★ ainda não despertada (muda o rating da única)
     };
   }
 
@@ -473,6 +474,7 @@
           plan: normalizePlan(t.plan),
           ulv:
             Number.isInteger(t.ulv) && t.ulv >= 1 && t.ulv <= 6 ? t.ulv : null,
+          stars: t.stars === 2 ? 2 : null,
           pw: fit(t.pw, SLOTS, null, (x) =>
             Array.isArray(x)
               ? x
@@ -773,6 +775,132 @@
       return sum + cost(id) + up;
     }, 0);
   }
+  /* ---------- Rating (評価点) ---------- */
+  // Conferido com o rank_score do jogo em 246 veteranas (243 iguais; as 3 diferentes são
+  // antigas, de antes de uma skill mudar de dados). Valores de status batem com as tabelas do
+  // GameWith e do BWIKI ponto a ponto.
+  // Status: cada ponto vale uma taxa (em décimos) que sobe por faixas; a nota é a soma
+  // arredondada (meio para cima). Até 1199 faixas de 50, de 1201 a 1999 de 10, depois de 25.
+  const RATE_LOW = [
+    5, 8, 10, 13, 16, 18, 21, 24, 26, 28, 29, 30, 31, 33, 34, 35, 39, 41, 42,
+    43, 52, 55, 66, 68,
+  ];
+  const RATE_HIGH = [
+    79, 80, 81, 83, 84, 85, 86, 88, 89, 90, 92, 93, 94, 96, 97, 98, 100, 101,
+    102, 103, 105, 106, 107, 109, 110, 111, 113, 114, 115, 117, 118, 119, 121,
+    122, 123, 124, 126, 127, 128, 130, 131, 132, 134, 135, 136, 138, 139, 140,
+    141, 143, 144, 145, 147, 148, 149, 151, 152, 153, 155, 156, 157, 159, 160,
+    161, 162, 164, 165, 166, 168, 169, 170, 172, 173, 174, 176, 177, 178, 179,
+    181, 182,
+  ];
+  const pointRate = (j) =>
+    j < 1200
+      ? RATE_LOW[Math.floor(j / 50)]
+      : j === 1200
+        ? 68
+        : j < 2000
+          ? RATE_HIGH[Math.floor(j / 10) - 120]
+          : j === 2000
+            ? 182
+            : 183 + Math.floor((j - 2001) / 25);
+  const STAT_RATING = (() => {
+    const out = [0];
+    let raw = 0;
+    for (let j = 1; j <= 2500; j++) {
+      raw += pointRate(j);
+      out.push(Math.floor((raw + 5) / 10));
+    }
+    return out;
+  })();
+  const statRating = (v) =>
+    STAT_RATING[Math.max(0, Math.min(2500, Math.floor(+v || 0)))];
+  // Skills: o valor da skill × aptidão do estilo e/ou da distância a que ela é ligada
+  // (S/A ×1,1 · B/C ×0,9 · D–F ×0,8 · G ×0,7; com duas opções do mesmo tipo vale a melhor).
+  // Terreno não conta. Única: metade do valor × nível.
+  const APT_RATE = [1, 0.7, 0.8, 0.8, 0.8, 0.9, 0.9, 1.1, 1.1];
+  /**
+   * Rating de uma Uma.
+   * b: { st: [5 status], apt: [10 aptidões 1..8, ordem de APT_KEYS] }
+   * skills: ids das skills (já com a evolução no lugar da base); unique: [id, nível]
+   * grades: id → valor ou [valor, ...tags 101–104 (estilo) / 201–204 (distância)]
+   */
+  function rating(b, skills, unique, grades) {
+    const st = b.st.reduce((a, v) => a + statRating(v), 0);
+    let sk = 0;
+    for (const id of skills) {
+      const g = grades[id];
+      if (g == null) continue;
+      const [val, ...tags] = Array.isArray(g) ? g : [g];
+      let m = 1;
+      for (const [base, off] of [
+        [100, 6],
+        [200, 2],
+      ]) {
+        const ms = tags
+          .filter((x) => x > base && x <= base + 4)
+          .map((x) => APT_RATE[b.apt[off + x - base - 1] || 7]);
+        if (ms.length) m *= Math.max(...ms);
+      }
+      sk += Math.round(+(val * m).toFixed(6));
+    }
+    const ug = unique && grades[unique[0]];
+    const un = ug ? ((Array.isArray(ug) ? ug[0] : ug) / 2) * unique[1] : 0;
+    return { total: st + sk + un, stats: st, skills: sk, unique: un };
+  }
+  // Ranks do jogo (mínimo de cada um). Acima de UE os degraus não estão confirmados.
+  const RANKS = [
+    [0, "G"],
+    [300, "G+"],
+    [600, "F"],
+    [900, "F+"],
+    [1300, "E"],
+    [1800, "E+"],
+    [2300, "D"],
+    [2900, "D+"],
+    [3500, "C"],
+    [4900, "C+"],
+    [6500, "B"],
+    [8200, "B+"],
+    [10000, "A"],
+    [12100, "A+"],
+    [14500, "S"],
+    [15900, "S+"],
+    [17500, "SS"],
+    [19200, "SS+"],
+    [19600, "UG"],
+    [20000, "UG1"],
+    [20400, "UG2"],
+    [20800, "UG3"],
+    [21200, "UG4"],
+    [21600, "UG5"],
+    [22100, "UG6"],
+    [22500, "UG7"],
+    [23000, "UG8"],
+    [23400, "UG9"],
+    [23900, "UF"],
+    [24300, "UF1"],
+    [24800, "UF2"],
+    [25300, "UF3"],
+    [25800, "UF4"],
+    [26300, "UF5"],
+    [26800, "UF6"],
+    [27300, "UF7"],
+    [27800, "UF8"],
+    [28300, "UF9"],
+    [28800, "UE"],
+  ];
+  /** Rank do total, e quanto falta para o próximo (null depois de UE). */
+  function rankOf(total) {
+    let i = 0;
+    while (i + 1 < RANKS.length && total >= RANKS[i + 1][0]) i++;
+    const next = RANKS[i + 1];
+    return {
+      rank: RANKS[i][1],
+      next: next ? next[1] : null,
+      toNext: next ? next[0] - total : null,
+    };
+  }
+
   /* ---------- Simulação simplificada da corrida (HP, velocidade, aceleração) ---------- */
   // Constantes e fórmulas conferidas com o simulador do Umalator (uma-skill-tools,
   // RaceSolver.ts, HpPolicy.ts e RaceSolverBuilder.ts).
@@ -1426,6 +1554,10 @@
     APT_KEYS,
     HINT_DISCOUNT,
     effectiveSp,
+    statRating,
+    rating,
+    rankOf,
+    RANKS,
     skillCost,
     skillPrereq,
     skillBlocker,

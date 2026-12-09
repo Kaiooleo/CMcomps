@@ -6211,3 +6211,23 @@ button.cc-sk {
   margin-right: 3px;
   vertical-align: -3px;
 }
+/* rating da build (評価点) ao lado de "Plan" */
+.prate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.prate small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.prate .rkimg {
+  width: 22px;
+  height: 22px;
+}

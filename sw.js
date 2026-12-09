@@ -21,6 +21,7 @@ const CORE = [
   "affinity.js",
   "racebonus.js",
   "skills.js",
+  "grades.js",
   "raceworker.js",
   "skillnames.js",
   "courses.js",
