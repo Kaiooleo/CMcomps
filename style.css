@@ -5632,3 +5632,81 @@ button.cc-sk {
   color: var(--muted);
   font-weight: 400;
 }
+/* gráfico: passivas (bônus a corrida toda), instantâneas, custo e debuffs */
+.cc-pass {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 6px 0 4px;
+}
+.cc-pass > small,
+.cc-sub {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cc-pass .skill {
+  font-size: 11px;
+  cursor: pointer;
+}
+.cc-sub {
+  margin: 6px 0 2px;
+}
+.cc-sk.tick i {
+  width: 4px;
+  border-radius: 2px;
+}
+.cc-sk.neg i,
+.cc-sk.neg.sk-gold i,
+.cc-sk.neg.sk-uniq i,
+.cc-sk.neg.sk-evo i {
+  background: repeating-linear-gradient(
+    135deg,
+    #d9534f 0 6px,
+    #b8403c 6px 12px
+  );
+}
+.cc-sk.neg.in span {
+  color: #fff;
+}
+.skcost {
+  color: #d9534f;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rdeb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.rdeb .label {
+  margin: 0 4px 0 0;
+}
+.rdeb .skill.deb {
+  gap: 4px;
+  border-color: #d9534f;
+}
+.rdeb .skill .lnk {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.rdeb select {
+  max-width: 220px;
+}
+.cc-sk.lf i {
+  inset: 0 0 0 auto;
+}
+.cc-sk.out.lf span {
+  margin: 0 var(--bw) 0 0;
+  text-align: right;
+}

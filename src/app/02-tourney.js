@@ -410,7 +410,7 @@ function tourCmpHtml(id) {
       };
     });
     if (runs.some((x) => !x.res))
-      body = `<p class="muted rwait">Running ${RACE_RUNS} races for each…</p>`;
+      body = `<p class="muted rwait">Running ${raceRuns} races for each…</p>`;
     else if (runs.some((x) => x.res.error))
       body =
         '<p class="muted">The race engine could not run one of these builds.</p>';

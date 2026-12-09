@@ -9,6 +9,7 @@
 "race": function (require, module, exports) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.debuffList = void 0;
 exports.skill = skill;
 exports.simulate = simulate;
 exports.skillGain = skillGain;
@@ -31,6 +32,34 @@ const CourseData_1 = require("./vendor/CourseData");
 const RaceSolver_1 = require("./vendor/RaceSolver");
 const Random_1 = require("./vendor/Random");
 (0, data_1.registerCourses)(COURSE_DATA);
+// Debuffs recebidos: a Uma que usa o debuff não está na corrida simulada, então as condições
+// sobre ela (estilo, posição, bloqueio…) saem; ficam as da pista e da fase. "Contra Fronts"
+// (running_style_count_nige_otherself) vira "se esta Uma é Front". Ficam com id "x" + id.
+const STYLE_OF = { nige: 1, senko: 2, sashi: 3, oikomi: 4 };
+const DEBUFF_IDS = Object.keys(SKILL_DATA).filter((id) => SKILL_DATA[id].alternatives.some((a) => a.effects.some((e) => e.target !== 1 && e.modifier < 0)));
+const stripCond = (c) => c &&
+    c
+        .split('@')
+        .map((alt) => alt
+        .split('&')
+        .map((t) => {
+        const m = /^running_style_count_(\w+?)_otherself>=1$/.exec(t);
+        if (m)
+            return STYLE_OF[m[1]] ? `running_style==${STYLE_OF[m[1]]}` : '';
+        return /^(running_style==|order|blocked_front|bashin_diff|is_other_character|temptation_opponent)/.test(t) ? '' : t;
+    })
+        .filter(Boolean)
+        .join('&') || 'accumulatetime>=0')
+        .join('@');
+for (const id of DEBUFF_IDS)
+    SKILL_DATA['x' + id] = {
+        ...SKILL_DATA[id],
+        alternatives: SKILL_DATA[id].alternatives.map((a) => ({
+            ...a,
+            condition: stripCond(a.condition),
+            precondition: stripCond(a.precondition),
+        })),
+    };
 (0, data_1.registerSkills)(SKILL_DATA);
 const DT = 1 / 15;
 const LAST_LEG = { phase: 2, isPaceDown: false, isDownhillMode: false, isItidoriarasoi: false, isKakari: false };
@@ -121,6 +150,20 @@ function skill(id) {
 // efeitos que duram um tempo (velocidade, aceleração, troca de faixa); os outros são instantâneos
 const TIMED = new Set([21, 22, 27, 28, 31]);
 const isTimed = (id) => (SKILL_DATA[id]?.alternatives || []).some((a) => a.baseDuration > 0 && a.effects.some((e) => TIMED.has(e.type)));
+// troca de faixa (27, 28): o motor não simula, então o fim vem da duração da skill
+const LANE = new Set([27, 28]);
+/** Duração em segundos dos efeitos que o motor não encerra sozinho (só troca de faixa); 0 se não houver. */
+const laneDuration = (id, d) => {
+    const alts = SKILL_DATA[id]?.alternatives || [];
+    const own = alts.some((a) => a.effects.some((e) => TIMED.has(e.type) && !LANE.has(e.type)));
+    if (own)
+        return 0;
+    const base = Math.max(0, ...alts.filter((a) => a.effects.some((e) => LANE.has(e.type))).map((a) => a.baseDuration));
+    return (base / 10000) * (d / 1000);
+};
+/** Debuffs: skills com efeito em outras Umas e valor negativo. */
+const debuffList = () => DEBUFF_IDS.slice();
+exports.debuffList = debuffList;
 const sorted = (a) => a.slice().sort((x, y) => x - y);
 const pct = (s, p) => (s.length ? s[Math.min(s.length - 1, Math.max(0, Math.ceil(s.length * p) - 1))] : 0);
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
@@ -166,11 +209,19 @@ function simulate(o) {
         wrng.pair();
     const known = o.skills.filter((id) => id in SKILL_DATA);
     const timed = new Set(known.filter(isTimed));
+    const timedD = new Set((o.debuffs || []).filter((id) => id in SKILL_DATA && isTimed(id)).map((id) => 'x' + id));
     for (const id of known) {
         wisdomSeeds.set(id, wrng.pair());
         const unique = SKILL_DATA[id].rarity >= 3 && SKILL_DATA[id].rarity <= 5;
         b0.addSkill(id, RaceSolver_1.Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
     }
+    const debuffs = (o.debuffs || []).map((id) => 'x' + id).filter((id) => id in SKILL_DATA);
+    for (const id of debuffs) {
+        if (!wisdomSeeds.has(id))
+            wisdomSeeds.set(id, wrng.pair());
+        b0.addSkill(id, RaceSolver_1.Perspective.Other);
+    }
+    const laneDur = new Map(known.map((id) => [id, laneDuration(id, d)]).filter(([, x]) => x > 0));
     b0.withAsiwotameru();
     b0.useDefaultPacer();
     b0.withItidoriarasoi();
@@ -179,10 +230,20 @@ function simulate(o) {
     b0.hpPolicyFactory((c, p, r) => new TrackedHp(c, p.groundCondition, r));
     // skills que ativaram nesta corrida: id → [início, fim]
     let acts = new Map();
+    let laneEnd = new Map(); // skill de troca de faixa → instante em que acaba
     let flags = { kakari: false, downhill: false, charged: false, struggle: false };
     b0.onSkillActivate((s, id, p) => {
-        if (p !== RaceSolver_1.Perspective.Self)
+        if (p !== RaceSolver_1.Perspective.Self) {
+            const k = 'd:' + id.slice(1);
+            if (debuffs.includes(id) && !acts.has(k))
+                acts.set(k, [s.pos, timedD.has(id) ? -1 : s.pos]);
             return;
+        }
+        if (laneDur.has(id) && !acts.has(id)) {
+            acts.set(id, [s.pos, -1]);
+            laneEnd.set(id, s.accumulatetime.t + laneDur.get(id));
+            return;
+        }
         if (id === 'kakari')
             flags.kakari = true;
         else if (id === 'downhill')
@@ -195,7 +256,7 @@ function simulate(o) {
             acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
     });
     b0.onSkillDeactivate((s, id, p) => {
-        const a = p === RaceSolver_1.Perspective.Self && acts.get(id);
+        const a = acts.get(p === RaceSolver_1.Perspective.Self ? id : 'd:' + id.slice(1));
         if (a && a[1] < 0)
             a[1] = Math.min(s.pos, d);
     });
@@ -206,6 +267,7 @@ function simulate(o) {
     let maxHp = 0;
     for (let i = 0; i < n; ++i) {
         acts = new Map();
+        laneEnd = new Map();
         flags = { kakari: false, downhill: false, charged: false, struggle: false };
         const s = g0.next().value;
         const hp = s.hp;
@@ -217,6 +279,13 @@ function simulate(o) {
             p0 = s.pos;
             t0 = s.accumulatetime.t;
             s.step(DT);
+            for (const [id, tz] of laneEnd)
+                if (s.accumulatetime.t >= tz) {
+                    const a = acts.get(id);
+                    if (a)
+                        a[1] = Math.min(s.pos, d);
+                    laneEnd.delete(id);
+                }
             if (t2 < 0 && s.phase >= 2)
                 t2 = s.accumulatetime.t;
             if (t2 >= 0 && tTop < 0 && s.currentSpeed >= s.lastSpurtSpeed - 0.01)
@@ -260,7 +329,7 @@ function simulate(o) {
     const median = pct(times, 0.5);
     const typical = runs.reduce((a, b) => (Math.abs(b.time - median) < Math.abs(a.time - median) ? b : a));
     const skillStats = {};
-    for (const id of known) {
+    for (const id of [...known, ...debuffs.map((x) => 'd:' + x.slice(1))]) {
         const hits = runs.map((r) => r.acts.get(id)).filter(Boolean);
         skillStats[id] = {
             rate: hits.length / n,
@@ -359,6 +428,12 @@ function skillGain(o, id, samples = 100) {
             ws.set(x, seeds.get(x));
             const unique = SKILL_DATA[x].rarity >= 3 && SKILL_DATA[x].rarity <= 5;
             b.addSkill(x, RaceSolver_1.Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
+        }
+        for (const x of (o.debuffs || []).map((x) => 'x' + x).filter((x) => x in SKILL_DATA)) {
+            if (!seeds.has(x))
+                seeds.set(x, wrng.pair());
+            ws.set(x, seeds.get(x));
+            b.addSkill(x, RaceSolver_1.Perspective.Other);
         }
         b.withAsiwotameru();
         b.useDefaultPacer();

@@ -121,26 +121,49 @@ function courseChartHtml(cm, cd, opt = {}) {
       `<span style="left:${((i * 100) / 24).toFixed(3)}%;width:${(100 / 24).toFixed(3)}%">${i + 1}</span>`,
   ).join("");
   // skills: barra do tamanho do tempo ativa (do início ao fim), em faixas para não sobrepor;
-  // o nome fica dentro se couber, senão logo depois da barra
-  const lanes = [];
-  const sk = (opt.skills || [])
-    .slice()
-    .sort((a, b) => a.a - b.a)
-    .map((k) => {
-      const x = P(k.a);
-      const bw = Math.max(0.6, P(k.z) - x);
-      const tw = Math.min(40, 1.2 + k.name.length * 0.62);
-      const inside = tw <= bw;
-      const span = Math.min(100 - x, Math.max(bw, inside ? bw : bw + tw + 0.4));
-      let lane = lanes.findIndex((end) => x >= end);
-      if (lane < 0) lane = lanes.length;
-      lanes[lane] = x + span + 0.3;
-      const when =
-        Math.round(k.z) > Math.round(k.a)
-          ? `${Math.round(k.a)}–${Math.round(k.z)}m`
-          : `${Math.round(k.a)}m`;
-      return `<button type="button" class="cc-sk ${inside ? "in" : "out"} ${k.cls || ""} ${k.idle ? "idle" : ""}" data-skid="${k.id}" style="left:${x.toFixed(2)}%;top:${lane * 22}px;width:${span.toFixed(2)}%;--bw:${((bw / span) * 100).toFixed(1)}%" title="${esc(k.name)} · ${when}"><i></i><span>${esc(k.name)}</span></button>`;
-    })
+  // o nome fica dentro se couber, senão logo depois da barra. Instantâneas (cura, custo de
+  // HP): um traço. Debuffs recebidos ficam num bloco próprio, em vermelho.
+  const CW = narrow() ? 320 : 1060;
+  const pack = (list) => {
+    const lanes = [];
+    const html = list
+      .slice()
+      .sort((a, b) => a.a - b.a)
+      .map((k) => {
+        const x = P(k.a);
+        const bw = k.tick ? 0.5 : Math.max(0.6, P(k.z) - x);
+        // largura do nome em % do gráfico (≈6,3px por letra na fonte de 11px)
+        const tw = Math.min(
+          75,
+          ((k.name.length * (CW < 400 ? 7 : 6.3) + 12) / CW) * 100,
+        );
+        const inside = !k.tick && tw <= bw;
+        // perto da chegada o nome não cabe depois da barra: vai antes dela
+        const lf = !inside && x + bw + tw + 0.4 > 100;
+        const span = inside ? bw : bw + tw + 0.4;
+        const x0 = lf ? Math.max(0, x - tw - 0.4) : x;
+        const span2 = lf ? x + bw - x0 : Math.min(100 - x, span);
+        let lane = lanes.findIndex((end) => x0 >= end);
+        if (lane < 0) lane = lanes.length;
+        lanes[lane] = x0 + span2 + 0.3;
+        const when =
+          Math.round(k.z) > Math.round(k.a)
+            ? `${Math.round(k.a)}–${Math.round(k.z)}m`
+            : `${Math.round(k.a)}m`;
+        return `<button type="button" class="cc-sk ${inside ? "in" : lf ? "out lf" : "out"} ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.tick ? "tick" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" style="left:${x0.toFixed(2)}%;top:${lane * 22}px;width:${span2.toFixed(2)}%;--bw:${((bw / span2) * 100).toFixed(1)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}"><i></i><span>${esc(k.name)}</span></button>`;
+      })
+      .join("");
+    return html
+      ? `<div class="cc-row cc-skills" style="height:${lanes.length * 22}px">${html}</div>`
+      : "";
+  };
+  const skRows = pack(opt.skills || []);
+  const dbRows = pack(opt.debuffs || []);
+  const passives = (opt.passives || [])
+    .map(
+      (k) =>
+        `<button type="button" class="skill ${k.cls || ""}" data-skid="${k.id}" title="Always on (stat bonus from the start)">${skillIcon(k.id)}${esc(k.name)}</button>`,
+    )
     .join("");
 
   const step = d > 2600 ? 400 : 200;
@@ -163,7 +186,9 @@ function courseChartHtml(cm, cd, opt = {}) {
     <div class="cc-row cc-band">${segs}</div>
     <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>
     <div class="cc-row cc-secs">${secs}</div>
-    ${sk ? `<div class="cc-row cc-skills" style="height:${Math.max(1, lanes.length) * 22}px">${sk}</div>` : ""}
+    ${passives ? `<div class="cc-pass"><small>Always on</small>${passives}</div>` : ""}
+    ${skRows}
+    ${dbRows ? `<div class="cc-sub">Debuffs received</div>${dbRows}` : ""}
     <div class="cc-row cc-x">${ticks.join("")}</div>
   </div>`;
 }

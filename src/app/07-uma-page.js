@@ -472,7 +472,17 @@ function bindRaceEvents(card, t, persist) {
         /* sem localStorage */
       }
     } else if (el.matches("[data-ground]")) raceGround = el.value;
-    else if (el.matches("[data-cmp]")) raceCmp = el.value;
+    else if (el.matches("[data-runs]")) {
+      raceRuns = +el.value;
+      try {
+        localStorage.setItem("cmcomps:runs", raceRuns);
+      } catch {
+        /* sem localStorage */
+      }
+    } else if (el.matches("[data-dbadd]") && el.value && sim) {
+      sim.db = [...(sim.db || []), +el.value];
+      persist();
+    } else if (el.matches("[data-cmp]")) raceCmp = el.value;
     else if (el.matches("[data-rview]")) raceView = el.value;
     else if (el.matches("[data-cst]") && raceCopy)
       raceCopy.st[+el.dataset.cst] = Math.max(
@@ -500,6 +510,18 @@ function bindRaceEvents(card, t, persist) {
         box.dataset.id = skb.dataset.skid;
         if (!same) box.innerHTML = skillDetailHtml(+skb.dataset.skid);
       }
+      return;
+    }
+    if (e.target.closest("[data-rerun]")) {
+      raceSeed = 1 + Math.floor(Math.random() * 2 ** 30);
+      refreshHp(card, t);
+      return;
+    }
+    const dbrm = e.target.closest("[data-dbrm]");
+    if (dbrm && sim) {
+      sim.db = (sim.db || []).filter((x) => x !== +dbrm.dataset.dbrm);
+      persist();
+      refreshHp(card, t);
       return;
     }
     if (raceCopy && e.target.closest("[data-crm]")) {

@@ -97,3 +97,28 @@ test("motor: stamina necessária fecha o spurt", () => {
   const b = run({ st: [1150, a.staminaFor[100] + 50, 1000, 450, 900] });
   assert.ok(b.fullSpurt > 0.95);
 });
+
+test("motor: troca de faixa acaba no tempo da skill, não na chegada", () => {
+  const r = run({ skills: ["200452"] }); // Prudent Positioning (3s × 2,5)
+  const s = r.skills["200452"];
+  assert.ok(s.rate > 0.5);
+  assert.ok(s.end - s.at > 50 && s.end - s.at < 250, `${s.at}–${s.end}`);
+});
+
+test("motor: debuff recebido gasta HP e aparece como d:id", () => {
+  const a = run();
+  // Subdued Front Runners: só atinge Fronts; esta Uma é Pace Chaser
+  const no = run({ debuffs: ["200831"] });
+  assert.strictEqual(no.skills["d:200831"].rate, 0);
+  // Subdued Pace Chasers (−HP de Pace Chasers)
+  const b = run({ debuffs: ["200861"] });
+  assert.ok(b.skills["d:200861"].rate > 0.5);
+  assert.ok(b.balance.median < a.balance.median);
+  assert.ok(R.debuffList().includes("200861"));
+});
+
+test("motor: semente nova muda as corridas sorteadas", () => {
+  const a = run(),
+    b = run({ seed: 12345 });
+  assert.notStrictEqual(a.time.median, b.time.median);
+});

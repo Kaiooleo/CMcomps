@@ -778,7 +778,7 @@
         };
       });
       if (runs.some((x) => !x.res))
-        body = `<p class="muted rwait">Running ${RACE_RUNS} races for each…</p>`;
+        body = `<p class="muted rwait">Running ${raceRuns} races for each…</p>`;
       else if (runs.some((x) => x.res.error))
         body =
           '<p class="muted">The race engine could not run one of these builds.</p>';
@@ -2407,7 +2407,17 @@
           /* sem localStorage */
         }
       } else if (el.matches("[data-ground]")) raceGround = el.value;
-      else if (el.matches("[data-cmp]")) raceCmp = el.value;
+      else if (el.matches("[data-runs]")) {
+        raceRuns = +el.value;
+        try {
+          localStorage.setItem("cmcomps:runs", raceRuns);
+        } catch {
+          /* sem localStorage */
+        }
+      } else if (el.matches("[data-dbadd]") && el.value && sim) {
+        sim.db = [...(sim.db || []), +el.value];
+        persist();
+      } else if (el.matches("[data-cmp]")) raceCmp = el.value;
       else if (el.matches("[data-rview]")) raceView = el.value;
       else if (el.matches("[data-cst]") && raceCopy)
         raceCopy.st[+el.dataset.cst] = Math.max(
@@ -2435,6 +2445,18 @@
           box.dataset.id = skb.dataset.skid;
           if (!same) box.innerHTML = skillDetailHtml(+skb.dataset.skid);
         }
+        return;
+      }
+      if (e.target.closest("[data-rerun]")) {
+        raceSeed = 1 + Math.floor(Math.random() * 2 ** 30);
+        refreshHp(card, t);
+        return;
+      }
+      const dbrm = e.target.closest("[data-dbrm]");
+      if (dbrm && sim) {
+        sim.db = (sim.db || []).filter((x) => x !== +dbrm.dataset.dbrm);
+        persist();
+        refreshHp(card, t);
         return;
       }
       if (raceCopy && e.target.closest("[data-crm]")) {
@@ -2670,29 +2692,49 @@
         `<span style="left:${((i * 100) / 24).toFixed(3)}%;width:${(100 / 24).toFixed(3)}%">${i + 1}</span>`,
     ).join("");
     // skills: barra do tamanho do tempo ativa (do início ao fim), em faixas para não sobrepor;
-    // o nome fica dentro se couber, senão logo depois da barra
-    const lanes = [];
-    const sk = (opt.skills || [])
-      .slice()
-      .sort((a, b) => a.a - b.a)
-      .map((k) => {
-        const x = P(k.a);
-        const bw = Math.max(0.6, P(k.z) - x);
-        const tw = Math.min(40, 1.2 + k.name.length * 0.62);
-        const inside = tw <= bw;
-        const span = Math.min(
-          100 - x,
-          Math.max(bw, inside ? bw : bw + tw + 0.4),
-        );
-        let lane = lanes.findIndex((end) => x >= end);
-        if (lane < 0) lane = lanes.length;
-        lanes[lane] = x + span + 0.3;
-        const when =
-          Math.round(k.z) > Math.round(k.a)
-            ? `${Math.round(k.a)}–${Math.round(k.z)}m`
-            : `${Math.round(k.a)}m`;
-        return `<button type="button" class="cc-sk ${inside ? "in" : "out"} ${k.cls || ""} ${k.idle ? "idle" : ""}" data-skid="${k.id}" style="left:${x.toFixed(2)}%;top:${lane * 22}px;width:${span.toFixed(2)}%;--bw:${((bw / span) * 100).toFixed(1)}%" title="${esc(k.name)} · ${when}"><i></i><span>${esc(k.name)}</span></button>`;
-      })
+    // o nome fica dentro se couber, senão logo depois da barra. Instantâneas (cura, custo de
+    // HP): um traço. Debuffs recebidos ficam num bloco próprio, em vermelho.
+    const CW = narrow() ? 320 : 1060;
+    const pack = (list) => {
+      const lanes = [];
+      const html = list
+        .slice()
+        .sort((a, b) => a.a - b.a)
+        .map((k) => {
+          const x = P(k.a);
+          const bw = k.tick ? 0.5 : Math.max(0.6, P(k.z) - x);
+          // largura do nome em % do gráfico (≈6,3px por letra na fonte de 11px)
+          const tw = Math.min(
+            75,
+            ((k.name.length * (CW < 400 ? 7 : 6.3) + 12) / CW) * 100,
+          );
+          const inside = !k.tick && tw <= bw;
+          // perto da chegada o nome não cabe depois da barra: vai antes dela
+          const lf = !inside && x + bw + tw + 0.4 > 100;
+          const span = inside ? bw : bw + tw + 0.4;
+          const x0 = lf ? Math.max(0, x - tw - 0.4) : x;
+          const span2 = lf ? x + bw - x0 : Math.min(100 - x, span);
+          let lane = lanes.findIndex((end) => x0 >= end);
+          if (lane < 0) lane = lanes.length;
+          lanes[lane] = x0 + span2 + 0.3;
+          const when =
+            Math.round(k.z) > Math.round(k.a)
+              ? `${Math.round(k.a)}–${Math.round(k.z)}m`
+              : `${Math.round(k.a)}m`;
+          return `<button type="button" class="cc-sk ${inside ? "in" : lf ? "out lf" : "out"} ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.tick ? "tick" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" style="left:${x0.toFixed(2)}%;top:${lane * 22}px;width:${span2.toFixed(2)}%;--bw:${((bw / span2) * 100).toFixed(1)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}"><i></i><span>${esc(k.name)}</span></button>`;
+        })
+        .join("");
+      return html
+        ? `<div class="cc-row cc-skills" style="height:${lanes.length * 22}px">${html}</div>`
+        : "";
+    };
+    const skRows = pack(opt.skills || []);
+    const dbRows = pack(opt.debuffs || []);
+    const passives = (opt.passives || [])
+      .map(
+        (k) =>
+          `<button type="button" class="skill ${k.cls || ""}" data-skid="${k.id}" title="Always on (stat bonus from the start)">${skillIcon(k.id)}${esc(k.name)}</button>`,
+      )
       .join("");
 
     const step = d > 2600 ? 400 : 200;
@@ -2717,7 +2759,9 @@
       <div class="cc-row cc-band">${segs}</div>
       <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>
       <div class="cc-row cc-secs">${secs}</div>
-      ${sk ? `<div class="cc-row cc-skills" style="height:${Math.max(1, lanes.length) * 22}px">${sk}</div>` : ""}
+      ${passives ? `<div class="cc-pass"><small>Always on</small>${passives}</div>` : ""}
+      ${skRows}
+      ${dbRows ? `<div class="cc-sub">Debuffs received</div>${dbRows}` : ""}
       <div class="cc-row cc-x">${ticks.join("")}</div>
     </div>`;
   }
@@ -2810,7 +2854,17 @@
       sc.onload = sc.onerror = () => res();
       document.head.append(sc);
     }));
-  const RACE_RUNS = 200;
+  // corridas por simulação (escolha da pessoa) e semente ("Rerun" sorteia outra)
+  const RUN_OPTS = [200, 500, 1000, 2000];
+  let raceRuns = 200;
+  try {
+    raceRuns = RUN_OPTS.includes(+localStorage.getItem("cmcomps:runs"))
+      ? +localStorage.getItem("cmcomps:runs")
+      : 200;
+  } catch {
+    /* sem localStorage */
+  }
+  let raceSeed = null;
   const raceCache = new Map(); // entrada (JSON) → resultado
   const raceQueue = new Map(); // entrada (JSON) → [abas esperando]
   // nível da única: guardado em cada Uma do time (t.ulv); sem escolha, o último usado
@@ -2871,7 +2925,11 @@
       styleApt: L8(b.apt[STYLE_APT[t.st] ?? 7]),
       skills: ids.map(String),
       uniqueLv: ulvOf(t),
-      samples: RACE_RUNS,
+      samples: raceRuns,
+      ...(raceSeed ? { seed: raceSeed } : {}),
+      ...(cm.sim && sim && sim.db && sim.db.length
+        ? { debuffs: sim.db.map(String) }
+        : {}),
     };
   }
   /** Resultado do motor para essa entrada; null enquanto calcula (redesenha a aba ao terminar). */
@@ -2984,7 +3042,7 @@
         const [k, id] = todo.shift();
         let g = null;
         try {
-          g = window.CMRace.skillGain(inp, id, 100);
+          g = window.CMRace.skillGain(inp, id, Math.min(500, inp.samples / 2));
         } catch (e) {
           console.error(e);
         }
@@ -2998,6 +3056,35 @@
       setTimeout(step, 30);
     }
     return out;
+  }
+  /**
+   * Como a skill aparece no gráfico: passiva (bônus de status a corrida toda), instantânea
+   * (cura, custo de HP) ou com duração; e o custo para a própria Uma (HP ou velocidade).
+   */
+  function skillKind(id) {
+    const R = window.CMRace;
+    const def = R && (R.skill(String(id)) || R.skill(String(id - 800000)));
+    const effs = def ? def.alternatives.flatMap((a) => a.effects) : [];
+    const own = effs.filter((e) => e.target === 1);
+    const passive =
+      own.length > 0 && own.every((e) => e.type >= 1 && e.type <= 5);
+    const timed =
+      def &&
+      def.alternatives.some(
+        (a) =>
+          a.baseDuration > 0 &&
+          a.effects.some((e) => [21, 22, 27, 28, 31].includes(e.type)),
+      );
+    const cost = [];
+    for (const e of own) {
+      if (e.modifier >= 0) continue;
+      if (e.type === 9) cost.push(`${+(e.modifier / 100).toFixed(1)}% HP`);
+      else if (e.type === 21 || e.type === 22 || e.type === 27)
+        cost.push(`${+(e.modifier / 10000).toFixed(2)} m/s`);
+      else if (e.type === 31)
+        cost.push(`${+(e.modifier / 10000).toFixed(2)} accel`);
+    }
+    return { passive, tick: !timed, cost: [...new Set(cost)].join(" · ") };
   }
   let raceView = "typical"; // corrida mostrada no gráfico
   const fmtTime = (s, dec = 1) =>
@@ -3076,12 +3163,14 @@
         <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
         <small class="muted">${esc(t.st || "Pace Chaser")} · ${esc(courseLine(cm))}</small>
+        <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <button type="button" class="btn sm" data-rerun title="Run again with new random races">↻ Rerun</button>
         ${sim ? "" : '<button type="button" class="btn sm" data-tosim>Open in Simulator</button>'}
-      </div>`;
+      </div>${sim ? debuffBarHtml(r) : ""}`;
     if (!cd)
       return `<div class="racetab">${head}<p class="muted">No course data for ${esc(cm.tr || "this track")} yet.</p></div>`;
     if (!r || (raceCmp && !o && raceQueue.size))
-      return `<div class="racetab">${head}<p class="muted rwait">Running ${RACE_RUNS} races…</p></div>`;
+      return `<div class="racetab">${head}<p class="muted rwait">Running ${raceRuns.toLocaleString("en")} races…</p></div>`;
     if (r.error)
       return `<div class="racetab">${head}<p class="muted">The race engine could not run this build.</p></div>`;
     // comparação: quem chega na frente (em corpos, mesmas corridas sorteadas) e o resumo lado a lado
@@ -3141,21 +3230,39 @@
     };
     const ids = inp.skills.map(Number);
     // onde ativou na corrida do gráfico; se não ativou nela, o ponto mais comum
-    const typ = new Map(view(r).acts.map(([id, a, z]) => [+id, [a, z]]));
+    const typ = new Map(view(r).acts.map(([id, a, z]) => [String(id), [a, z]]));
+    const item = (id, key, s) => {
+      const at = typ.get(key) || [s.at, s.end];
+      const kd = skillKind(id);
+      return {
+        id,
+        name: skillName(id),
+        a: at[0],
+        z: at[1],
+        cls: skillClass(id),
+        idle: !typ.has(key),
+        tick: kd.tick,
+        neg: key.startsWith("d:") || !!kd.cost,
+        tip: [`activates in ${Math.round(s.rate * 100)}% of races`, kd.cost]
+          .filter(Boolean)
+          .join(" · "),
+      };
+    };
+    const passives = ids
+      .filter(
+        (id) => r.skills[id] && r.skills[id].rate > 0 && skillKind(id).passive,
+      )
+      .map((id) => ({ id, name: skillName(id), cls: skillClass(id) }));
     const skills = ids
+      .filter((id) => !passives.some((p) => p.id === id))
       .map((id) => [id, r.skills[id]])
       .filter(([, s]) => s && s.at >= 0)
-      .map(([id, s]) => {
-        const at = typ.get(id) || [s.at, s.end];
-        return {
-          id,
-          name: `${skillName(id)}${s.rate < 0.995 ? ` ${Math.round(s.rate * 100)}%` : ""}`,
-          a: at[0],
-          z: at[1],
-          cls: skillClass(id),
-          idle: !typ.has(id),
-        };
-      });
+      .map(([id, s]) => item(id, String(id), s));
+    const debuffs = (inp.debuffs || [])
+      .map(Number)
+      .map((id) => [id, r.skills["d:" + id]])
+      .filter(([, s]) => s && s.at >= 0)
+      .map(([id, s]) => item(id, "d:" + id, s));
     // tabela das skills: quanto cada uma vale (corpos), quanto ativa e onde
     const gains = gainsOf(inp, redraw);
     const rows = ids
@@ -3167,6 +3274,9 @@
           b[1].rate - a[1].rate,
       )
       .map(([id, st, g]) => {
+        // não ativou nenhuma vez: não muda nada (o resto é ruído das corridas sorteadas)
+        if (!st.rate) g = g && { mean: 0 };
+        const cost = skillKind(id).cost;
         const where = st.rate
           ? `${Math.round(st.at)}m${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
           : "never";
@@ -3176,12 +3286,12 @@
             : g
               ? `<b class="${g.mean > 0.005 ? "ok" : ""}">${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b>`
               : "–";
-        return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td></tr>`;
+        return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button>${cost ? ` <small class="skcost" title="Cost for this Uma">${esc(cost)}</small>` : ""}</td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td></tr>`;
       })
       .join("");
     const skOpen = foldOpen("race-skills");
-    const gainSum = Object.values(gains).reduce(
-      (a, g) => a + (g ? g.mean : 0),
+    const gainSum = Object.entries(gains).reduce(
+      (a, [id, g]) => a + (g && r.skills[id] && r.skills[id].rate ? g.mean : 0),
       0,
     );
     const skTable = rows
@@ -3218,6 +3328,8 @@
         ],
         hpMarks,
         skills,
+        passives,
+        debuffs,
       },
     )}
       <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""}</div>
@@ -3231,6 +3343,38 @@
       ${stats}
       ${tl}
     </div>`;
+  }
+
+  /** Simulator: debuffs de outras Umas que atingem esta (ativam pelas condições da pista e da fase). */
+  let DEBUFFS = null;
+  function debuffBarHtml(r) {
+    if (!window.CMRace) return "";
+    DEBUFFS ||= window.CMRace.debuffList()
+      .map(Number)
+      .filter((id) => SKILLS[id])
+      .sort((a, b) => skillName(a).localeCompare(skillName(b)));
+    const on = (sim && sim.db) || [];
+    // herdada (9xxxxx) tem efeito menor que a original
+    const label = (id) =>
+      `${skillName(id)}${id >= 900000 && id < 1000000 ? " (inherited)" : ""}`;
+    const chips = on
+      .map((id) => {
+        const st = r && r.skills && r.skills["d:" + id];
+        const rate = st ? ` <small>${Math.round(st.rate * 100)}%</small>` : "";
+        return `<span class="skill ${skillClass(id)} deb">${skillIcon(id)}<button type="button" class="lnk" data-skid="${id}">${esc(label(id))}</button>${rate}<button type="button" class="x" data-dbrm="${id}" aria-label="Remove">×</button></span>`;
+      })
+      .join("");
+    const seen = new Set();
+    const opts = DEBUFFS.filter((id) => !on.includes(id))
+      .filter((id) => {
+        const n = label(id);
+        if (seen.has(n)) return false;
+        seen.add(n);
+        return true;
+      })
+      .map((id) => `<option value="${id}">${esc(label(id))}</option>`)
+      .join("");
+    return `<div class="rdeb"><span class="label sub">Debuffs</span>${chips}<select data-dbadd aria-label="Add a debuff"><option value="">+ Add debuff</option>${opts}</select></div>`;
   }
 
   /* ---------- tela de skills (busca com filtros, como a de cartas e parents) ---------- */
@@ -5170,6 +5314,10 @@
       gr: (sv && sv.gr) || (cur && cur.gr) || "Firm",
       we: (sv && sv.we) || (cur && cur.we) || "Sunny",
       se: (sv && sv.se) || (cur && cur.se) || "Spring",
+      // debuffs recebidos (ids das skills)
+      db: Array.isArray(sv && sv.db)
+        ? sv.db.filter((x) => +x > 0).map(Number)
+        : [],
       t: simUma(
         sv && sv.t && sv.t.n,
         sv && sv.t && sv.t.st,
@@ -5192,6 +5340,7 @@
           gr: sim.gr,
           we: sim.we,
           se: sim.se,
+          db: sim.db,
           t: {
             n: sim.t.n,
             st: sim.t.st,
@@ -5326,6 +5475,7 @@
       <div class="ln muted">${courseLine(cm)} · ${cond(cm)}</div>
       </div>
     </section>
+    ${t.n && cd ? `<section class="panel simpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>` : ""}
     <section class="panel simpanel ${foldCls(buildOpen)}">
       ${foldHead("sim-build", "Build", buildSum, buildOpen)}
       <div class="foldb">
@@ -5337,7 +5487,6 @@
       ${t.n && t.plan ? planHtml(t) : ""}
       </div>
     </section>
-    ${t.n && cd ? `<section class="panel simpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>` : ""}
     </div>`;
     const root = $(".simroot");
     const redo = () => {

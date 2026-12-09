@@ -472,11 +472,20 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
     await page.fill(`[data-st="${i}"]`, String(v));
   await page.waitForSelector(".simroot .rstats", { timeout: 60000 });
   assert.match(await page.textContent(".simroot .rhead"), /Kyoto/);
+  // debuff recebido: aparece na barra e no gráfico; Rerun e Runs refazem a simulação
+  await page.selectOption("[data-dbadd]", { index: 1 });
+  await page.waitForSelector(".rdeb .skill.deb", { timeout: 60000 });
+  await page.click("[data-rerun]");
+  await page.waitForSelector(".simroot .rstats", { timeout: 60000 });
+  await page.selectOption("[data-runs]", "500");
+  await page.waitForSelector(".simroot .rstats", { timeout: 60000 });
+  assert.equal(await page.inputValue("[data-runs]"), "500");
   // a última simulação fica guardada
   await page.reload();
   await page.waitForSelector('[data-sim="uma"]');
   assert.match(await page.textContent('[data-sim="uma"]'), /Kitasan Black/);
   assert.equal(await page.inputValue('[data-sim="we"]'), "Rain");
+  assert.equal(await page.locator(".rdeb .skill.deb").count(), 1);
   // da aba Race de um PvP para o Simulator, com a pista do PvP
   await page.goto(base + "#cm-CM5");
   await page.click('.pvptabs [data-tab="team"]');

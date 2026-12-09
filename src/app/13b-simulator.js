@@ -36,6 +36,10 @@ function loadSim() {
     gr: (sv && sv.gr) || (cur && cur.gr) || "Firm",
     we: (sv && sv.we) || (cur && cur.we) || "Sunny",
     se: (sv && sv.se) || (cur && cur.se) || "Spring",
+    // debuffs recebidos (ids das skills)
+    db: Array.isArray(sv && sv.db)
+      ? sv.db.filter((x) => +x > 0).map(Number)
+      : [],
     t: simUma(
       sv && sv.t && sv.t.n,
       sv && sv.t && sv.t.st,
@@ -58,6 +62,7 @@ function saveSim() {
         gr: sim.gr,
         we: sim.we,
         se: sim.se,
+        db: sim.db,
         t: {
           n: sim.t.n,
           st: sim.t.st,
@@ -191,6 +196,7 @@ function viewSim() {
     <div class="ln muted">${courseLine(cm)} · ${cond(cm)}</div>
     </div>
   </section>
+  ${t.n && cd ? `<section class="panel simpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>` : ""}
   <section class="panel simpanel ${foldCls(buildOpen)}">
     ${foldHead("sim-build", "Build", buildSum, buildOpen)}
     <div class="foldb">
@@ -202,7 +208,6 @@ function viewSim() {
     ${t.n && t.plan ? planHtml(t) : ""}
     </div>
   </section>
-  ${t.n && cd ? `<section class="panel simpanel"><div class="label">Race</div><div class="ctab" data-tab="race">${raceTabHtml(t)}</div></section>` : ""}
   </div>`;
   const root = $(".simroot");
   const redo = () => {
