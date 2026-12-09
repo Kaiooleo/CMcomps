@@ -4786,8 +4786,15 @@ button.skill {
   color: var(--muted);
   font-size: 10px;
 }
+/* relevo como no Umalator: verde-limão com a borda de baixo mais escura */
 .cc-elev {
-  fill: color-mix(in oklab, #9ccc3c 55%, transparent);
+  fill: #d4f046;
+}
+.cc-elevb {
+  fill: #8fb31c;
+}
+.cc-race .cc-elev {
+  fill: color-mix(in oklab, #d4f046 70%, transparent);
 }
 .cc-v1,
 .cc-v2,
@@ -5033,7 +5040,7 @@ button.skill {
   }
 }
 .cc-plain .cc-top {
-  height: 60px;
+  height: 72px;
 }
 @media (max-width: 560px) {
   .cc-secs span {

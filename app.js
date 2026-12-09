@@ -2694,8 +2694,11 @@
     // Umalator); velocidade, HP e relevo usam a parte de cima (até LT)
     const inside = !!(opt.speed && opt.speed.length);
     const LT = inside ? 70 : CH;
+    // relevo como no Umalator: uma faixa cheia embaixo e o relevo por cima (o ponto mais
+    // baixo ainda tem uns 40% da faixa; o mais alto encosta no topo)
+    const EB = inside ? 30 : CH; // altura da faixa do relevo
     const ey = (v) =>
-      (LT - 2 - ((v - hMin) / (hMax - hMin)) * (inside ? 16 : 70)).toFixed(1);
+      (LT - EB * 0.4 - ((v - hMin) / (hMax - hMin)) * EB * 0.55).toFixed(1);
     const elevPath =
       `M0,${LT} ` +
       elev.map(([m, v]) => `L${X(m)},${ey(v)}`).join(" ") +
@@ -2905,6 +2908,7 @@
         ${opt.hp ? `<div class="cc-y2">${hpTicks}</div>` : ""}
         <svg viewBox="0 0 100 ${CH}" preserveAspectRatio="none" aria-label="Elevation, speed and HP">
           <path d="${elevPath}" class="cc-elev"/>
+          <rect x="0" y="${LT - (inside ? 1.2 : 4)}" width="100" height="${inside ? 1.2 : 4}" class="cc-elevb"/>
           ${hpLines}
           ${lines}
         </svg>
