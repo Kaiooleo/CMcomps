@@ -5517,3 +5517,118 @@ button.cc-sk {
 .runner.big .rtop.closed {
   grid-template-columns: 56px minmax(0, 1fr);
 }
+/* compare do campeonato */
+.cc-c0,
+.cc-c1,
+.cc-c2,
+.cc-c3,
+.cc-c0h,
+.cc-c1h,
+.cc-c2h,
+.cc-c3h {
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.cc-c0h,
+.cc-c1h,
+.cc-c2h,
+.cc-c3h {
+  stroke-dasharray: 5 3;
+  opacity: 0.7;
+}
+.cc-c0,
+.cc-c0h {
+  stroke: #2f6fd6;
+}
+.cc-c1,
+.cc-c1h {
+  stroke: #d64545;
+}
+.cc-c2,
+.cc-c2h {
+  stroke: #d99a1c;
+}
+.cc-c3,
+.cc-c3h {
+  stroke: #8b5cf6;
+}
+.lg.c0 {
+  background: #2f6fd6;
+}
+.lg.c1 {
+  background: #d64545;
+}
+.lg.c2 {
+  background: #d99a1c;
+}
+.lg.c3 {
+  background: #8b5cf6;
+}
+.tcmp {
+  display: grid;
+  gap: 10px;
+}
+.tcmp > .foldb {
+  display: grid;
+  gap: 12px;
+}
+.tcpicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tcpick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.tcpick .av,
+.tcr .av {
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.tcrank {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tcr {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.tcr small {
+  display: block;
+}
+.tcr.best {
+  border-color: #2f9e57;
+}
+.tcscroll {
+  overflow-x: auto;
+}
+.tctab {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tctab th,
+.tctab td {
+  padding: 4px 14px 4px 0;
+  text-align: left;
+  white-space: nowrap;
+}
+.tctab thead th {
+  font-size: 12px;
+}
+.tctab tbody th {
+  color: var(--muted);
+  font-weight: 400;
+}

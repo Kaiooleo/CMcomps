@@ -705,6 +705,7 @@
       : `<section class="tourrun">${runnerHtml(t, 0, true, 0)}</section>
   <div class="toptbar"><button type="button" class="btn" id="add-opt">+ Add option</button><small>Undecided? Add other Umas you are considering for this race, each with its own build.</small></div>`
   }
+  ${opts.length ? tourCmpHtml(id) : ""}
   <section class="row2">
     <div class="panel"><div class="label">Result</div>
       <div class="places tplaces" role="group" aria-label="Place in this race">${places.map((n) => `<button type="button" data-pos="${n}" aria-pressed="${d.pos === n}">${ordinal(n)}</button>`).join("")}<button type="button" data-pos="" aria-pressed="${!d.pos}">No result</button></div>
@@ -717,6 +718,7 @@
   </section>`;
     const one = document.querySelector(".tourrun .runner");
     if (one) bindRunner(one, t, 0, () => viewRace(id), 0);
+
     $("#add-opt").addEventListener("click", () => {
       let k = d.team.findIndex((o, i) => i > 0 && L.isEmptyUma(o));
       if (k < 0) {
@@ -734,6 +736,119 @@
       }),
     );
   }
+
+  /* ---------- Campeonato: comparar as opções de uma corrida (2 a 4) ---------- */
+  // mesma pista e condições, as mesmas 200 corridas sorteadas para todas
+  let tourCmp = { id: null, sel: new Set(), seen: new Set() };
+  const CMP_MAX = 4;
+  function tourCmpHtml(id) {
+    const r = RACE_BY_ID.get(id);
+    const d = record(id);
+    const cands = d.team
+      .map((o, k) => ({ o, k, b: o.n && buildOfT(o) }))
+      .filter(({ b }) => b);
+    if (cands.length < 2 || !r || !r.m) return "";
+    if (tourCmp.id !== id) tourCmp = { id, sel: new Set(), seen: new Set() };
+    // opções novas entram marcadas enquanto houver lugar
+    for (const { k } of cands)
+      if (!tourCmp.seen.has(k)) {
+        tourCmp.seen.add(k);
+        if (tourCmp.sel.size < CMP_MAX) tourCmp.sel.add(k);
+      }
+    const sel = cands.filter(({ k }) => tourCmp.sel.has(k));
+    const open = foldOpen("tour-cmp");
+    const picks = cands
+      .map(
+        ({ o, k }) =>
+          `<label class="tcpick"><input type="checkbox" data-tcmp="${k}" ${tourCmp.sel.has(k) ? "checked" : ""} ${!tourCmp.sel.has(k) && sel.length >= CMP_MAX ? "disabled" : ""}><span class="av">${charImg(o.n, true)}</span>${esc(o.n)}${k === 0 ? " <small>★</small>" : ""}</label>`,
+      )
+      .join("");
+    let body = `<p class="muted">Pick 2 to ${CMP_MAX} to compare.</p>`;
+    if (sel.length >= 2) {
+      const redraw = () => {
+        const el = document.querySelector("#tcmp");
+        if (el && tourCmp.id === id) el.outerHTML = tourCmpHtml(id);
+      };
+      const runs = sel.map((x) => {
+        const inp = engineInput(x.o, x.b, r);
+        return {
+          ...x,
+          f: L.raceSim(raceInput(x.o, x.b, r)),
+          res: inp && engineRun(inp, redraw),
+        };
+      });
+      if (runs.some((x) => !x.res))
+        body = `<p class="muted rwait">Running ${RACE_RUNS} races for each…</p>`;
+      else if (runs.some((x) => x.res.error))
+        body =
+          '<p class="muted">The race engine could not run one of these builds.</p>';
+      else {
+        // vantagem em corpos sobre a mais lenta, nas mesmas corridas
+        const lenVs = (a, z) => {
+          const n = Math.min(a.res.finish.length, z.res.finish.length);
+          let s = 0;
+          for (let i = 0; i < n; i++)
+            s +=
+              ((z.res.finish[i][0] - a.res.finish[i][0]) * a.res.finish[i][1]) /
+              2.5;
+          return s / n;
+        };
+        const order = runs
+          .slice()
+          .sort((a, z) => a.res.time.median - z.res.time.median);
+        const last = order[order.length - 1];
+        const col = (x) => `c${sel.findIndex(({ k }) => k === x.k)}`;
+        const head = order
+          .map(
+            (x, i) =>
+              `<th><span class="lg ${col(x)}"></span>${i + 1}. ${esc(x.o.n)}</th>`,
+          )
+          .join("");
+        const row = (label, fn) =>
+          `<tr><th>${label}</th>${order.map((x) => `<td class="num">${fn(x)}</td>`).join("")}</tr>`;
+        const cd = courseData(r);
+        body = `<div class="tcrank">${order
+          .map((x, i) => {
+            const L0 = x === last ? 0 : lenVs(x, last);
+            return `<div class="tcr ${i ? "" : "best"}"><b>${i + 1}</b><span class="av">${charImg(x.o.n, true)}</span><span>${esc(x.o.n)}<small class="muted">${x === last ? "last" : `+${L0.toFixed(2)} lengths`}</small></span></div>`;
+          })
+          .join("")}</div>
+        <div class="tcscroll"><table class="tctab"><thead><tr><th></th>${head}</tr></thead><tbody>
+          ${row("Time", (x) => fmtTime(x.res.time.median, 2))}
+          ${row("Full spurt", (x) => `${Math.round(x.res.fullSpurt * 100)}%`)}
+          ${row("HP left", (x) => Math.round(x.res.balance.median))}
+          ${row("Spurt speed", (x) => `${x.f.spurt} m/s`)}
+          ${row("Skill activation", (x) => `${x.f.skillChance}%`)}
+          ${row("Rushed", (x) => `${Math.round(x.res.rushed * 100)}%`)}
+        </tbody></table></div>
+        ${
+          cd
+            ? courseChartHtml(r, cd, {
+                speed: runs.map((x) => ({
+                  pts: x.res.races.typical.curve.map(([m, , v]) => [m, v]),
+                  cls: `cc-${col(x)}`,
+                })),
+                hp: runs.map((x) => ({
+                  pts: x.res.races.typical.curve.map(([m, h]) => [m, h]),
+                  cls: `cc-${col(x)}h`,
+                  max: x.res.maxHp,
+                })),
+              })
+            : ""
+        }`;
+      }
+    }
+    return `<section class="panel tcmp ${foldCls(open)}" id="tcmp">${foldHead("tour-cmp", "Compare options", `${sel.length} selected`, open)}<div class="foldb"><div class="tcpicks">${picks}</div>${body}</div></section>`;
+  }
+  document.addEventListener("change", (e) => {
+    const cb = e.target.closest("[data-tcmp]");
+    if (!cb || !tourCmp.id) return;
+    const k = +cb.dataset.tcmp;
+    if (cb.checked) tourCmp.sel.add(k);
+    else tourCmp.sel.delete(k);
+    const el = $("#tcmp");
+    if (el) el.outerHTML = tourCmpHtml(tourCmp.id);
+  });
 
   /* ---------- Veterans: Umas treinadas (importadas do jogo) ---------- */
   const SKILLS = window.CM_SKILLS || {};

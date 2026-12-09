@@ -496,3 +496,29 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test("Campeonato: compara as opções de uma corrida", async () => {
+  const { context, page, errors } = await openPage();
+  const pick = async (k, n) => {
+    await page.goto(base + `#opt-RTD-Q1-${k}`);
+    await page.locator(".runner .main").click();
+    await page.locator("#pk-list button:not([disabled])").nth(n).click();
+    await page.click('[data-ctab="race"]');
+    await page.click("[data-goplan]");
+    for (const [i, v] of [1150, 800, 1000, 500, 900].entries())
+      await page.fill(`[data-st="${i}"]`, String(v + n * 20));
+  };
+  await pick(0, 0);
+  await page.goto(base + "#race-RTD-Q1");
+  await page.click("#add-opt");
+  await page.waitForFunction(() => /^#opt-RTD-Q1-\d$/.test(location.hash));
+  const k = +(await page.evaluate(() => location.hash.slice(-1)));
+  await pick(k, 3);
+  await page.goto(base + "#race-RTD-Q1");
+  await page.waitForSelector("#tcmp .tcr", { timeout: 60000 });
+  assert.equal(await page.locator("#tcmp .tcr").count(), 2);
+  assert.match(await page.textContent("#tcmp .tcrank"), /lengths/);
+  assert.equal(await page.locator("#tcmp polyline").count(), 4);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
