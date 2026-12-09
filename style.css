@@ -5746,3 +5746,84 @@ button.cc-sk {
   margin-right: 5px;
   border-radius: 3px;
 }
+/* skills no gráfico: uma cor por build (a mesma da linha de velocidade) */
+.cc-grp {
+  --sk: #2f6fd6;
+  --sk2: #24579f;
+}
+.cc-grp.b2 {
+  --sk: #d64545;
+  --sk2: #a83434;
+}
+.cc-grp.bd {
+  --sk: #8a3f9e;
+  --sk2: #6c2f7d;
+}
+.cc-grp .cc-sk i,
+.cc-grp .cc-sk.sk-gold i,
+.cc-grp .cc-sk.sk-uniq i,
+.cc-grp .cc-sk.sk-evo i {
+  background: var(--sk);
+}
+.cc-grp .cc-sk.neg i,
+.cc-grp .cc-sk.neg.sk-gold i,
+.cc-grp .cc-sk.neg.sk-uniq i,
+.cc-grp .cc-sk.neg.sk-evo i {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--sk) 0 5px,
+    var(--sk2) 5px 10px
+  );
+}
+.cc-grp + .cc-grp {
+  margin-top: 4px;
+  padding-top: 2px;
+  border-top: 1px dashed var(--line);
+}
+.cc-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cc-sub .lg {
+  display: inline-block;
+  width: 12px;
+  height: 8px;
+  border-radius: 3px;
+}
+.cc-pas {
+  padding: 1px 8px;
+  border: 1px solid var(--sk);
+  border-radius: 999px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* pista e condições logo acima do gráfico */
+.rctitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 14px 0 2px;
+}
+.rctitle b {
+  font-size: 17px;
+}
+.rctitle span {
+  font-size: 13px;
+}
+.racetab > .rcmp,
+.rskinfo + .rcmp {
+  margin-top: 10px;
+}
+.rctitle .rchead {
+  margin-left: auto;
+  font-size: 12px;
+}
+.rctitle + .cc {
+  margin-top: 6px;
+}

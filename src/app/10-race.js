@@ -315,10 +315,12 @@ function raceTabHtml(t) {
       .map(([x, k]) => [`k:${k}`, `${x.n} (Uma ${k + 1})`]),
   ];
   let o = null,
-    of = null;
+    of = null,
+    oInp = null;
   const cmpOf = (x, ob) => {
     of = L.raceSim(raceInput(x, ob, cm));
     const ci = engineInput(x, ob, cm);
+    oInp = ci;
     return ci && engineRun(ci, redraw);
   };
   if (raceCmp.startsWith("k:")) {
@@ -349,7 +351,6 @@ function raceTabHtml(t) {
       ${sim ? "" : `<label>Ground <select data-ground>${grounds.map((g) => `<option ${(raceGround || cm.gr) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>`}
       <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
-      <small class="muted">${esc(t.st || "Pace Chaser")} · ${esc(courseLine(cm))}</small>
       <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <button type="button" class="btn sm" data-rerun title="Run again with new random races">↻ Rerun</button>
       ${sim ? "" : '<button type="button" class="btn sm" data-tosim>Open in Simulator</button>'}
@@ -416,40 +417,72 @@ function raceTabHtml(t) {
     zero: zeroAt ?? null,
   };
   const ids = inp.skills.map(Number);
-  // onde ativou na corrida do gráfico; se não ativou nela, o ponto mais comum
-  const typ = new Map(view(r).acts.map(([id, a, z]) => [String(id), [a, z]]));
-  const item = (id, key, s) => {
-    const at = typ.get(key) || [s.at, s.end];
-    const kd = skillKind(id);
-    return {
-      id,
-      name: skillName(id),
-      a: at[0],
-      z: at[1],
-      cls: skillClass(id),
-      idle: !typ.has(key),
-      tick: kd.tick,
-      neg: key.startsWith("d:") || !!kd.cost,
-      tip: [`activates in ${Math.round(s.rate * 100)}% of races`, kd.cost]
-        .filter(Boolean)
-        .join(" · "),
+  // skills de uma build no gráfico: onde ativou na corrida mostrada (se não ativou nela,
+  // o ponto mais comum); passivas à parte; debuffs recebidos num grupo próprio
+  const skillGroup = (res, sk, dbs) => {
+    const typ = new Map(
+      view(res).acts.map(([id, a, z]) => [String(id), [a, z]]),
+    );
+    const item = (id, key, s) => {
+      const at = typ.get(key) || [s.at, s.end];
+      const kd = skillKind(id);
+      return {
+        id,
+        name: skillName(id),
+        a: at[0],
+        z: at[1],
+        idle: !typ.has(key),
+        tick: kd.tick,
+        neg: key.startsWith("d:") || !!kd.cost,
+        tip: [`activates in ${Math.round(s.rate * 100)}% of races`, kd.cost]
+          .filter(Boolean)
+          .join(" · "),
+      };
     };
+    const passives = sk
+      .filter(
+        (id) =>
+          res.skills[id] && res.skills[id].rate > 0 && skillKind(id).passive,
+      )
+      .map((id) => ({ id, name: skillName(id) }));
+    const items = sk
+      .filter((id) => !passives.some((p) => p.id === id))
+      .map((id) => [id, res.skills[id]])
+      .filter(([, s]) => s && s.at >= 0)
+      .map(([id, s]) => item(id, String(id), s));
+    const deb = (dbs || [])
+      .map(Number)
+      .map((id) => [id, res.skills["d:" + id]])
+      .filter(([, s]) => s && s.at >= 0)
+      .map(([id, s]) => item(id, "d:" + id, s));
+    return { items, passives, deb };
   };
-  const passives = ids
-    .filter(
-      (id) => r.skills[id] && r.skills[id].rate > 0 && skillKind(id).passive,
-    )
-    .map((id) => ({ id, name: skillName(id), cls: skillClass(id) }));
-  const skills = ids
-    .filter((id) => !passives.some((p) => p.id === id))
-    .map((id) => [id, r.skills[id]])
-    .filter(([, s]) => s && s.at >= 0)
-    .map(([id, s]) => item(id, String(id), s));
-  const debuffs = (inp.debuffs || [])
-    .map(Number)
-    .map((id) => [id, r.skills["d:" + id]])
-    .filter(([, s]) => s && s.at >= 0)
-    .map(([id, s]) => item(id, "d:" + id, s));
+  const g1 = skillGroup(r, ids, inp.debuffs);
+  const g2 =
+    o && oInp ? skillGroup(o, oInp.skills.map(Number), oInp.debuffs) : null;
+  const chartGroups = [
+    {
+      label: g2 ? "This build" : "",
+      cls: "b1",
+      lg: "v1",
+      items: g1.items,
+      passives: g1.passives,
+    },
+    ...(g2
+      ? [
+          {
+            label: "Compared",
+            cls: "b2",
+            lg: "v2",
+            items: g2.items,
+            passives: g2.passives,
+          },
+        ]
+      : []),
+    ...(g1.deb.length
+      ? [{ label: "Debuffs received", cls: "bd", items: g1.deb }]
+      : []),
+  ];
   // tabela das skills: quanto cada uma vale (corpos), quanto ativa e onde
   const gains = gainsOf(inp, redraw);
   const rows = ids
@@ -490,7 +523,9 @@ function raceTabHtml(t) {
       )}<div class="foldb"><table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th></tr></thead><tbody>${rows}</tbody></table></div></div>`
     : "";
   const vr = view(r);
-  const tl = `<div class="label sub rchead"><span>Course</span><label>Race <select data-rview>${[
+  // pista e condições logo acima do gráfico (como o título do Umalator)
+  const gr = (!cm.sim && raceGround) || cm.gr;
+  const tl = `<div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, gr, `Mood ${L.MOODS[hpMood][0]}`].filter(Boolean).join(" · "))}</span><span class="muted">${esc(t.st || "Pace Chaser")}</span><span class="rchead"><label>Race <select data-rview>${[
     ["typical", "Typical"],
     ["best", "Best"],
     ["worst", "Worst"],
@@ -501,7 +536,7 @@ function raceTabHtml(t) {
     )
     .join(
       "",
-    )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></div>${courseChartHtml(
+    )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${courseChartHtml(
     cm,
     cd,
     {
@@ -514,19 +549,17 @@ function raceTabHtml(t) {
         { pts: hpPts(r), cls: "cc-h1", max: r.maxHp },
       ],
       hpMarks,
-      skills,
-      passives,
-      debuffs,
+      groups: chartGroups,
     },
   )}
     <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""}</div>
     <div class="rskinfo" hidden></div>
+    ${cmpBox}
     ${skTable}
     <p class="rcredit muted">Race engine: <a href="https://alpha123.github.io/uma-tools/umalator-global/" target="_blank" rel="noopener">Umalator</a> (GPL-3.0)</p>`;
   return `<div class="racetab">
     ${head}
     ${copyEd}
-    ${cmpBox}
     ${stats}
     ${tl}
   </div>`;

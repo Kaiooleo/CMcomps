@@ -157,13 +157,26 @@ function courseChartHtml(cm, cd, opt = {}) {
       ? `<div class="cc-row cc-skills" style="height:${lanes.length * 22}px">${html}</div>`
       : "";
   };
-  const skRows = pack(opt.skills || []);
-  const dbRows = pack(opt.debuffs || []);
-  const passives = (opt.passives || [])
-    .map(
-      (k) =>
-        `<button type="button" class="skill ${k.cls || ""}" data-skid="${k.id}" title="Always on (stat bonus from the start)">${skillIcon(k.id)}${esc(k.name)}</button>`,
-    )
+  // grupos de skills, um por build (cada um numa cor só, a mesma da linha de velocidade)
+  const groups = (
+    opt.groups || [
+      { items: opt.skills || [], passives: opt.passives || [] },
+      ...(opt.debuffs && opt.debuffs.length
+        ? [{ label: "Debuffs received", items: opt.debuffs }]
+        : []),
+    ]
+  )
+    .map((g) => {
+      const rows = pack(g.items.map((k) => ({ ...k, cls: g.cls || k.cls })));
+      const pas = (g.passives || [])
+        .map(
+          (k) =>
+            `<button type="button" class="cc-pas" data-skid="${k.id}" title="Always on (stat bonus from the start)">${esc(k.name)}</button>`,
+        )
+        .join("");
+      if (!rows && !pas) return "";
+      return `<div class="cc-grp ${g.cls || ""}">${g.label ? `<div class="cc-sub"><span class="lg ${g.lg || ""}"></span>${esc(g.label)}</div>` : ""}${pas ? `<div class="cc-pass"><small>Always on</small>${pas}</div>` : ""}${rows}</div>`;
+    })
     .join("");
 
   const step = d > 2600 ? 400 : 200;
@@ -195,9 +208,7 @@ function courseChartHtml(cm, cd, opt = {}) {
     <div class="cc-row cc-band">${segs}</div>
     <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>
     <div class="cc-row cc-secs">${secs}</div>
-    ${passives ? `<div class="cc-pass"><small>Always on</small>${passives}</div>` : ""}
-    ${skRows}
-    ${dbRows ? `<div class="cc-sub">Debuffs received</div>${dbRows}` : ""}
+    ${groups}
     <div class="cc-row cc-x">${ticks.join("")}</div>
   </div>`;
 }
