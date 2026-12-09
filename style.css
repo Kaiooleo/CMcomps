@@ -6231,3 +6231,15 @@ button.cc-sk {
   width: 22px;
   height: 22px;
 }
+/* rating no card resumido: no fim da linha das aptidões */
+.umacard .mrate {
+  margin-left: auto;
+  gap: 3px;
+}
+.umacard .mrate small {
+  margin-right: 2px;
+  color: var(--muted);
+}
+.umacard .mrate b {
+  font-size: 13px;
+}

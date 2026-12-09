@@ -683,7 +683,12 @@
           `<span class="mapt"><small>${APT_NAMES[i]}</small>${aptIcon(b.apt[i]) || "–"}</span>`,
       )
       .join("");
-    return `<span class="label">Build</span><span class="mbuild"><span class="mstats">${b.st.map((x) => `<span>${rankHtml(x)}<b class="num">${x || "–"}</b></span>`).join("")}</span><span class="mapts">${apts}<small class="muted">${b.sk.length} skills</small></span></span>`;
+    // rating da build: o do jogo (veteran importada) ou o calculado
+    const rt = ratingTotal(t, b);
+    const rate = rt
+      ? `<span class="mapt mrate" title="Rating"><small>Rating</small>${rankIcon(L.rankOf(rt).rank)}<b class="num">${rt.toLocaleString("en")}</b></span>`
+      : "";
+    return `<span class="label">Build</span><span class="mbuild"><span class="mstats">${b.st.map((x) => `<span>${rankHtml(x)}<b class="num">${x || "–"}</b></span>`).join("")}</span><span class="mapts">${apts}<small class="muted">${b.sk.length} skills</small>${rate}</span></span>`;
   }
 
   /** Card resumido de uma opção, no estilo da página do CM; clicar abre a build. */
