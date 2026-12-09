@@ -59,7 +59,7 @@ function rbHtml(t) {
 // a lista detalhada fica aberta/fechada entre uma tela e outra
 let rbOpen = false;
 let sparkEdit = false; // editor de sparks dos pais aberto
-let cardTab = "build"; // aba aberta no card da Uma: build, parents ou deck
+let cardTab = "pardeck"; // aba aberta no card da Uma: pardeck (pais e deck), build ou race
 function rbListHtml(t) {
   const r = deckRb(t);
   if (!r) return "";

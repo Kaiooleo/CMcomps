@@ -6025,3 +6025,8 @@ button.cc-sk {
 .dbtot {
   color: var(--muted);
 }
+.pdeck {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}

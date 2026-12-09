@@ -175,7 +175,12 @@ async function openSkillPicker(t, api) {
       <button type="button" class="btn" id="skp-close" aria-label="Close">×</button>
     </div>
     <div class="skpfil">
-      ${SKF.map(([k, l, names]) => `<div class="skpg"><span class="label">${l}</span><div>${chips(k, names)}</div></div>`).join("")}
+      ${SKF.filter(([k]) => !(own && k === "pha"))
+        .map(
+          ([k, l, names]) =>
+            `<div class="skpg"><span class="label">${l}</span><div>${chips(k, names)}</div></div>`,
+        )
+        .join("")}
       <div class="skpg skpeff"><span class="label">Effect</span><div>${effs.map((e) => `<button type="button" class="tog" data-skf="eff" data-v="${e}" aria-pressed="${!!(skPick.f.eff && skPick.f.eff.has(e))}">${effIcon(e)}</button>`).join("")}</div></div>
       <div class="skpg skpquick" ${own ? "hidden" : ""}><span class="label">Show</span><div>
         <button type="button" class="tog" data-skq="course" aria-pressed="${skPick.course}" ${pickerPvp ? "" : "disabled"}>This course</button>
@@ -199,7 +204,7 @@ async function openSkillPicker(t, api) {
       if (!own && skPick.deck && !deckSk.has(id)) return false;
       const bits = skillInfo(id)[0];
       for (const [k, , , off] of SKF.slice(1)) {
-        if (!f[k] || !f[k].size) continue;
+        if (!f[k] || !f[k].size || (own && k === "pha")) continue;
         if (![...f[k]].some((i) => bits & (1 << (off + i)))) return false;
       }
       return true;
@@ -340,13 +345,10 @@ async function evoPopup(anchor, from, to) {
   });
 }
 function planRowHtml(plan, row, evo) {
-  const [id, hint, whiteHint, evolved] = row;
+  const [id, hint, , evolved] = row;
   const to = evo.get(id);
   const shown = to && evolved ? to : id;
   const cost = L.planSkillCost(plan, SKILLS, row);
-  // dourada (ou ◎) sem a branca na lista: a branca vem dentro dela, como no jogo
-  const pre = L.skillPrereq(id, SKILLS);
-  const inner = pre && !plan.sk.some(([x]) => x === pre) ? pre : null;
   const mis = window.CM_SKILL_INFO && planT && skillMisfit(shown, planT);
   return `<li data-sk="${id}" class="${mis ? "misfit" : ""}" ${mis ? `title="Wrong ${mis.join(", ")} for this course"` : ""}>
     <span class="pname"><span class="skill ${skillClass(shown)}" ${shown !== id ? `title="Evolved from ${esc(skillName(id))}"` : ""}>${skillIcon(shown)}${esc(skillName(shown))}</span>${to ? `<button type="button" class="evoinfo" data-evoinfo="${to}" data-from="${id}" aria-label="Evolution conditions">!</button>` : ""}</span>
@@ -354,7 +356,6 @@ function planRowHtml(plan, row, evo) {
     ${hintSel("data-hint", id, hint)}
     <b class="num spc">${cost}<small> SP</small></b>
     <button type="button" class="x" data-rmsk="${id}" aria-label="Remove ${esc(skillName(id))}">×</button>
-    ${inner ? `<span class="pfor"><small class="muted">includes ${esc(skillName(inner))}</small>${hintSel("data-whint", id, whiteHint || 0)}</span>` : ""}
   </li>`;
 }
 function uniqueRow(t) {
@@ -624,9 +625,8 @@ function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
   ${
     big
       ? `<div class="cbody"><div class="ctabs" role="tablist" aria-label="Uma sections">${[
+          ["pardeck", "Parents & Deck"],
           ["build", "Build"],
-          ["parents", "Parents"],
-          ["deck", "Deck"],
           ...(pickerPvp && pickerPvp.m && t.n ? [["race", "Race"]] : []),
         ]
           .map(
@@ -635,15 +635,15 @@ function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
           )
           .join("")}</div>
   <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${runnerVetHtml(t)}</div>
-  <div class="ctab ctab-par" data-tab="parents" ${cardTab === "parents" ? "" : "hidden"}>
-    <div><div class="tree">
+  <div class="ctab" data-tab="pardeck" ${cardTab === "pardeck" ? "" : "hidden"}>
+  <div class="ctab-par">
+    <div><div class="label">Parents</div><div class="tree">
         ${parent(0)}${parent(3)}
         ${parent(1)}${parent(2)}${parent(4)}${parent(5)}
       </div>${lineageSparksHtml(t)}</div>
     <div>${affinityHtml(t)}</div>
   </div>
-  <div class="ctab" data-tab="deck" ${cardTab === "deck" ? "" : "hidden"}>
-    <div class="label deckhead"><span></span>${rbHtml(t)}</div><div class="deck">${deck}</div>${rbListHtml(t)}
+  <div class="pdeck"><div class="label deckhead"><span>Deck</span>${rbHtml(t)}</div><div class="deck">${deck}</div>${rbListHtml(t)}</div>
   </div>
   <div class="ctab" data-tab="race" ${cardTab === "race" ? "" : "hidden"}>${cardTab === "race" ? raceTabHtml(t) : ""}</div></div>`
       : `<div class="lower">
