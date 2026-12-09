@@ -280,6 +280,56 @@
   /** No celular, blocos já preenchidos começam fechados. */
   const narrow = () => window.matchMedia("(max-width: 560px)").matches;
 
+  /* ---------- seletor com os ícones do jogo (aptidão, mood) ----------
+     Um <select> escondido guarda o valor (os eventos "change" continuam iguais); o botão
+     mostra o ícone da opção escolhida e abre uma caixinha com os ícones de todas. */
+  function gameSelect(attrs, items, value, label) {
+    const cur = items.find((o) => String(o.v) === String(value)) || items[0];
+    return `<span class="gsel"><button type="button" class="gsel-b" aria-haspopup="listbox" aria-label="${esc(label || "")}">${cur.html}</button><select ${attrs} hidden aria-hidden="true" tabindex="-1">${items
+      .map(
+        (o) =>
+          `<option value="${esc(String(o.v))}" ${o === cur ? "selected" : ""} data-h="${esc(o.html)}">${esc(o.label || String(o.v))}</option>`,
+      )
+      .join("")}</select></span>`;
+  }
+  document.addEventListener("click", (e) => {
+    const old = document.querySelector(".gsel-pop");
+    const pick = e.target.closest && e.target.closest(".gsel-pop [data-v]");
+    if (pick && old) {
+      const sel = old._sel;
+      sel.value = pick.dataset.v;
+      const b = sel.previousElementSibling;
+      b.innerHTML = sel.selectedOptions[0].dataset.h;
+      old.remove();
+      sel.dispatchEvent(new window.Event("change", { bubbles: true }));
+      b.focus();
+      return;
+    }
+    if (old && !old.contains(e.target)) old.remove();
+    const b = e.target.closest && e.target.closest(".gsel-b");
+    if (!b || (old && old._sel === b.nextElementSibling)) return;
+    const sel = b.nextElementSibling;
+    const pop = document.createElement("div");
+    pop.className = "gsel-pop";
+    pop.setAttribute("role", "listbox");
+    pop._sel = sel;
+    pop.innerHTML = [...sel.options]
+      .map(
+        (o) =>
+          `<button type="button" role="option" data-v="${esc(o.value)}" aria-selected="${o.selected}" title="${esc(o.textContent)}">${o.dataset.h}</button>`,
+      )
+      .join("");
+    document.body.append(pop);
+    const r = b.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    pop.style.left = `${Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - w - 8))}px`;
+    pop.style.top = `${window.scrollY + r.bottom + 4}px`;
+    (pop.querySelector('[aria-selected="true"]') || pop.firstChild).focus();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") document.querySelector(".gsel-pop")?.remove();
+  });
+
   /* ---------- imagens (folhas em sp/) ---------- */
   /**
    * Imagem de uma Uma ou carta. Artes e cartas são arquivos próprios em alta
@@ -3330,6 +3380,9 @@
       cost: [...new Set(cost)].join(" · "),
     };
   }
+  /** Mood como no jogo: seta e cor (Great ↑ rosa … Awful ↓ roxo). */
+  const moodIcon = (i) =>
+    `<span class="mood m${i}"><b>${["↑", "↗", "→", "↘", "↓"][i] || "→"}</b>${esc(L.MOODS[i][0])}</span>`;
   let raceView = "typical"; // corrida mostrada no gráfico
   let raceDiff = true; // compare: no gráfico, só as skills que mudam entre as builds
   const fmtTime = (s, dec = 1) =>
@@ -3414,7 +3467,12 @@
         <div class="rsv">${main}</div><small class="muted">${sub}</small>${extra}</div>`;
     const grounds = ["Firm", "Good", "Soft", "Heavy"];
     const head = `<div class="rhead">
-        <label>Mood <select data-mood>${L.MOODS.map(([n], i) => `<option value="${i}" ${i === hpMood ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label>Mood ${gameSelect(
+          "data-mood",
+          L.MOODS.map(([n], i) => ({ v: i, label: n, html: moodIcon(i) })),
+          hpMood,
+          "Mood",
+        )}</label>
         ${!sim && isLoh(cm.id || "") ? `<label>Ground <select data-ground>${grounds.map((g) => `<option ${groundOf(cm) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>` : ""}
         <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
@@ -4099,20 +4157,19 @@
     const p = t.plan;
     const evo = evoOf(t);
     const total = L.planSp(p, SKILLS);
-    const opts = (v) =>
-      L.APT_LETTERS.slice(1)
-        .map(
-          (l, i) =>
-            `<option value="${i + 1}" ${v === i + 1 ? "selected" : ""}>${l}</option>`,
-        )
-        .reverse()
-        .join("") + `<option value="0" ${v ? "" : "selected"}>–</option>`;
+    // S … G com os ícones do jogo, e "–" (sem aptidão)
+    const aptItems = [
+      ...L.APT_LETTERS.slice(1)
+        .map((l, i) => ({ v: i + 1, label: l, html: aptIcon(i + 1) }))
+        .reverse(),
+      { v: 0, label: "–", html: '<span class="gsel-none">–</span>' },
+    ];
     const apts = APT_GROUPS.map(
       ([g, idx, names]) =>
         `<div class="papt"><small>${g}</small>${idx
           .map(
             (i, n) =>
-              `<label><small>${names[n]}</small><span class="aptpick"><span class="aptic">${aptIcon(p.apt[i]) || "–"}</span><select data-apt="${i}" aria-label="${names[n]}">${opts(p.apt[i])}</select></span></label>`,
+              `<label><small>${names[n]}</small><span class="aptpick">${gameSelect(`data-apt="${i}"`, aptItems, p.apt[i] || 0, names[n])}</span></label>`,
           )
           .join("")}</div>`,
     ).join("");
@@ -4164,7 +4221,6 @@
       sel.addEventListener("change", () => {
         p.apt[+sel.dataset.apt] = +sel.value;
         refreshHp(card, t);
-        sel.previousElementSibling.innerHTML = aptIcon(+sel.value) || "–";
         persist();
       }),
     );
@@ -4356,15 +4412,12 @@
             )
             .join("")}</div>
     <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${runnerVetHtml(t)}</div>
-    <div class="ctab" data-tab="pardeck" ${cardTab === "pardeck" ? "" : "hidden"}>
-    <div class="ctab-par">
+    <div class="ctab pdgrid" data-tab="pardeck" ${cardTab === "pardeck" ? "" : "hidden"}>
       <div><div class="label">Parents</div><div class="tree">
           ${parent(0)}${parent(3)}
           ${parent(1)}${parent(2)}${parent(4)}${parent(5)}
-        </div>${lineageSparksHtml(t)}</div>
-      <div>${affinityHtml(t)}</div>
-    </div>
-    <div class="pdeck"><div class="label deckhead"><span>Deck</span>${rbHtml(t)}</div><div class="deck">${deck}</div>${rbListHtml(t)}</div>
+        </div>${lineageSparksHtml(t)}${affinityHtml(t)}</div>
+      <div><div class="label deckhead"><span>Deck</span>${rbHtml(t)}</div><div class="deck">${deck}</div>${rbListHtml(t)}</div>
     </div>
     <div class="ctab" data-tab="race" ${cardTab === "race" ? "" : "hidden"}>${cardTab === "race" ? raceTabHtml(t) : ""}</div></div>`
         : `<div class="lower">

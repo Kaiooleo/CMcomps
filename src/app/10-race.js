@@ -311,6 +311,9 @@ function skillKind(id) {
     own.length > 0 && own.every((e) => e.type === 28 || e.type === 35);
   return { passive, lane, tick: !timed, cost: [...new Set(cost)].join(" · ") };
 }
+/** Mood como no jogo: seta e cor (Great ↑ rosa … Awful ↓ roxo). */
+const moodIcon = (i) =>
+  `<span class="mood m${i}"><b>${["↑", "↗", "→", "↘", "↓"][i] || "→"}</b>${esc(L.MOODS[i][0])}</span>`;
 let raceView = "typical"; // corrida mostrada no gráfico
 let raceDiff = true; // compare: no gráfico, só as skills que mudam entre as builds
 const fmtTime = (s, dec = 1) =>
@@ -395,7 +398,12 @@ function raceTabHtml(t) {
       <div class="rsv">${main}</div><small class="muted">${sub}</small>${extra}</div>`;
   const grounds = ["Firm", "Good", "Soft", "Heavy"];
   const head = `<div class="rhead">
-      <label>Mood <select data-mood>${L.MOODS.map(([n], i) => `<option value="${i}" ${i === hpMood ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label>Mood ${gameSelect(
+        "data-mood",
+        L.MOODS.map(([n], i) => ({ v: i, label: n, html: moodIcon(i) })),
+        hpMood,
+        "Mood",
+      )}</label>
       ${!sim && isLoh(cm.id || "") ? `<label>Ground <select data-ground>${grounds.map((g) => `<option ${groundOf(cm) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>` : ""}
       <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}

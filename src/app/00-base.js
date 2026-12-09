@@ -269,3 +269,53 @@ document.addEventListener("click", (e) => {
 });
 /** No celular, blocos já preenchidos começam fechados. */
 const narrow = () => window.matchMedia("(max-width: 560px)").matches;
+
+/* ---------- seletor com os ícones do jogo (aptidão, mood) ----------
+   Um <select> escondido guarda o valor (os eventos "change" continuam iguais); o botão
+   mostra o ícone da opção escolhida e abre uma caixinha com os ícones de todas. */
+function gameSelect(attrs, items, value, label) {
+  const cur = items.find((o) => String(o.v) === String(value)) || items[0];
+  return `<span class="gsel"><button type="button" class="gsel-b" aria-haspopup="listbox" aria-label="${esc(label || "")}">${cur.html}</button><select ${attrs} hidden aria-hidden="true" tabindex="-1">${items
+    .map(
+      (o) =>
+        `<option value="${esc(String(o.v))}" ${o === cur ? "selected" : ""} data-h="${esc(o.html)}">${esc(o.label || String(o.v))}</option>`,
+    )
+    .join("")}</select></span>`;
+}
+document.addEventListener("click", (e) => {
+  const old = document.querySelector(".gsel-pop");
+  const pick = e.target.closest && e.target.closest(".gsel-pop [data-v]");
+  if (pick && old) {
+    const sel = old._sel;
+    sel.value = pick.dataset.v;
+    const b = sel.previousElementSibling;
+    b.innerHTML = sel.selectedOptions[0].dataset.h;
+    old.remove();
+    sel.dispatchEvent(new window.Event("change", { bubbles: true }));
+    b.focus();
+    return;
+  }
+  if (old && !old.contains(e.target)) old.remove();
+  const b = e.target.closest && e.target.closest(".gsel-b");
+  if (!b || (old && old._sel === b.nextElementSibling)) return;
+  const sel = b.nextElementSibling;
+  const pop = document.createElement("div");
+  pop.className = "gsel-pop";
+  pop.setAttribute("role", "listbox");
+  pop._sel = sel;
+  pop.innerHTML = [...sel.options]
+    .map(
+      (o) =>
+        `<button type="button" role="option" data-v="${esc(o.value)}" aria-selected="${o.selected}" title="${esc(o.textContent)}">${o.dataset.h}</button>`,
+    )
+    .join("");
+  document.body.append(pop);
+  const r = b.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  pop.style.left = `${Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - w - 8))}px`;
+  pop.style.top = `${window.scrollY + r.bottom + 4}px`;
+  (pop.querySelector('[aria-selected="true"]') || pop.firstChild).focus();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") document.querySelector(".gsel-pop")?.remove();
+});

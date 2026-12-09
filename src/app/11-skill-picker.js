@@ -378,20 +378,19 @@ function planHtml(t) {
   const p = t.plan;
   const evo = evoOf(t);
   const total = L.planSp(p, SKILLS);
-  const opts = (v) =>
-    L.APT_LETTERS.slice(1)
-      .map(
-        (l, i) =>
-          `<option value="${i + 1}" ${v === i + 1 ? "selected" : ""}>${l}</option>`,
-      )
-      .reverse()
-      .join("") + `<option value="0" ${v ? "" : "selected"}>–</option>`;
+  // S … G com os ícones do jogo, e "–" (sem aptidão)
+  const aptItems = [
+    ...L.APT_LETTERS.slice(1)
+      .map((l, i) => ({ v: i + 1, label: l, html: aptIcon(i + 1) }))
+      .reverse(),
+    { v: 0, label: "–", html: '<span class="gsel-none">–</span>' },
+  ];
   const apts = APT_GROUPS.map(
     ([g, idx, names]) =>
       `<div class="papt"><small>${g}</small>${idx
         .map(
           (i, n) =>
-            `<label><small>${names[n]}</small><span class="aptpick"><span class="aptic">${aptIcon(p.apt[i]) || "–"}</span><select data-apt="${i}" aria-label="${names[n]}">${opts(p.apt[i])}</select></span></label>`,
+            `<label><small>${names[n]}</small><span class="aptpick">${gameSelect(`data-apt="${i}"`, aptItems, p.apt[i] || 0, names[n])}</span></label>`,
         )
         .join("")}</div>`,
   ).join("");
@@ -443,7 +442,6 @@ function bindPlan(card, t, persist) {
     sel.addEventListener("change", () => {
       p.apt[+sel.dataset.apt] = +sel.value;
       refreshHp(card, t);
-      sel.previousElementSibling.innerHTML = aptIcon(+sel.value) || "–";
       persist();
     }),
   );
@@ -635,15 +633,12 @@ function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
           )
           .join("")}</div>
   <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${runnerVetHtml(t)}</div>
-  <div class="ctab" data-tab="pardeck" ${cardTab === "pardeck" ? "" : "hidden"}>
-  <div class="ctab-par">
+  <div class="ctab pdgrid" data-tab="pardeck" ${cardTab === "pardeck" ? "" : "hidden"}>
     <div><div class="label">Parents</div><div class="tree">
         ${parent(0)}${parent(3)}
         ${parent(1)}${parent(2)}${parent(4)}${parent(5)}
-      </div>${lineageSparksHtml(t)}</div>
-    <div>${affinityHtml(t)}</div>
-  </div>
-  <div class="pdeck"><div class="label deckhead"><span>Deck</span>${rbHtml(t)}</div><div class="deck">${deck}</div>${rbListHtml(t)}</div>
+      </div>${lineageSparksHtml(t)}${affinityHtml(t)}</div>
+    <div><div class="label deckhead"><span>Deck</span>${rbHtml(t)}</div><div class="deck">${deck}</div>${rbListHtml(t)}</div>
   </div>
   <div class="ctab" data-tab="race" ${cardTab === "race" ? "" : "hidden"}>${cardTab === "race" ? raceTabHtml(t) : ""}</div></div>`
       : `<div class="lower">

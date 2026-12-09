@@ -6025,8 +6025,128 @@ button.cc-sk {
 .dbtot {
   color: var(--muted);
 }
-.pdeck {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+/* card da Uma: pais à esquerda, deck à direita (como antes) */
+.pdgrid:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.pdgrid .deck {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pdgrid .affin,
+.pdgrid > div > :last-child:not(.tree) {
+  margin-top: 12px;
+}
+@media (max-width: 900px) {
+  .pdgrid:not([hidden]) {
+    grid-template-columns: 1fr;
+  }
+}
+/* seletor com os ícones do jogo */
+.gsel {
+  display: inline-flex;
+}
+.gsel-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.gsel-b::after {
+  content: "▾";
+  color: var(--muted);
+  font-size: 10px;
+}
+.aptpick .gsel-b {
+  padding: 0 2px;
+  border-color: transparent;
+  background: none;
+}
+.aptpick .gsel-b::after {
+  display: none;
+}
+.gsel-none {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+}
+.gsel-pop {
+  position: absolute;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 260px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+}
+.gsel-pop button {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.gsel-pop button[aria-selected="true"],
+.gsel-pop button:hover,
+.gsel-pop button:focus-visible {
+  border-color: var(--accent);
+}
+.gsel-pop .rkimg {
+  width: 30px;
+  height: 30px;
+}
+.gsel-pop:has(.mood) {
+  flex-direction: column;
+}
+/* mood como no jogo */
+.mood {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 9px 1px 4px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.mood b {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.28);
+  font-size: 12px;
+}
+.mood.m0 {
+  background: #e8508a;
+}
+.mood.m1 {
+  background: #f08a2c;
+}
+.mood.m2 {
+  background: #d9b21c;
+}
+.mood.m3 {
+  background: #4a8fe0;
+}
+.mood.m4 {
+  background: #8a5cd6;
 }
