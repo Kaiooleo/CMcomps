@@ -6096,6 +6096,9 @@
   const GROUNDS = ["Firm", "Good", "Soft", "Heavy"];
   let sim = null;
   /** Uma do Simulator: mesmo formato de uma Uma do time, com uma build planejada. */
+  /** Clima e estação com o ícone do jogo (img/weather.webp, img/seasons.webp: 4 ícones em coluna). */
+  const condIcon = (sprite, i, label) =>
+    `<span class="condi"><i class="cimg" style="background-image:url(img/${sprite}.webp);background-position:0 ${(i * 100) / 3}%" aria-hidden="true"></i>${esc(label)}</span>`;
   function simUma(n, st, plan, extra = {}) {
     return Object.assign(L.blankUma(), {
       n: n || null,
@@ -6269,8 +6272,18 @@
             .join("");
         })()}</select></label>
         <label>Ground <select data-sim="gr">${GROUNDS.map((g) => opt(g, g, g === cm.gr)).join("")}</select></label>
-        <label>Weather <select data-sim="we">${WEATHERS.map((g) => opt(g, g, g === cm.we)).join("")}</select></label>
-        <label>Season <select data-sim="se">${SEASONS.map((g) => opt(g, g, g === cm.se)).join("")}</select></label>
+        <label>Weather ${gameSelect(
+          'data-sim="we"',
+          WEATHERS.map((g, i) => ({ v: g, html: condIcon("weather", i, g) })),
+          cm.we,
+          "Weather",
+        )}</label>
+        <label>Season ${gameSelect(
+          'data-sim="se"',
+          SEASONS.map((g, i) => ({ v: g, html: condIcon("seasons", i, g) })),
+          cm.se,
+          "Season",
+        )}</label>
         <label>Use a PvP <select data-sim="from"><option value="">—</option>${fromPvp}</select></label>
       </div>
       <div class="ln muted">${courseLine(cm)} · ${cond(cm)}</div>
@@ -6289,7 +6302,7 @@
       <div class="stab" data-stabp="build" ${simTab === "build" ? "" : "hidden"}>
       <div class="simrow">
         <button type="button" class="simuma" data-sim="uma">${t.n ? `<span class="av">${charImg(t.n)}</span><b>${esc(t.n)}</b>` : "<b>Choose an Uma</b>"}</button>
-        <label>Style <select data-sim="st">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
+        <label>Style <select data-sim="st" class="${stClass(t.st)}">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
         ${vets.length || pvps.length ? `<label>Load a build <select data-sim="load"><option value="">—</option>${group("Veterans", vets)}${group("PvP builds", pvps)}</select></label>` : ""}
       </div>
       ${t.n && t.plan ? planHtml(t) : ""}

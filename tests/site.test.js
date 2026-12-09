@@ -472,7 +472,8 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   await page.fill("#pk-q", "Kitasan Black");
   await page.locator("#pk-list button").first().click();
   await page.selectOption('[data-sim="tr"]', "Kyoto");
-  await page.selectOption('[data-sim="we"]', "Rain");
+  await page.click('.gsel-b[aria-label="Weather"]');
+  await page.click('.gsel-pop [data-v="Rain"]');
   for (const [i, v] of [1300, 900, 1100, 600, 1000].entries())
     await page.fill(`[data-st="${i}"]`, String(v));
   await page.click('[data-stab="race"]');

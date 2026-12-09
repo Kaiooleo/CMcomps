@@ -6526,3 +6526,105 @@ button.cc-sk {
 .rfind [data-fadd] {
   white-space: nowrap;
 }
+/* campos: todos no visual do site (borda fina, fundo do painel, cantos arredondados) */
+:where(
+  select,
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="file"],
+    [type="color"]
+  ),
+  textarea
+) {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--surface);
+  color: var(--fg);
+  padding: 4px 8px;
+}
+:where(select, input, textarea):hover {
+  border-color: color-mix(in srgb, var(--line) 50%, var(--muted));
+}
+:where(select, input, textarea):focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+/* seta própria nos seletores maiores (a do sistema destoa no Windows) */
+.simrow select,
+.rhead select,
+.fields select,
+.vform select,
+.rdeb select,
+.hpmood select,
+.rfind-head select {
+  appearance: none;
+  min-height: 30px;
+  padding: 4px 26px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a93a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 10px 6px;
+  color: var(--fg);
+  font-size: 13px;
+}
+.simrow select option,
+.rhead select option {
+  background: var(--surface);
+  color: var(--fg);
+}
+.simrow .gsel-b {
+  min-height: 30px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+/* clima e estação com o ícone do jogo */
+.condi {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.cimg {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  background: 0 0 / 100% 400% no-repeat;
+}
+.gsel-pop:has(.condi) {
+  flex-direction: column;
+}
+.gsel-pop:has(.condi) button {
+  padding: 3px 8px 3px 4px;
+  font-size: 13px;
+}
+.simrow .gsel-b {
+  gap: 8px;
+  padding-right: 9px;
+}
+.simrow .gsel-b::after {
+  content: "";
+  width: 10px;
+  height: 6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a93a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat;
+}
+.simrow label > .gsel {
+  display: flex;
+}
+.simrow label > .gsel > .gsel-b {
+  flex: 1;
+}
+.simrow .gsel-b::after {
+  margin-left: auto;
+}
+.simrow select[class*="st-"] {
+  color: var(--st);
+  font-weight: 600;
+}
