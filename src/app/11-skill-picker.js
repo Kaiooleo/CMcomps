@@ -472,6 +472,18 @@ const lowStarCard = (t) => {
   const u = uniqueOf(t);
   return !!u && u < 100000;
 };
+/** Só o total: o do jogo para veteran importada; senão, o calculado. */
+function ratingTotal(t, b) {
+  if (!b.id) return buildRating(t, b).total; // build planejada
+  if (b.score) return b.score;
+  const u = b.sk.find(([id]) => id < 200000);
+  return L.rating(
+    b,
+    b.sk.filter(([id]) => id >= 200000).map(([id]) => id),
+    u ? [u[0], u[1] || 1] : null,
+    window.CM_GRADES || {},
+  ).total;
+}
 /** Rating de uma veteran: o do jogo (vem no arquivo importado) ou, sem ele, o calculado. */
 function vetRatingHtml(v) {
   const u = v.sk.find(([id]) => id < 200000);

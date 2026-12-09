@@ -394,6 +394,27 @@ async function renderShare(id) {
     ctx.fillStyle = SH.fg;
     ctx.font = SH.font(800, 34);
     ctx.fillText(umaWr(t, total), tx + 32, cy + 150);
+    // rating da build (評価点), à direita do WR
+    const rb = shareOpts.build && buildOf(t);
+    if (rb) {
+      const rt = ratingTotal(t, rb);
+      const rx = x + cw - 22;
+      ctx.textAlign = "right";
+      ctx.fillStyle = SH.muted;
+      ctx.font = SH.font(700, 13);
+      ctx.fillText("RATING", rx, cy + 120);
+      ctx.fillStyle = SH.fg;
+      ctx.font = SH.font(800, 24);
+      const txt = rt.toLocaleString("en");
+      ctx.fillText(txt, rx, cy + 150);
+      ctx.textAlign = "left";
+      drawRank(
+        L.rankOf(rt).rank,
+        rx - ctx.measureText(txt).width - 32,
+        cy + 127,
+        28,
+      );
+    }
     if (t.w != null) {
       ctx.fillStyle = SH.muted;
       ctx.font = SH.font(500, 15);
@@ -857,7 +878,8 @@ async function renderShareTall(id) {
     const b = withBuild && buildOf(t);
     if (b) {
       const py = y + 212;
-      const sw = (W - 2 * P - 44) / 5;
+      // 5 status e, por último, o rating da build
+      const sw = (W - 2 * P - 44) / 6;
       b.st.forEach((v, i) => {
         const sx = ix + i * sw;
         drawRank(L.statRank(v), sx, py, 30);
@@ -865,6 +887,14 @@ async function renderShareTall(id) {
         ctx.font = SH.font(800, 22);
         ctx.fillText(v ? String(v) : "–", sx + 36, py + 23);
       });
+      const rt = ratingTotal(t, b);
+      ctx.fillStyle = SH.muted;
+      ctx.font = SH.font(700, 12);
+      ctx.fillText("RATING", ix + 5 * sw + 36, py + 42);
+      drawRank(L.rankOf(rt).rank, ix + 5 * sw, py, 30);
+      ctx.fillStyle = SH.fg;
+      ctx.font = SH.font(800, 22);
+      ctx.fillText(rt.toLocaleString("en"), ix + 5 * sw + 36, py + 23);
     }
   }
   let ey = HEAD + rowsH;

@@ -4642,6 +4642,18 @@
     const u = uniqueOf(t);
     return !!u && u < 100000;
   };
+  /** Só o total: o do jogo para veteran importada; senão, o calculado. */
+  function ratingTotal(t, b) {
+    if (!b.id) return buildRating(t, b).total; // build planejada
+    if (b.score) return b.score;
+    const u = b.sk.find(([id]) => id < 200000);
+    return L.rating(
+      b,
+      b.sk.filter(([id]) => id >= 200000).map(([id]) => id),
+      u ? [u[0], u[1] || 1] : null,
+      window.CM_GRADES || {},
+    ).total;
+  }
   /** Rating de uma veteran: o do jogo (vem no arquivo importado) ou, sem ele, o calculado. */
   function vetRatingHtml(v) {
     const u = v.sk.find(([id]) => id < 200000);
@@ -5580,6 +5592,27 @@
       ctx.fillStyle = SH.fg;
       ctx.font = SH.font(800, 34);
       ctx.fillText(umaWr(t, total), tx + 32, cy + 150);
+      // rating da build (評価点), à direita do WR
+      const rb = shareOpts.build && buildOf(t);
+      if (rb) {
+        const rt = ratingTotal(t, rb);
+        const rx = x + cw - 22;
+        ctx.textAlign = "right";
+        ctx.fillStyle = SH.muted;
+        ctx.font = SH.font(700, 13);
+        ctx.fillText("RATING", rx, cy + 120);
+        ctx.fillStyle = SH.fg;
+        ctx.font = SH.font(800, 24);
+        const txt = rt.toLocaleString("en");
+        ctx.fillText(txt, rx, cy + 150);
+        ctx.textAlign = "left";
+        drawRank(
+          L.rankOf(rt).rank,
+          rx - ctx.measureText(txt).width - 32,
+          cy + 127,
+          28,
+        );
+      }
       if (t.w != null) {
         ctx.fillStyle = SH.muted;
         ctx.font = SH.font(500, 15);
@@ -6047,7 +6080,8 @@
       const b = withBuild && buildOf(t);
       if (b) {
         const py = y + 212;
-        const sw = (W - 2 * P - 44) / 5;
+        // 5 status e, por último, o rating da build
+        const sw = (W - 2 * P - 44) / 6;
         b.st.forEach((v, i) => {
           const sx = ix + i * sw;
           drawRank(L.statRank(v), sx, py, 30);
@@ -6055,6 +6089,14 @@
           ctx.font = SH.font(800, 22);
           ctx.fillText(v ? String(v) : "–", sx + 36, py + 23);
         });
+        const rt = ratingTotal(t, b);
+        ctx.fillStyle = SH.muted;
+        ctx.font = SH.font(700, 12);
+        ctx.fillText("RATING", ix + 5 * sw + 36, py + 42);
+        drawRank(L.rankOf(rt).rank, ix + 5 * sw, py, 30);
+        ctx.fillStyle = SH.fg;
+        ctx.font = SH.font(800, 22);
+        ctx.fillText(rt.toLocaleString("en"), ix + 5 * sw + 36, py + 23);
       }
     }
     let ey = HEAD + rowsH;
