@@ -349,39 +349,51 @@ function planRowHtml(plan, row, evo) {
   const to = evo.get(id);
   const shown = to && evolved ? to : id;
   const cost = L.planSkillCost(plan, SKILLS, row);
-  // dourada (ou ◎) com a branca dentro: selo pequeno com a dica da branca (some se 0)
+  // dourada (ou ◎) com a branca dentro: um selo só com as duas dicas ("Lv3 · ○1");
+  // a caixinha mostra uma linha para cada, com o nome
   const pre = L.skillPrereq(id, SKILLS);
   const inner = pre && !plan.sk.some(([x]) => x === pre) ? pre : null;
-  const wsel = inner
-    ? `<span class="wsel" title="Hint of ${esc(skillName(inner))} (included)">${gameSelect(
-        `data-whint="${id}"`,
-        [0, 1, 2, 3, 4, 5].map((n) => ({
-          v: n,
-          label: n ? `Hint ${n}` : "No hint",
-          html: `<span class="whb ${n ? "" : "off"}">○${n ? ` Lv${n}` : ""}</span>`,
-        })),
-        whiteHint || 0,
-        `Hint of ${skillName(inner)}`,
-      )}</span>`
-    : '<span class="wsel"></span>';
+  const pct = (n) => Math.round(L.HINT_DISCOUNT[n] * 100);
+  const items = (pfx) =>
+    [0, 1, 2, 3, 4, 5].map((n) => ({
+      v: n,
+      label: n ? `Hint ${n} (−${pct(n)}%)` : "No hint",
+      html: n
+        ? `<span class="hb">${pfx}Lv${n}<small>−${pct(n)}%</small></span>`
+        : `<span class="hb off">${pfx}–</span>`,
+    }));
+  const h = hint || 0,
+    wh = whiteHint || 0;
+  const badge = inner
+    ? `<span class="hb ${h || wh ? "" : "off"}">${h ? `Lv${h}` : "Hint"}<span class="hbw ${wh ? "" : "off"}">○${wh ? wh : ""}</span></span>`
+    : `<span class="hb ${h ? "" : "off"}">${h ? `Lv${h}` : "Hint"}</span>`;
+  const hintCtl = `<span class="hsel" title="${inner ? `Hints: ${esc(skillName(id))} and ${esc(skillName(inner))} (included)` : `Hint of ${esc(skillName(id))}`}">${gameSelectMulti(
+    [
+      {
+        attrs: `data-hint="${id}"`,
+        items: items(""),
+        value: h,
+        title: skillName(id),
+      },
+      ...(inner
+        ? [
+            {
+              attrs: `data-whint="${id}"`,
+              items: items(""),
+              value: wh,
+              title: `${skillName(inner)} (included)`,
+            },
+          ]
+        : []),
+    ],
+    badge,
+    `Hint of ${skillName(id)}`,
+  )}</span>`;
   const mis = window.CM_SKILL_INFO && planT && skillMisfit(shown, planT);
   return `<li data-sk="${id}" class="${mis ? "misfit" : ""}" ${mis ? `title="Wrong ${mis.join(", ")} for this course"` : ""}>
     <span class="pname"><span class="skill ${skillClass(shown)}" title="${esc(skillName(shown))}${shown !== id ? ` · evolved from ${esc(skillName(id))}` : ""}">${skillIcon(shown)}${esc(skillName(shown))}</span>${to ? `<button type="button" class="evoinfo" data-evoinfo="${to}" data-from="${id}" aria-label="Evolution conditions">!</button>` : ""}</span>
     ${to ? `<button type="button" class="btn pevo" data-evo="${id}" aria-pressed="${!!evolved}">${evolved ? "Evolved" : "Evolve"}</button>` : "<span></span>"}
-    <span class="phint"><span class="hsel">${gameSelect(
-      `data-hint="${id}"`,
-      [0, 1, 2, 3, 4, 5].map((n) => ({
-        v: n,
-        label: n
-          ? `Hint ${n} (−${Math.round(L.HINT_DISCOUNT[n] * 100)}%)`
-          : "No hint",
-        html: n
-          ? `<span class="hb" title="Hint ${n}: −${Math.round(L.HINT_DISCOUNT[n] * 100)}% SP">Lv${n}</span>`
-          : '<span class="hb off">Hint</span>',
-      })),
-      hint || 0,
-      `Hint of ${skillName(id)}`,
-    )}</span>${wsel}</span>
+    <span class="phint">${hintCtl}</span>
     <b class="num spc">${cost}<small> SP</small></b>
     <button type="button" class="x" data-rmsk="${id}" aria-label="Remove ${esc(skillName(id))}">×</button>
   </li>`;
@@ -406,6 +418,11 @@ function planHtml(t) {
   const p = t.plan;
   const evo = evoOf(t);
   const total = L.planSp(p, SKILLS);
+  // SP efetivo (como no Hakuraku): todas as skills pelo preço cheio, sem dicas nem Fast Learner
+  const full = L.planSp(
+    { ...p, fast: false, sk: p.sk.map(([id, , , e]) => [id, 0, 0, e]) },
+    SKILLS,
+  );
   // S … G com os ícones do jogo, e "–" (sem aptidão)
   const aptItems = [
     ...L.APT_LETTERS.slice(1)
@@ -440,7 +457,7 @@ function planHtml(t) {
       .join(
         "",
       )}<li class="padd"><button type="button" data-browse>+ Add skill</button></li></ol>
-    <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span></div>
+    <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span class="psum"><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span><small class="muted" title="All skills at full price (no hints, no Fast Learner), whites inside golds included">Effective <b class="num">${full.toLocaleString("en")}</b> SP</small></span></div>
   </div>`;
 }
 /** Liga os campos da build planejada (redesenha só o bloco dela). */
