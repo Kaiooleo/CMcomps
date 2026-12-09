@@ -2414,9 +2414,7 @@
         } catch {
           /* sem localStorage */
         }
-      } else if (el.matches("[data-dbadd]") && el.value && pickerPvp)
-        setDebuffs(pickerPvp, [...debuffsOf(pickerPvp), +el.value]);
-      else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
+      } else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
       else if (el.matches("[data-cmp]")) raceCmp = el.value;
       else if (el.matches("[data-rview]")) raceView = el.value;
       else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
@@ -2451,6 +2449,29 @@
       if (e.target.closest("[data-rerun]")) {
         raceSeed = 1 + Math.floor(Math.random() * 2 ** 30);
         refreshHp(card, t);
+        return;
+      }
+      if (e.target.closest("[data-dbpick]") && pickerPvp) {
+        // a mesma tela das skills, com a lista de debuffs
+        const cm = pickerPvp;
+        const q = skPick.q;
+        skPick.q = "";
+        openSkillPicker(t, {
+          pool: DEBUFFS || [],
+          label: debuffLabel,
+          add: (id) => setDebuffs(cm, [...debuffsOf(cm), id]),
+          remove: (id) =>
+            setDebuffs(
+              cm,
+              debuffsOf(cm).filter((x) => x !== id),
+            ),
+          blockedBy: () => null,
+          list: () => debuffsOf(cm).map((id) => [id]),
+          done: () => {
+            skPick.q = q;
+            refreshHp(card, t);
+          },
+        });
         return;
       }
       const dbrm = e.target.closest("[data-dbrm]");
@@ -3656,6 +3677,13 @@
     </div>`;
   }
 
+  // herdada (9xxxxx) tem efeito menor que a original
+  const debuffLabel = (id) => {
+    const n = skillName(id);
+    return id >= 900000 && id < 1000000 && !/inherited/i.test(n)
+      ? `${n} (inherited)`
+      : n;
+  };
   const lenTxt = (v) =>
     `${v > 0.005 ? "+" : v < -0.005 ? "−" : ""}${Math.abs(v).toFixed(2)}`;
   /** Simulator: debuffs de outras Umas que atingem esta (ativam pelas condições da pista e da fase). */
@@ -3667,9 +3695,7 @@
       .filter((id) => SKILLS[id])
       .sort((a, b) => skillName(a).localeCompare(skillName(b)));
     const on = debuffsOf(pickerPvp || {});
-    // herdada (9xxxxx) tem efeito menor que a original
-    const label = (id) =>
-      `${skillName(id)}${id >= 900000 && id < 1000000 ? " (inherited)" : ""}`;
+    const label = debuffLabel;
     const chips = on
       .map((id) => {
         const st = r && r.skills && r.skills["d:" + id];
@@ -3685,22 +3711,12 @@
         return `<span class="skill ${skillClass(id)} deb">${skillIcon(id)}<button type="button" class="lnk" data-skid="${id}">${esc(label(id))}</button>${rate}${cost}<button type="button" class="x" data-dbrm="${id}" aria-label="Remove">×</button></span>`;
       })
       .join("");
-    const seen = new Set();
-    const opts = DEBUFFS.filter((id) => !on.includes(id))
-      .filter((id) => {
-        const n = label(id);
-        if (seen.has(n)) return false;
-        seen.add(n);
-        return true;
-      })
-      .map((id) => `<option value="${id}">${esc(label(id))}</option>`)
-      .join("");
     const all = gains["d:*"];
     const total =
       on.length > 1 && all
         ? `<small class="dbtot" title="All debuffs together (with vs without)">Total <b class="${all.mean < -0.005 ? "bad" : ""}">${lenTxt(all.mean)}</b> lengths</small>`
         : "";
-    return `<div class="rdeb"><span class="label sub">Debuffs</span>${chips}${total}<select data-dbadd aria-label="Add a debuff"><option value="">+ Add debuff</option>${opts}</select></div>`;
+    return `<div class="rdeb"><span class="label sub">Debuffs</span>${chips}${total}<button type="button" class="btn sm" data-dbpick>+ Add debuff</button></div>`;
   }
 
   /* ---------- tela de skills (busca com filtros, como a de cartas e parents) ---------- */
@@ -3845,14 +3861,18 @@
     const parInh = parentInherited(t);
     const deckSk = deckSkills(t);
     // o que dá para escolher: skills compráveis (filtro Global/All) e as evoluções da Uma
-    const pool = [
-      ...SKILL_LIST.filter(([id]) => skillOk(id)).map(([id]) => [
-        id,
-        id,
-        false,
-      ]),
-      ...[...evo].map(([base, to]) => [to, base, true]),
-    ];
+    // api.pool: lista própria (ex.: debuffs recebidos), sem custo, deck nem "This course"
+    const own = !!api.pool;
+    const pool = own
+      ? api.pool.map((id) => [id, id, false])
+      : [
+          ...SKILL_LIST.filter(([id]) => skillOk(id)).map(([id]) => [
+            id,
+            id,
+            false,
+          ]),
+          ...[...evo].map(([base, to]) => [to, base, true]),
+        ];
     const effs = [...new Set(pool.map(([id]) => skEff(id)))]
       .filter(Boolean)
       .sort((a, b) => a - b);
@@ -3871,14 +3891,14 @@
         )
         .join("");
     dlg.innerHTML = `<div class="skphead">
-        <input type="search" id="skp-q" placeholder="Search skills…" value="${esc(skPick.q)}" autocomplete="off" aria-label="Search skills">
+        <input type="search" id="skp-q" placeholder="${own ? "Search debuffs…" : "Search skills…"}" value="${esc(skPick.q)}" autocomplete="off" aria-label="${own ? "Search debuffs" : "Search skills"}">
         <button type="button" class="btn skpftog" id="skp-ftog" aria-expanded="false">Filters</button>
         <button type="button" class="btn" id="skp-close" aria-label="Close">×</button>
       </div>
       <div class="skpfil">
         ${SKF.map(([k, l, names]) => `<div class="skpg"><span class="label">${l}</span><div>${chips(k, names)}</div></div>`).join("")}
         <div class="skpg skpeff"><span class="label">Effect</span><div>${effs.map((e) => `<button type="button" class="tog" data-skf="eff" data-v="${e}" aria-pressed="${!!(skPick.f.eff && skPick.f.eff.has(e))}">${effIcon(e)}</button>`).join("")}</div></div>
-        <div class="skpg skpquick"><span class="label">Show</span><div>
+        <div class="skpg skpquick" ${own ? "hidden" : ""}><span class="label">Show</span><div>
           <button type="button" class="tog" data-skq="course" aria-pressed="${skPick.course}" ${pickerPvp ? "" : "disabled"}>This course</button>
           <button type="button" class="tog" data-skq="deck" aria-pressed="${skPick.deck}" ${deckSk.size ? "" : 'disabled title="No cards in the deck"'}>From deck</button>
           <span class="seg psrc" role="group" aria-label="Skills shown"><button type="button" class="tog" data-src="global" aria-pressed="${skillSrc === "global"}">Global</button><button type="button" class="tog" data-src="all" aria-pressed="${skillSrc === "all"}">All (JP)</button></span>
@@ -3896,8 +3916,8 @@
         if (q && !skillName(id).toLowerCase().includes(q)) return false;
         if (f.rar && f.rar.size && !f.rar.has(skRar(id))) return false;
         if (f.eff && f.eff.size && !f.eff.has(skEff(id))) return false;
-        if (skPick.course && skillMisfit(id, t)) return false;
-        if (skPick.deck && !deckSk.has(id)) return false;
+        if (!own && skPick.course && skillMisfit(id, t)) return false;
+        if (!own && skPick.deck && !deckSk.has(id)) return false;
         const bits = skillInfo(id)[0];
         for (const [k, , , off] of SKF.slice(1)) {
           if (!f[k] || !f[k].size) continue;
@@ -3918,7 +3938,7 @@
           .map(([id, base, ev]) => {
             const blk = !ev && api.blockedBy(id);
             const desc = skillInfo(id)[1];
-            const mis = skillMisfit(id, t);
+            const mis = !own && skillMisfit(id, t);
             const tags = [
               parInh.has(id) && `<em class="sktag">${parInh.get(id)}</em>`,
               deckSk.has(id) &&
@@ -3927,7 +3947,7 @@
             ]
               .filter(Boolean)
               .join("");
-            return `<button type="button" class="skp ${skillClass(id)} ${mis ? "misfit" : ""}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${blk ? `In ${esc(skillName(blk[0]))}` : mis ? `Wrong ${mis.join(", ")} for this course` : ""}">${skillIcon(id)}<span class="skpn"><span class="skpt"><b>${esc(skillName(id))}</b>${tags}</span>${desc ? `<small class="skpd">${esc(desc)}</small>` : ""}</span><small class="skpc">${ev ? "evo" : cost(base) + " SP"}</small></button>`;
+            return `<button type="button" class="skp ${skillClass(id)} ${mis ? "misfit" : ""}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${blk ? `In ${esc(skillName(blk[0]))}` : mis ? `Wrong ${mis.join(", ")} for this course` : ""}">${skillIcon(id)}<span class="skpn"><span class="skpt"><b>${esc(api.label ? api.label(id) : skillName(id))}</b>${tags}</span>${desc ? `<small class="skpd">${esc(desc)}</small>` : ""}</span><small class="skpc">${ev ? "evo" : own ? (api.note ? api.note(id) : "") : cost(base) + " SP"}</small></button>`;
           })
           .join("") || '<p class="muted">No skill found.</p>';
     };

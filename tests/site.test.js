@@ -434,7 +434,7 @@ test("aba Race: simula a build, mostra as skills, compara com uma cópia e guard
   await page.selectOption("[data-rview]", "worst");
   await page.waitForSelector(".cc-hnote");
   // debuffs também na aba Race dos PvPs
-  await page.waitForSelector(".racetab [data-dbadd]");
+  await page.waitForSelector(".racetab [data-dbpick]");
   // cada PvP com os seus debuffs; terreno do CM é o do CM (só o LoH escolhe)
   assert.equal(await page.locator(".racetab .rdeb .skill.deb").count(), 0);
   assert.equal(await page.locator(".racetab [data-ground]").count(), 0);
@@ -478,7 +478,9 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   await page.waitForSelector(".simroot .rstats", { timeout: 60000 });
   assert.match(await page.textContent(".simroot .rctitle"), /Kyoto/);
   // debuff recebido: aparece na barra e no gráfico; Rerun e Runs refazem a simulação
-  await page.selectOption("[data-dbadd]", { index: 1 });
+  await page.click("[data-dbpick]");
+  await page.locator("#skp-list button").first().click();
+  await page.click("#skp-close");
   await page.waitForSelector(".rdeb .skill.deb", { timeout: 60000 });
   // quanto o debuff custa e a mesma build sem debuffs para comparar
   await page.waitForSelector(".rdeb .dbcost", { timeout: 60000 });

@@ -140,10 +140,18 @@ async function openSkillPicker(t, api) {
   const parInh = parentInherited(t);
   const deckSk = deckSkills(t);
   // o que dá para escolher: skills compráveis (filtro Global/All) e as evoluções da Uma
-  const pool = [
-    ...SKILL_LIST.filter(([id]) => skillOk(id)).map(([id]) => [id, id, false]),
-    ...[...evo].map(([base, to]) => [to, base, true]),
-  ];
+  // api.pool: lista própria (ex.: debuffs recebidos), sem custo, deck nem "This course"
+  const own = !!api.pool;
+  const pool = own
+    ? api.pool.map((id) => [id, id, false])
+    : [
+        ...SKILL_LIST.filter(([id]) => skillOk(id)).map(([id]) => [
+          id,
+          id,
+          false,
+        ]),
+        ...[...evo].map(([base, to]) => [to, base, true]),
+      ];
   const effs = [...new Set(pool.map(([id]) => skEff(id)))]
     .filter(Boolean)
     .sort((a, b) => a - b);
@@ -162,14 +170,14 @@ async function openSkillPicker(t, api) {
       )
       .join("");
   dlg.innerHTML = `<div class="skphead">
-      <input type="search" id="skp-q" placeholder="Search skills…" value="${esc(skPick.q)}" autocomplete="off" aria-label="Search skills">
+      <input type="search" id="skp-q" placeholder="${own ? "Search debuffs…" : "Search skills…"}" value="${esc(skPick.q)}" autocomplete="off" aria-label="${own ? "Search debuffs" : "Search skills"}">
       <button type="button" class="btn skpftog" id="skp-ftog" aria-expanded="false">Filters</button>
       <button type="button" class="btn" id="skp-close" aria-label="Close">×</button>
     </div>
     <div class="skpfil">
       ${SKF.map(([k, l, names]) => `<div class="skpg"><span class="label">${l}</span><div>${chips(k, names)}</div></div>`).join("")}
       <div class="skpg skpeff"><span class="label">Effect</span><div>${effs.map((e) => `<button type="button" class="tog" data-skf="eff" data-v="${e}" aria-pressed="${!!(skPick.f.eff && skPick.f.eff.has(e))}">${effIcon(e)}</button>`).join("")}</div></div>
-      <div class="skpg skpquick"><span class="label">Show</span><div>
+      <div class="skpg skpquick" ${own ? "hidden" : ""}><span class="label">Show</span><div>
         <button type="button" class="tog" data-skq="course" aria-pressed="${skPick.course}" ${pickerPvp ? "" : "disabled"}>This course</button>
         <button type="button" class="tog" data-skq="deck" aria-pressed="${skPick.deck}" ${deckSk.size ? "" : 'disabled title="No cards in the deck"'}>From deck</button>
         <span class="seg psrc" role="group" aria-label="Skills shown"><button type="button" class="tog" data-src="global" aria-pressed="${skillSrc === "global"}">Global</button><button type="button" class="tog" data-src="all" aria-pressed="${skillSrc === "all"}">All (JP)</button></span>
@@ -187,8 +195,8 @@ async function openSkillPicker(t, api) {
       if (q && !skillName(id).toLowerCase().includes(q)) return false;
       if (f.rar && f.rar.size && !f.rar.has(skRar(id))) return false;
       if (f.eff && f.eff.size && !f.eff.has(skEff(id))) return false;
-      if (skPick.course && skillMisfit(id, t)) return false;
-      if (skPick.deck && !deckSk.has(id)) return false;
+      if (!own && skPick.course && skillMisfit(id, t)) return false;
+      if (!own && skPick.deck && !deckSk.has(id)) return false;
       const bits = skillInfo(id)[0];
       for (const [k, , , off] of SKF.slice(1)) {
         if (!f[k] || !f[k].size) continue;
@@ -209,7 +217,7 @@ async function openSkillPicker(t, api) {
         .map(([id, base, ev]) => {
           const blk = !ev && api.blockedBy(id);
           const desc = skillInfo(id)[1];
-          const mis = skillMisfit(id, t);
+          const mis = !own && skillMisfit(id, t);
           const tags = [
             parInh.has(id) && `<em class="sktag">${parInh.get(id)}</em>`,
             deckSk.has(id) &&
@@ -218,7 +226,7 @@ async function openSkillPicker(t, api) {
           ]
             .filter(Boolean)
             .join("");
-          return `<button type="button" class="skp ${skillClass(id)} ${mis ? "misfit" : ""}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${blk ? `In ${esc(skillName(blk[0]))}` : mis ? `Wrong ${mis.join(", ")} for this course` : ""}">${skillIcon(id)}<span class="skpn"><span class="skpt"><b>${esc(skillName(id))}</b>${tags}</span>${desc ? `<small class="skpd">${esc(desc)}</small>` : ""}</span><small class="skpc">${ev ? "evo" : cost(base) + " SP"}</small></button>`;
+          return `<button type="button" class="skp ${skillClass(id)} ${mis ? "misfit" : ""}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${blk ? `In ${esc(skillName(blk[0]))}` : mis ? `Wrong ${mis.join(", ")} for this course` : ""}">${skillIcon(id)}<span class="skpn"><span class="skpt"><b>${esc(api.label ? api.label(id) : skillName(id))}</b>${tags}</span>${desc ? `<small class="skpd">${esc(desc)}</small>` : ""}</span><small class="skpc">${ev ? "evo" : own ? (api.note ? api.note(id) : "") : cost(base) + " SP"}</small></button>`;
         })
         .join("") || '<p class="muted">No skill found.</p>';
   };

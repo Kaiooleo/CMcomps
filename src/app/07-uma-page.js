@@ -479,9 +479,7 @@ function bindRaceEvents(card, t, persist) {
       } catch {
         /* sem localStorage */
       }
-    } else if (el.matches("[data-dbadd]") && el.value && pickerPvp)
-      setDebuffs(pickerPvp, [...debuffsOf(pickerPvp), +el.value]);
-    else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
+    } else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
     else if (el.matches("[data-cmp]")) raceCmp = el.value;
     else if (el.matches("[data-rview]")) raceView = el.value;
     else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
@@ -516,6 +514,29 @@ function bindRaceEvents(card, t, persist) {
     if (e.target.closest("[data-rerun]")) {
       raceSeed = 1 + Math.floor(Math.random() * 2 ** 30);
       refreshHp(card, t);
+      return;
+    }
+    if (e.target.closest("[data-dbpick]") && pickerPvp) {
+      // a mesma tela das skills, com a lista de debuffs
+      const cm = pickerPvp;
+      const q = skPick.q;
+      skPick.q = "";
+      openSkillPicker(t, {
+        pool: DEBUFFS || [],
+        label: debuffLabel,
+        add: (id) => setDebuffs(cm, [...debuffsOf(cm), id]),
+        remove: (id) =>
+          setDebuffs(
+            cm,
+            debuffsOf(cm).filter((x) => x !== id),
+          ),
+        blockedBy: () => null,
+        list: () => debuffsOf(cm).map((id) => [id]),
+        done: () => {
+          skPick.q = q;
+          refreshHp(card, t);
+        },
+      });
       return;
     }
     const dbrm = e.target.closest("[data-dbrm]");

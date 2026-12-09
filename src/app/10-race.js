@@ -658,6 +658,13 @@ function raceTabHtml(t) {
   </div>`;
 }
 
+// herdada (9xxxxx) tem efeito menor que a original
+const debuffLabel = (id) => {
+  const n = skillName(id);
+  return id >= 900000 && id < 1000000 && !/inherited/i.test(n)
+    ? `${n} (inherited)`
+    : n;
+};
 const lenTxt = (v) =>
   `${v > 0.005 ? "+" : v < -0.005 ? "−" : ""}${Math.abs(v).toFixed(2)}`;
 /** Simulator: debuffs de outras Umas que atingem esta (ativam pelas condições da pista e da fase). */
@@ -669,9 +676,7 @@ function debuffBarHtml(r, gains = {}) {
     .filter((id) => SKILLS[id])
     .sort((a, b) => skillName(a).localeCompare(skillName(b)));
   const on = debuffsOf(pickerPvp || {});
-  // herdada (9xxxxx) tem efeito menor que a original
-  const label = (id) =>
-    `${skillName(id)}${id >= 900000 && id < 1000000 ? " (inherited)" : ""}`;
+  const label = debuffLabel;
   const chips = on
     .map((id) => {
       const st = r && r.skills && r.skills["d:" + id];
@@ -687,20 +692,10 @@ function debuffBarHtml(r, gains = {}) {
       return `<span class="skill ${skillClass(id)} deb">${skillIcon(id)}<button type="button" class="lnk" data-skid="${id}">${esc(label(id))}</button>${rate}${cost}<button type="button" class="x" data-dbrm="${id}" aria-label="Remove">×</button></span>`;
     })
     .join("");
-  const seen = new Set();
-  const opts = DEBUFFS.filter((id) => !on.includes(id))
-    .filter((id) => {
-      const n = label(id);
-      if (seen.has(n)) return false;
-      seen.add(n);
-      return true;
-    })
-    .map((id) => `<option value="${id}">${esc(label(id))}</option>`)
-    .join("");
   const all = gains["d:*"];
   const total =
     on.length > 1 && all
       ? `<small class="dbtot" title="All debuffs together (with vs without)">Total <b class="${all.mean < -0.005 ? "bad" : ""}">${lenTxt(all.mean)}</b> lengths</small>`
       : "";
-  return `<div class="rdeb"><span class="label sub">Debuffs</span>${chips}${total}<select data-dbadd aria-label="Add a debuff"><option value="">+ Add debuff</option>${opts}</select></div>`;
+  return `<div class="rdeb"><span class="label sub">Debuffs</span>${chips}${total}<button type="button" class="btn sm" data-dbpick>+ Add debuff</button></div>`;
 }
