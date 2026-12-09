@@ -3741,11 +3741,20 @@ class RaceSolverBuilder {
         this._extraSkillHooks.forEach(h => h(skilldata, horse, this._course));
         // GLOBAL BUNDLE: one sampling seed pair per skill id (shared across perspectives) so adding or
         // removing another skill never shifts where this one activates
+        // CMCOMPS: the seed comes from the skill id (not from the order the skills were added), so the
+        // engine hooks (asitame, itidoriarasoi) also keep their positions when a skill is added
+        const base = this._rng.pair();
+        const idHash = (id) => {
+            let h = 2166136261;
+            for (let i = 0; i < id.length; ++i)
+                h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+            return h >>> 0;
+        };
         const sampleSeeds = new Map();
         const triggers = skilldata.map(sd => {
             const sp = this._samplePolicyOverride[sd.perspective].get(sd.skillId) || sd.samplePolicy;
             const known = sampleSeeds.get(sd.skillId);
-            const seed = known != null ? known : this._rng.pair();
+            const seed = known != null ? known : [(base[0] ^ idHash(sd.skillId)) >>> 0, (base[1] ^ idHash('s' + sd.skillId)) >>> 0];
             if (known == null)
                 sampleSeeds.set(sd.skillId, seed);
             return sp.sample(sd.regions, this.nsamples, new Random_1.Rule30CARng(seed[0], seed[1]));
