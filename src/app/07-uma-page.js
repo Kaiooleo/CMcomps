@@ -411,7 +411,8 @@ function vetPreview(v, onLink, mode = "ace") {
 function linkVet(t, v, lineage = true) {
   t.vet = v.id;
   if (v.n) t.n = v.n;
-  if (v.style) t.st = L.VET_STYLES[v.style];
+  // o estilo escolhido na Uma fica; o da veteran só entra se não houver nenhum
+  if (v.style && !t.st) t.st = L.VET_STYLES[v.style];
   if (lineage && (v.par.length || v.deck.length)) {
     if (v.par.length) {
       t.p = Array(6).fill(null);
