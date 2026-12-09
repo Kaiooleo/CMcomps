@@ -22,7 +22,7 @@ function currentHero() {
   return `<section class="curhero">
   <a class="ch-main" href="#cm-${esc(cm.id)}">
     <div class="label" style="color:var(--accent)">Current PvP</div>
-    <h1><span class="cmid ${isLoh(cm.id) ? "loh" : ""}">${esc(cm.id)}</span> <span class="sc">· ${esc(cm.sc)}</span></h1>
+    <h1><span class="cmid ${isLoh(cm.id) ? "loh" : ""}">${esc(cm.id)}</span> <span class="sc">·&nbsp;${esc(cm.sc)}</span></h1>
     <div class="ln num">${courseLine(cm)}</div>
     ${cond(cm) ? `<div class="ln">${cond(cm)}</div>` : ""}
     <div class="when"><span class="chip cur">${when}</span>${d ? resultChip(cm.id, d, " ") : ""}</div>
