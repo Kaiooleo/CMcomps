@@ -418,7 +418,7 @@ test("aba Race: simula a build, mostra as skills, compara com uma cópia e guard
     await page.textContent(".rstats"),
     /full spurt in \d+% of races/,
   );
-  await page.waitForSelector(".cc-sk");
+  await page.waitForSelector(".cc-box");
   // tabela de skills: a de End Closer nunca ativa num Pace Chaser
   await page.waitForFunction(
     () => !document.querySelector(".rsktab").textContent.includes("…"),
@@ -428,7 +428,7 @@ test("aba Race: simula a build, mostra as skills, compara com uma cópia e guard
   const dead = await page.textContent(".rsktab tr.dead");
   assert.match(dead, /Straightaway Spurt/);
   // detalhes da skill ao clicar
-  await page.locator(".cc-sk").first().click();
+  await page.locator(".cc-box").first().click();
   assert.match(await page.textContent(".rskinfo"), /Conditions/);
   // corrida do gráfico
   await page.selectOption("[data-rview]", "worst");
