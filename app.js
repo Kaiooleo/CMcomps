@@ -3537,12 +3537,13 @@
   function raceTabHtml(t) {
     const cm = pickerPvp;
     const b = buildOfT(t);
+    // já aqui: simulações ainda na fila de outra Uma não redesenham esta aba
+    raceT = t;
     if (!cm || !cm.m) return "";
     if (!b)
       return cm.sim
         ? '<div class="racetab rempty"><p class="muted">Fill in the stats to run the race.</p></div>'
         : `<div class="racetab rempty"><p class="muted">Link a veteran or plan a build to test it on this course.</p><button type="button" class="btn primary" data-goplan>Plan a build</button></div>`;
-    raceT = t;
     const cd = courseData(cm);
     const sim = !!cm.sim; // Simulator: pista e condições vêm do painel da página
     const redraw = () => {
