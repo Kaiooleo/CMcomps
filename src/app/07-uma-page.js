@@ -221,6 +221,8 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
   card.querySelectorAll("[data-ctab]").forEach((b) =>
     b.addEventListener("click", () => {
       cardTab = b.dataset.ctab;
+      // Simulator com a largura toda; nas outras abas, a arte numa coluna à esquerda
+      b.closest(".runner").classList.toggle("wide", cardTab === "race");
       card
         .querySelectorAll("[data-ctab]")
         .forEach((x) => x.setAttribute("aria-selected", x === b));

@@ -4606,52 +4606,53 @@ button.skill {
   }
 }
 
-/* página da Uma no computador: faixa no topo (arte, nome e campos) e as abas com a largura toda */
+/* página da Uma no computador, aba Simulator: faixa no topo (arte, nome e campos) e o
+   simulador com a largura toda. Nas outras abas fica a coluna da arte à esquerda (como antes). */
 @media (min-width: 701px) {
-  .runner.big {
+  .runner.big.wide {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .runner.big .rtop {
+  .runner.big.wide .rtop {
     grid-template-columns: 150px minmax(0, 1fr);
     gap: 20px;
     align-items: center;
   }
-  .runner.big .slot.main {
+  .runner.big.wide .slot.main {
     max-width: 150px;
   }
-  .runner.big .rtop > div {
+  .runner.big.wide .rtop > div {
     max-width: none;
   }
-  .runner.big .rname {
+  .runner.big.wide .rname {
     font-size: 24px;
   }
-  .runner.big .fields {
+  .runner.big.wide .fields {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 16px;
     margin-top: 10px;
   }
-  .runner.big .fields > label {
+  .runner.big.wide .fields > label {
     flex: none;
   }
-  .runner.big .fields > label.nolab {
+  .runner.big.wide .fields > label.nolab {
     width: 190px;
   }
-  .runner.big .fields > label:not(.nolab) {
+  .runner.big.wide .fields > label:not(.nolab) {
     width: 160px;
     grid-template-columns: 48px minmax(0, 1fr);
   }
-  .runner.big .fields .wins {
+  .runner.big.wide .fields .wins {
     display: flex;
     align-items: center;
     gap: 6px;
   }
-  .runner.big .fields .wins input {
+  .runner.big.wide .fields .wins input {
     width: 64px;
   }
-  .runner.big .fields .wrbox {
+  .runner.big.wide .fields .wrbox {
     margin: 0;
   }
 }
@@ -6028,8 +6029,7 @@ button.cc-sk {
 /* card da Uma: pais à esquerda, deck à direita (como antes), mais enxuto */
 .pdgrid:not([hidden]) {
   display: grid;
-  grid-template-columns: minmax(0, 360px) minmax(0, 420px);
-  justify-content: space-between;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 24px;
   align-items: start;
 }

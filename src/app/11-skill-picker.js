@@ -621,7 +621,7 @@ function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
       return `<div class="dcell">${card}${big ? lbSelect(j) : ""}</div>`;
     })
     .join("");
-  return `<article class="panel runner ${big ? "big" : ""} ${t.ro === "Debuffer" ? "debuff" : ""}" data-k="${k}">
+  return `<article class="panel runner ${big ? "big" : ""} ${big && cardTab === "race" ? "wide" : ""} ${t.ro === "Debuffer" ? "debuff" : ""}" data-k="${k}">
   <div class="rtop ${big && t.n ? foldCls(foldOpen("uma-head")) : ""}">${slot("main", t.n ? charImg(t.n, true) : "", "", t.n ? `Change ${t.n}` : "Choose Uma", '<span class="plus">+</span>')}
     <div><button type="button" class="rname">${t.n ? esc(t.n) : `<span style="color:var(--muted)">Choose ${umaLabel(k)}</span>`}</button>${
       big && t.n
@@ -640,7 +640,7 @@ function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
       ? `<div class="cbody"><div class="ctabs" role="tablist" aria-label="Uma sections">${[
           ["pardeck", "Parents & Deck"],
           ["build", "Build"],
-          ...(pickerPvp && pickerPvp.m && t.n ? [["race", "Sim"]] : []),
+          ...(pickerPvp && pickerPvp.m && t.n ? [["race", "Simulator"]] : []),
         ]
           .map(
             ([id, l]) =>
