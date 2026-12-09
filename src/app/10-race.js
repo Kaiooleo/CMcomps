@@ -59,6 +59,28 @@ try {
   /* sem localStorage */
 }
 let raceSeed = null;
+// debuffs recebidos (ids), os mesmos em todas as abas Race e no Simulator
+let raceDebuffs = [];
+try {
+  const sv = JSON.parse(localStorage.getItem("cmcomps:debuffs") || "null");
+  // antes ficavam só no Simulator
+  const old = JSON.parse(localStorage.getItem("cmcomps:sim") || "null");
+  raceDebuffs = (Array.isArray(sv) ? sv : (old && old.db) || [])
+    .map(Number)
+    .filter((x) => x > 0);
+} catch {
+  /* sem localStorage */
+}
+function setRaceDebuffs(list) {
+  raceDebuffs = list;
+  try {
+    localStorage.setItem("cmcomps:debuffs", JSON.stringify(list));
+  } catch {
+    /* sem localStorage */
+  }
+}
+// troca de faixa: contar as skills de faixa como se a Uma estivesse sempre mudando de faixa
+let raceAssumeLane = false;
 const raceCache = new Map(); // entrada (JSON) → resultado
 const raceQueue = new Map(); // entrada (JSON) → [abas esperando]
 // nível da única: guardado em cada Uma do time (t.ulv); sem escolha, o último usado
@@ -114,9 +136,8 @@ function engineInput(t, b, cm) {
     uniqueLv: ulvOf(t),
     samples: raceRuns,
     ...(raceSeed ? { seed: raceSeed } : {}),
-    ...(cm.sim && sim && sim.db && sim.db.length
-      ? { debuffs: sim.db.map(String) }
-      : {}),
+    ...(raceDebuffs.length ? { debuffs: raceDebuffs.map(String) } : {}),
+    ...(raceAssumeLane ? { assumeLane: true } : {}),
   };
 }
 /** Resultado do motor para essa entrada; null enquanto calcula (redesenha a aba ao terminar). */
@@ -355,10 +376,11 @@ function raceTabHtml(t) {
       ${sim ? "" : `<label>Ground <select data-ground>${grounds.map((g) => `<option ${(raceGround || cm.gr) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>`}
       <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
+      ${inp && inp.skills.some((id) => skillKind(+id).lane) ? `<label title="Lane skills only give speed while moving sideways. Off: only the moves the simulator can see (Dodging Danger out and back in). On: as if always moving while the skill lasts (the most it can give).">Lane moves <select data-rlane><option value="" ${raceAssumeLane ? "" : "selected"}>Simulated</option><option value="1" ${raceAssumeLane ? "selected" : ""}>Always (max)</option></select></label>` : ""}
       <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <button type="button" class="btn sm" data-rerun title="Run again with new random races">↻ Rerun</button>
       ${sim ? "" : '<button type="button" class="btn sm" data-tosim>Open in Simulator</button>'}
-    </div>${sim ? debuffBarHtml(r) : ""}`;
+    </div>${debuffBarHtml(r)}`;
   if (!cd)
     return `<div class="racetab">${head}<p class="muted">No course data for ${esc(cm.tr || "this track")} yet.</p></div>`;
   if (!r || (raceCmp && !o && raceQueue.size))
@@ -470,7 +492,6 @@ function raceTabHtml(t) {
     Math.abs(p.a - q.a) < cm.m * 0.01 && Math.abs(p.z - q.z) < cm.m * 0.01;
   const keep = (k, other) =>
     !k.idle &&
-    !skillKind(k.id).lane &&
     !(
       raceDiff &&
       other &&
@@ -618,7 +639,7 @@ function debuffBarHtml(r) {
     .map(Number)
     .filter((id) => SKILLS[id])
     .sort((a, b) => skillName(a).localeCompare(skillName(b)));
-  const on = (sim && sim.db) || [];
+  const on = raceDebuffs;
   // herdada (9xxxxx) tem efeito menor que a original
   const label = (id) =>
     `${skillName(id)}${id >= 900000 && id < 1000000 ? " (inherited)" : ""}`;

@@ -720,6 +720,13 @@ export class RaceSolverBuilder {
 	}
 
 	/** GLOBAL BUNDLE: `uniqueLv` (1-10) scales the effect values of a unique skill. */
+	/** CMCOMPS: count lane move speed skills as if the runner were always moving sideways. */
+	_assumeLane = false
+	assumeLaneMove(on: boolean) {
+		this._assumeLane = on;
+		return this;
+	}
+
 	addSkill(skillId: string, perspective: Perspective = Perspective.Self, uniqueLv: number = 1, samplePolicy?: ActivationSamplePolicy) {
 		this._skills.push({id: skillId, p: perspective, lv: uniqueLv});
 		if (samplePolicy != null) {
@@ -761,6 +768,7 @@ export class RaceSolverBuilder {
 		// but it does mean that if you want to compare different power stats or moods, you must call withAsiwotameru()
 		// after fork() on each instance separately, which is a potential gotcha
 		clone._extraSkillHooks = this._extraSkillHooks.slice();
+		clone._assumeLane = this._assumeLane;
 		return clone;
 	}
 
@@ -846,7 +854,8 @@ export class RaceSolverBuilder {
 				hp: this._hpPolicyFactory(this._course!, this._raceParams, new Rule30CARng(solverRng.int32())),
 				rng: solverRng,
 				onSkillActivate: this._onSkillActivate,
-				onSkillDeactivate: this._onSkillDeactivate
+				onSkillDeactivate: this._onSkillDeactivate,
+				assumeLaneMove: this._assumeLane
 			});
 
 			if (redo) {

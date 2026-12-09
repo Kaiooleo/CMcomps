@@ -148,19 +148,8 @@ function skill(id) {
     return SKILL_DATA[id] || null;
 }
 // efeitos que duram um tempo (velocidade, aceleração, troca de faixa); os outros são instantâneos
-const TIMED = new Set([21, 22, 27, 28, 31]);
+const TIMED = new Set([21, 22, 27, 28, 31, 35]);
 const isTimed = (id) => (SKILL_DATA[id]?.alternatives || []).some((a) => a.baseDuration > 0 && a.effects.some((e) => TIMED.has(e.type)));
-// troca de faixa (28): o motor não simula, então o fim vem da duração da skill
-const LANE = new Set([28]);
-/** Duração em segundos dos efeitos que o motor não encerra sozinho (só troca de faixa); 0 se não houver. */
-const laneDuration = (id, d) => {
-    const alts = SKILL_DATA[id]?.alternatives || [];
-    const own = alts.some((a) => a.effects.some((e) => TIMED.has(e.type) && !LANE.has(e.type)));
-    if (own)
-        return 0;
-    const base = Math.max(0, ...alts.filter((a) => a.effects.some((e) => LANE.has(e.type))).map((a) => a.baseDuration));
-    return (base / 10000) * (d / 1000);
-};
 /** Debuffs: skills com efeito em outras Umas e valor negativo. */
 const debuffList = () => DEBUFF_IDS.slice();
 exports.debuffList = debuffList;
@@ -201,7 +190,8 @@ function simulate(o) {
         .weather((o.weather || 1))
         .season((o.season || 1))
         .order(...ORDER[strategy])
-        .numUmas(9);
+        .numUmas(9)
+        .assumeLaneMove(!!o.assumeLane);
     b0.horse(horse).otherHorse(horse);
     const wisdomSeeds = new Map();
     const wrng = new Random_1.Rule30CARng(seed, 0);
@@ -221,7 +211,6 @@ function simulate(o) {
             wisdomSeeds.set(id, wrng.pair());
         b0.addSkill(id, RaceSolver_1.Perspective.Other);
     }
-    const laneDur = new Map(known.map((id) => [id, laneDuration(id, d)]).filter(([, x]) => x > 0));
     b0.withAsiwotameru();
     b0.useDefaultPacer();
     b0.withItidoriarasoi();
@@ -230,18 +219,12 @@ function simulate(o) {
     b0.hpPolicyFactory((c, p, r) => new TrackedHp(c, p.groundCondition, r));
     // skills que ativaram nesta corrida: id → [início, fim]
     let acts = new Map();
-    let laneEnd = new Map(); // skill de troca de faixa → instante em que acaba
     let flags = { kakari: false, downhill: false, charged: false, struggle: false };
     b0.onSkillActivate((s, id, p) => {
         if (p !== RaceSolver_1.Perspective.Self) {
             const k = 'd:' + id.slice(1);
             if (debuffs.includes(id) && !acts.has(k))
                 acts.set(k, [s.pos, timedD.has(id) ? -1 : s.pos]);
-            return;
-        }
-        if (laneDur.has(id) && !acts.has(id)) {
-            acts.set(id, [s.pos, -1]);
-            laneEnd.set(id, s.accumulatetime.t + laneDur.get(id));
             return;
         }
         if (id === 'kakari')
@@ -267,7 +250,6 @@ function simulate(o) {
     let maxHp = 0;
     for (let i = 0; i < n; ++i) {
         acts = new Map();
-        laneEnd = new Map();
         flags = { kakari: false, downhill: false, charged: false, struggle: false };
         const s = g0.next().value;
         const hp = s.hp;
@@ -279,13 +261,6 @@ function simulate(o) {
             p0 = s.pos;
             t0 = s.accumulatetime.t;
             s.step(DT);
-            for (const [id, tz] of laneEnd)
-                if (s.accumulatetime.t >= tz) {
-                    const a = acts.get(id);
-                    if (a)
-                        a[1] = Math.min(s.pos, d);
-                    laneEnd.delete(id);
-                }
             if (t2 < 0 && s.phase >= 2)
                 t2 = s.accumulatetime.t;
             if (t2 >= 0 && tTop < 0 && s.currentSpeed >= s.lastSpurtSpeed - 0.01)
@@ -415,7 +390,8 @@ function skillGain(o, id, samples = 100) {
             .weather((o.weather || 1))
             .season((o.season || 1))
             .order(...ORDER[strategy])
-            .numUmas(9);
+            .numUmas(9)
+            .assumeLaneMove(!!o.assumeLane);
         b.horse(horse).otherHorse(horse);
         const ws = new Map();
         const wrng = new Random_1.Rule30CARng(seed, 0);
@@ -2375,6 +2351,8 @@ var SkillType;
     SkillType[SkillType["CurrentSpeed"] = 21] = "CurrentSpeed";
     SkillType[SkillType["CurrentSpeedWithNaturalDeceleration"] = 22] = "CurrentSpeedWithNaturalDeceleration";
     SkillType[SkillType["TargetSpeed"] = 27] = "TargetSpeed";
+    SkillType[SkillType["LaneMoveSpeed"] = 28] = "LaneMoveSpeed";
+    SkillType[SkillType["ChangeTargetLane"] = 35] = "ChangeTargetLane";
     SkillType[SkillType["ModifyKakariChance"] = 29] = "ModifyKakariChance";
     SkillType[SkillType["Accel"] = 31] = "Accel";
     SkillType[SkillType["ActivateRandomGold"] = 37] = "ActivateRandomGold";
@@ -2448,6 +2426,13 @@ class RaceSolver {
         this.activeTargetSpeedSkills = [];
         this.activeCurrentSpeedSkills = [];
         this.activeAccelSkills = [];
+        this.activeLaneSkills = [];
+        this.fixedLane = null;
+        this.lane = 0;
+        this.laneSpeed = 0;
+        this.laneMoved = false;
+        this.laneReturn = false;
+        this.assumeLaneMove = !!params.assumeLaneMove;
         this.activateCount = [0, 0, 0];
         this.activateCountLastFrame = 0;
         this.activateCountThisFrame = 0;
@@ -2601,7 +2586,16 @@ class RaceSolver {
             this.pacer.step(dt);
         }
         const halfv = Math.min(this.currentSpeed + 0.5 * dt * this.accel, this.getMaxSpeed());
-        const displacement = halfv + this.modifiers.currentSpeed.acc + this.modifiers.currentSpeed.err;
+        let displacement = halfv + this.modifiers.currentSpeed.acc + this.modifiers.currentSpeed.err;
+        // CMCOMPS: away from the rail a corner is longer (each corner taken as a quarter turn:
+        // radius = length / (π/2); 1 course width = 11.25m), so less of the course is covered
+        if (this.lane > 0) {
+            const c = this.course.corners.find((k) => this.pos >= k.start && this.pos < k.start + k.length);
+            if (c) {
+                const r = c.length / (Math.PI / 2);
+                displacement *= r / (r + this.lane * 11.25);
+            }
+        }
         this.pos += displacement * dt;
         this.hp.tick(this, dt);
         this.timers.forEach(tm => tm.t += dt);
@@ -2611,6 +2605,7 @@ class RaceSolver {
         this.updateKakari();
         this.updatePositionKeep();
         this.updateLastSpurtState();
+        this.updateLane(dt);
         this.updateTargetSpeed();
         this.applyForces();
         this.currentSpeed = Math.min(halfv + 0.5 * dt * this.accel + this.modifiers.oneFrameAccel, this.getMaxSpeed());
@@ -2677,6 +2672,32 @@ class RaceSolver {
             this.isLastSpurt = true;
         }
     }
+    /**
+     * CMCOMPS: lane of this runner (in course widths from the inner rail). Without other runners
+     * it only moves when a skill sets the target lane (Dodging Danger: to the outside); when that
+     * ends it moves back to the inside. Formulas from umamusu.wiki (Game:Mechanics).
+     */
+    updateLane(dt) {
+        const max = (this.course.laneMax || 12000) / 10000;
+        const target = this.fixedLane ? Math.min(max, this.fixedLane.target) : this.laneReturn ? 0 : this.lane;
+        const gap = target - this.lane;
+        if (Math.abs(gap) < 1e-6) {
+            this.laneSpeed = 0;
+            this.laneMoved = false;
+            if (!this.fixedLane)
+                this.laneReturn = false;
+            return;
+        }
+        const top = 0.02 * (0.3 + 0.001 * this.horse.power);
+        this.laneSpeed = Math.min(top, this.laneSpeed + 0.02 * 1.5 * dt);
+        let mod = 0;
+        for (const s of this.activeLaneSkills)
+            mod += s.modifier;
+        const v = Math.max(0, Math.min(0.6, this.laneSpeed + mod)) * (gap > 0 ? 1 : 1 + this.lane);
+        const step = Math.min(Math.abs(gap), v * dt);
+        this.lane += gap > 0 ? step : -step;
+        this.laneMoved = step > 0;
+    }
     updateTargetSpeed() {
         if (this.hp.remainingHp() <= 0) {
             this.targetSpeed = this.minSpeed;
@@ -2689,6 +2710,11 @@ class RaceSolver {
             this.targetSpeed += this.sectionModifier[Math.floor(this.pos / this.sectionLength)];
         }
         this.targetSpeed += this.modifiers.targetSpeed.acc + this.modifiers.targetSpeed.err;
+        // CMCOMPS: MoveLaneModifier = (0.0002 * Power)^0.5 while a lane move speed skill is active
+        // and the runner moved sideways in the previous frame (or always, if assumed)
+        if (this.activeLaneSkills.length > 0 && (this.laneMoved || this.assumeLaneMove)) {
+            this.targetSpeed += Math.sqrt(0.0002 * this.horse.power);
+        }
         if (this.isDownhillMode) {
             // GLOBAL BUNDLE: slopePer is negative on a downhill, so this adds 0.3 + |grade| / 10 m/s
             this.targetSpeed += 0.3 + -this.slopePer / 100000.0;
@@ -2785,6 +2811,19 @@ class RaceSolver {
                 this.onSkillDeactivate(this, s.skillId, s.perspective);
             }
         }
+        for (let i = this.activeLaneSkills.length; --i >= 0;) {
+            const s = this.activeLaneSkills[i];
+            if (s.durationTimer.t >= 0) {
+                this.activeLaneSkills.splice(i, 1);
+                this.onSkillDeactivate(this, s.skillId, s.perspective);
+            }
+        }
+        if (this.fixedLane && this.fixedLane.durationTimer.t >= 0) {
+            const s = this.fixedLane;
+            this.fixedLane = null;
+            this.laneReturn = true;
+            this.onSkillDeactivate(this, s.skillId, s.perspective);
+        }
         this.activateCountThisFrame = 0;
         this.activateCountHealThisFrame = 0;
         for (let i = this.pendingSkills.length; --i >= 0;) {
@@ -2849,6 +2888,13 @@ class RaceSolver {
                 case SkillType.TargetSpeed:
                     this.modifiers.targetSpeed.add(modifier);
                     this.activeTargetSpeedSkills.push({ skillId: s.skillId, perspective: s.perspective, durationTimer: this.getNewTimer(-scaledDuration), modifier });
+                    break;
+                case SkillType.LaneMoveSpeed:
+                    this.activeLaneSkills.push({ skillId: s.skillId, perspective: s.perspective, durationTimer: this.getNewTimer(-scaledDuration), modifier });
+                    break;
+                case SkillType.ChangeTargetLane:
+                    // "move to the outermost lane" (Dodging Danger)
+                    this.fixedLane = { skillId: s.skillId, perspective: s.perspective, durationTimer: this.getNewTimer(-scaledDuration), modifier, target: 99 };
                     break;
                 case SkillType.ModifyKakariChance:
                     this.modifiers.kakariChance += modifier / 100.0;
@@ -3041,6 +3087,9 @@ class RaceSolver {
         this.activeTargetSpeedSkills.forEach(callDeactivateHook);
         this.activeCurrentSpeedSkills.forEach(callDeactivateHook);
         this.activeAccelSkills.forEach(callDeactivateHook);
+        this.activeLaneSkills.forEach(callDeactivateHook);
+        if (this.fixedLane)
+            callDeactivateHook(this.fixedLane);
         if (this.isDownhillMode)
             this.onSkillDeactivate(this, 'downhill', Perspective.Self);
     }
@@ -3436,6 +3485,9 @@ function tagsOf(skillId) {
 class RaceSolverBuilder {
     constructor(nsamples) {
         this.nsamples = nsamples;
+        /** GLOBAL BUNDLE: `uniqueLv` (1-10) scales the effect values of a unique skill. */
+        /** CMCOMPS: count lane move speed skills as if the runner were always moving sideways. */
+        this._assumeLane = false;
         this._course = null;
         this._raceParams = {
             mood: 2,
@@ -3682,7 +3734,10 @@ class RaceSolverBuilder {
         seeds.forEach((seed, id) => this._wisdomSeeds.set(id, seed));
         return this;
     }
-    /** GLOBAL BUNDLE: `uniqueLv` (1-10) scales the effect values of a unique skill. */
+    assumeLaneMove(on) {
+        this._assumeLane = on;
+        return this;
+    }
     addSkill(skillId, perspective = RaceSolver_1.Perspective.Self, uniqueLv = 1, samplePolicy) {
         this._skills.push({ id: skillId, p: perspective, lv: uniqueLv });
         if (samplePolicy != null) {
@@ -3720,6 +3775,7 @@ class RaceSolverBuilder {
         // but it does mean that if you want to compare different power stats or moods, you must call withAsiwotameru()
         // after fork() on each instance separately, which is a potential gotcha
         clone._extraSkillHooks = this._extraSkillHooks.slice();
+        clone._assumeLane = this._assumeLane;
         return clone;
     }
     *build() {
@@ -3798,7 +3854,8 @@ class RaceSolverBuilder {
                 hp: this._hpPolicyFactory(this._course, this._raceParams, new Random_1.Rule30CARng(solverRng.int32())),
                 rng: solverRng,
                 onSkillActivate: this._onSkillActivate,
-                onSkillDeactivate: this._onSkillDeactivate
+                onSkillDeactivate: this._onSkillDeactivate,
+                assumeLaneMove: this._assumeLane
             });
             if (redo) {
                 --i;

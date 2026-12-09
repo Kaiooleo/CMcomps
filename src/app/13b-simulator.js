@@ -36,10 +36,6 @@ function loadSim() {
     gr: (sv && sv.gr) || (cur && cur.gr) || "Firm",
     we: (sv && sv.we) || (cur && cur.we) || "Sunny",
     se: (sv && sv.se) || (cur && cur.se) || "Spring",
-    // debuffs recebidos (ids das skills)
-    db: Array.isArray(sv && sv.db)
-      ? sv.db.filter((x) => +x > 0).map(Number)
-      : [],
     t: simUma(
       sv && sv.t && sv.t.n,
       sv && sv.t && sv.t.st,
@@ -62,7 +58,6 @@ function saveSim() {
         gr: sim.gr,
         we: sim.we,
         se: sim.se,
-        db: sim.db,
         t: {
           n: sim.t.n,
           st: sim.t.st,

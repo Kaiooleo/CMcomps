@@ -433,6 +433,8 @@ test("aba Race: simula a build, mostra as skills, compara com uma cópia e guard
   // corrida do gráfico
   await page.selectOption("[data-rview]", "worst");
   await page.waitForSelector(".cc-hnote");
+  // debuffs também na aba Race dos PvPs
+  await page.waitForSelector(".racetab [data-dbadd]");
   // cópia editada: sem mudanças chega igual; com mais Stamina, à frente
   await page.selectOption("[data-cmp]", "c:copy");
   await page.waitForSelector(".rcmpL", { timeout: 60000 });

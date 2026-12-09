@@ -51,6 +51,13 @@ test("recuperação ajuda e stamina mínima fecha o spurt", () => {
 global.window = global.window || {};
 require("../raceengine.js");
 const R = global.window.CMRace;
+const base0 = {
+  ground: 0,
+  mood: 2,
+  distApt: "A",
+  surfApt: "A",
+  styleApt: "A",
+};
 const run = (over = {}) =>
   R.simulate({
     courseId: 10506,
@@ -103,6 +110,36 @@ test("motor: troca de faixa acaba no tempo da skill, não na chegada", () => {
   const s = r.skills["200452"];
   assert.ok(s.rate > 0.5);
   assert.ok(s.end - s.at > 50 && s.end - s.at < 250, `${s.at}–${s.end}`);
+});
+
+test("motor: troca de faixa dá velocidade só mudando de faixa (ou no teto)", () => {
+  const front = {
+    courseId: 10604,
+    style: "Front Runner",
+    st: [1200, 900, 1000, 600, 1100],
+    samples: 150,
+  };
+  // sozinha, sem Dodging Danger, a Uma não muda de faixa: nada muda
+  const pp = R.skillGain(
+    { ...base0, ...front, skills: ["200531", "200452"] },
+    "200452",
+    150,
+  );
+  assert.ok(Math.abs(pp.mean) < 0.01, `${pp.mean}`);
+  // no teto (sempre mudando de faixa), ganha
+  const max = R.skillGain(
+    { ...base0, ...front, skills: ["200531", "200452"], assumeLane: true },
+    "200452",
+    150,
+  );
+  assert.ok(max.mean > 0.3, `${max.mean}`);
+  // com Dodging Danger (vai para fora e volta), ganha
+  const combo = R.skillGain(
+    { ...base0, ...front, skills: ["200531", "201262", "200452"] },
+    "200452",
+    150,
+  );
+  assert.ok(combo.mean > 0.1, `${combo.mean}`);
 });
 
 test("motor: debuff recebido gasta HP e aparece como d:id", () => {

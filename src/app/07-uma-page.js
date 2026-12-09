@@ -479,10 +479,10 @@ function bindRaceEvents(card, t, persist) {
       } catch {
         /* sem localStorage */
       }
-    } else if (el.matches("[data-dbadd]") && el.value && sim) {
-      sim.db = [...(sim.db || []), +el.value];
-      persist();
-    } else if (el.matches("[data-cmp]")) raceCmp = el.value;
+    } else if (el.matches("[data-dbadd]") && el.value)
+      setRaceDebuffs([...raceDebuffs, +el.value]);
+    else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
+    else if (el.matches("[data-cmp]")) raceCmp = el.value;
     else if (el.matches("[data-rview]")) raceView = el.value;
     else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
     else if (el.matches("[data-cst]") && raceCopy)
@@ -519,9 +519,8 @@ function bindRaceEvents(card, t, persist) {
       return;
     }
     const dbrm = e.target.closest("[data-dbrm]");
-    if (dbrm && sim) {
-      sim.db = (sim.db || []).filter((x) => x !== +dbrm.dataset.dbrm);
-      persist();
+    if (dbrm) {
+      setRaceDebuffs(raceDebuffs.filter((x) => x !== +dbrm.dataset.dbrm));
       refreshHp(card, t);
       return;
     }

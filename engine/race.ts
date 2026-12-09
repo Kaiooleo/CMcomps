@@ -166,6 +166,8 @@ export interface SimInput {
   skills: string[];
   /** debuffs de outras Umas que atingem esta (Perspective.Other, como no Umalator) */
   debuffs?: string[];
+  /** troca de faixa: contar as skills de faixa como se a Uma estivesse sempre mudando de faixa (teto) */
+  assumeLane?: boolean;
   uniqueLv?: number;
   samples?: number;
   seed?: number;
@@ -176,19 +178,9 @@ export function skill(id: string) {
   return SKILL_DATA[id] || null;
 }
 // efeitos que duram um tempo (velocidade, aceleração, troca de faixa); os outros são instantâneos
-const TIMED = new Set([21, 22, 27, 28, 31]);
+const TIMED = new Set([21, 22, 27, 28, 31, 35]);
 const isTimed = (id: string) =>
   (SKILL_DATA[id]?.alternatives || []).some((a: any) => a.baseDuration > 0 && a.effects.some((e: any) => TIMED.has(e.type)));
-// troca de faixa (28): o motor não simula, então o fim vem da duração da skill
-const LANE = new Set([28]);
-/** Duração em segundos dos efeitos que o motor não encerra sozinho (só troca de faixa); 0 se não houver. */
-const laneDuration = (id: string, d: number) => {
-  const alts = SKILL_DATA[id]?.alternatives || [];
-  const own = alts.some((a: any) => a.effects.some((e: any) => TIMED.has(e.type) && !LANE.has(e.type)));
-  if (own) return 0;
-  const base = Math.max(0, ...alts.filter((a: any) => a.effects.some((e: any) => LANE.has(e.type))).map((a: any) => a.baseDuration));
-  return (base / 10000) * (d / 1000);
-};
 /** Debuffs: skills com efeito em outras Umas e valor negativo. */
 export const debuffList = () => DEBUFF_IDS.slice();
 
@@ -230,7 +222,8 @@ export function simulate(o: SimInput) {
     .weather((o.weather || 1) as any)
     .season((o.season || 1) as any)
     .order(...ORDER[strategy])
-    .numUmas(9);
+    .numUmas(9)
+    .assumeLaneMove(!!o.assumeLane);
   b0.horse(horse as any).otherHorse(horse as any);
   const wisdomSeeds = new Map<string, [number, number]>();
   const wrng = new Rule30CARng(seed, 0);
@@ -248,7 +241,6 @@ export function simulate(o: SimInput) {
     if (!wisdomSeeds.has(id)) wisdomSeeds.set(id, wrng.pair());
     b0.addSkill(id, Perspective.Other);
   }
-  const laneDur = new Map(known.map((id) => [id, laneDuration(id, d)] as [string, number]).filter(([, x]) => x > 0));
   b0.withAsiwotameru();
   b0.useDefaultPacer();
   b0.withItidoriarasoi();
@@ -258,7 +250,6 @@ export function simulate(o: SimInput) {
 
   // skills que ativaram nesta corrida: id → [início, fim]
   let acts = new Map<string, [number, number]>();
-  let laneEnd = new Map<string, number>(); // skill de troca de faixa → instante em que acaba
   let flags = { kakari: false, downhill: false, charged: false, struggle: false };
   b0.onSkillActivate((s: RaceSolver, id: string, p: Perspective) => {
     if (p !== Perspective.Self) {
@@ -266,11 +257,7 @@ export function simulate(o: SimInput) {
       if (debuffs.includes(id) && !acts.has(k)) acts.set(k, [s.pos, timedD.has(id) ? -1 : s.pos]);
       return;
     }
-    if (laneDur.has(id) && !acts.has(id)) {
-      acts.set(id, [s.pos, -1]);
-      laneEnd.set(id, s.accumulatetime.t + laneDur.get(id)!);
-      return;
-    }
+
     if (id === 'kakari') flags.kakari = true;
     else if (id === 'downhill') flags.downhill = true;
     else if (id === 'asitame') flags.charged = true;
@@ -289,7 +276,6 @@ export function simulate(o: SimInput) {
   let maxHp = 0;
   for (let i = 0; i < n; ++i) {
     acts = new Map();
-    laneEnd = new Map();
     flags = { kakari: false, downhill: false, charged: false, struggle: false };
     const s = g0.next().value as RaceSolver;
     const hp = s.hp as TrackedHp;
@@ -303,12 +289,6 @@ export function simulate(o: SimInput) {
       p0 = s.pos;
       t0 = s.accumulatetime.t;
       s.step(DT);
-      for (const [id, tz] of laneEnd)
-        if (s.accumulatetime.t >= tz) {
-          const a = acts.get(id);
-          if (a) a[1] = Math.min(s.pos, d);
-          laneEnd.delete(id);
-        }
       if (t2 < 0 && s.phase >= 2) t2 = s.accumulatetime.t;
       if (t2 >= 0 && tTop < 0 && s.currentSpeed >= s.lastSpurtSpeed - 0.01) tTop = s.accumulatetime.t - t2;
       if (s.pos >= next) {
@@ -436,7 +416,8 @@ export function skillGain(o: SimInput, id: string, samples = 100) {
       .weather((o.weather || 1) as any)
       .season((o.season || 1) as any)
       .order(...ORDER[strategy])
-      .numUmas(9);
+      .numUmas(9)
+      .assumeLaneMove(!!o.assumeLane);
     b.horse(horse as any).otherHorse(horse as any);
     const ws = new Map<string, [number, number]>();
     const wrng = new Rule30CARng(seed, 0);
