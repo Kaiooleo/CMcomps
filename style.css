@@ -8,6 +8,8 @@ img {
   max-width: 100%;
 }
 :root {
+  /* seta dos seletores (a mesma em todos) */
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a93a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -183,6 +185,10 @@ header {
   width: 40px;
   height: 40px;
   margin: -8px 0 -8px -4px;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
 }
 .brand img {
   position: absolute;
@@ -192,12 +198,7 @@ header {
   object-fit: contain;
   transition: opacity 0.15s;
 }
-.brand .chibi {
-  border: 0;
-  padding: 0;
-  background: none;
-  cursor: pointer;
-}
+
 .brand .chibi .uma {
   position: absolute;
   inset: 4px;
@@ -467,32 +468,7 @@ a.btn {
   font-size: 12px;
   text-decoration: none;
 }
-.chart {
-  position: relative;
-}
-.chart svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-.chart .tip {
-  position: absolute;
-  pointer-events: none;
-  background: var(--fg);
-  color: var(--bg);
-  font-size: 12px;
-  padding: 5px 8px;
-  border-radius: 6px;
-  white-space: nowrap;
-  transform: translate(-50%, -100%);
-  margin-top: -8px;
-}
-.chart text {
-  fill: var(--muted);
-  font-size: 10px;
-  font-family: var(--f-body);
-}
+
 .row2 {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
@@ -685,11 +661,10 @@ a.btn {
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
-}
-.tile .top h2 {
   flex: 1 1 auto;
   font-size: 18px;
 }
+
 .tile .top h2 .sc {
   color: var(--muted);
   font-weight: 700;
@@ -1054,6 +1029,11 @@ a.btn {
 }
 .umacard .art {
   position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
 }
 .umacard .crown {
   position: absolute;
@@ -1065,24 +1045,7 @@ a.btn {
 .umacard.won {
   border-color: var(--gold);
 }
-.rats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 8px;
-}
-.rats input {
-  width: 100%;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: 8px;
-  padding: 7px 8px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.rats input.bad {
-  border-color: var(--loh);
-}
+
 .score {
   display: flex;
   align-items: baseline;
@@ -1216,19 +1179,8 @@ a.btn {
   justify-items: center;
   position: relative;
 }
-.tree .apex {
-  grid-column: 2 / span 2;
-  width: 40%;
-  min-width: 30px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--surface-2);
-  display: grid;
-  place-items: center;
-}
-.tree .apex :is(img, .spr),
-.tree .apex .ph {
+
+.spr) {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1355,6 +1307,7 @@ dialog::backdrop {
   aspect-ratio: 1;
   border-radius: 8px;
   overflow: hidden;
+  position: relative;
 }
 .pick.cards .im {
   aspect-ratio: 3/4;
@@ -1398,9 +1351,7 @@ dialog::backdrop {
   .pc .nm small {
     display: none;
   }
-  .rats {
-    grid-template-columns: repeat(2, 1fr);
-  }
+
   .status {
     width: 100%;
     margin-left: 0;
@@ -1444,9 +1395,6 @@ dialog::backdrop {
   line-height: 1;
   display: grid;
   place-items: center;
-}
-.back[hidden] {
-  display: none;
 }
 .back:hover {
   border-color: var(--accent);
@@ -1516,9 +1464,7 @@ dialog::backdrop {
 .ch-team .ct.debuff {
   opacity: 0.75;
 }
-.ch-next {
-  grid-column: 1/-1;
-}
+
 @media (max-width: 760px) {
   .curhero {
     grid-template-columns: 1fr;
@@ -1589,13 +1535,7 @@ dialog::backdrop {
 .umacard.debuff {
   background: var(--surface-2);
 }
-.umacard .art {
-  width: 96px;
-  height: 96px;
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--surface-2);
-}
+
 .umacard .art .spr,
 .umacard .art .ph {
   width: 100%;
@@ -1666,6 +1606,8 @@ dialog::backdrop {
 }
 .mrow .m.off {
   opacity: 0.35;
+  background: transparent;
+  border: 1px dashed var(--line);
 }
 .mrow .m.borrow {
   box-shadow: 0 0 0 2px var(--pink);
@@ -1784,6 +1726,7 @@ dialog::backdrop {
 }
 .runner.big .rtop {
   grid-template-columns: 1fr;
+  position: relative;
 }
 .runner.big .slot.main {
   width: 100%;
@@ -1797,8 +1740,8 @@ dialog::backdrop {
 .runner.big .lower {
   border-top: 0;
   padding-top: 0;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   gap: 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 .runner.big .tree .gp,
 .runner.big .tree .par {
@@ -1830,10 +1773,6 @@ dialog::backdrop {
 
 .umacard .minis .none {
   color: var(--faint);
-}
-.mrow .m.off {
-  background: transparent;
-  border: 1px dashed var(--line);
 }
 
 /* artes e cartas em arquivo próprio: preenchem o espaço sem distorcer */
@@ -1922,9 +1861,7 @@ img.spr {
 
 /* ---------- árvore de parents na página da Uma ---------- */
 /* P1 e P2 em cima, cada um centralizado sobre os seus dois avós; todos do mesmo tamanho */
-.runner.big .lower {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
+
 .runner.big .tree {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px 10px;
@@ -2075,9 +2012,7 @@ select[name="st"] option {
 }
 
 /* affinity de cada opção na escolha de parents */
-.pick .im {
-  position: relative;
-}
+
 .pick .im .aff {
   position: absolute;
   right: 3px;
@@ -2094,9 +2029,6 @@ select[name="st"] option {
 /* nome da pessoa no topo (dá nome ao arquivo de backup) */
 .hrow .me {
   margin-left: auto;
-}
-.hrow .me[hidden] {
-  display: none;
 }
 .hrow .me ~ .status {
   margin-left: 0;
@@ -2623,14 +2555,6 @@ select[name="st"] option {
   text-transform: none;
   letter-spacing: 0;
   font-weight: 600;
-}
-.deckhead .rb b {
-  color: var(--fg);
-  font-size: 13px;
-}
-
-/* botão do Race Bonus: abre a lista com o valor de cada carta */
-.deckhead .rb {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
@@ -2642,6 +2566,13 @@ select[name="st"] option {
   font-size: 12px;
   cursor: pointer;
 }
+.deckhead .rb b {
+  color: var(--fg);
+  font-size: 13px;
+}
+
+/* botão do Race Bonus: abre a lista com o valor de cada carta */
+
 .deckhead .rb:hover,
 .deckhead .rb:focus-visible {
   color: var(--accent);
@@ -2902,12 +2833,7 @@ select[name="st"] option {
 .vstats b {
   font-size: 13px;
 }
-.chip.src-json {
-  color: var(--accent);
-}
-.chip.src-rebuilt {
-  color: var(--gold);
-}
+
 .vhead {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -2929,7 +2855,6 @@ select[name="st"] option {
   gap: 12px;
 }
 .vform label,
-.vstatin label,
 .apt {
   display: grid;
   gap: 4px;
@@ -2939,9 +2864,7 @@ select[name="st"] option {
 }
 .vform input,
 .vform select,
-.vstatin input,
 .apt select,
-.vadd input,
 #vet-note {
   width: 100%;
   min-width: 0;
@@ -2953,33 +2876,7 @@ select[name="st"] option {
   font: inherit;
   font-size: 14px;
 }
-.vstatin {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 8px;
-}
-.vstatin input {
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-.vapts {
-  display: grid;
-  grid-template-columns: 2fr 4fr 4fr;
-  gap: 16px;
-  margin-top: 8px;
-}
-.aptg {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
-  gap: 6px;
-  align-content: start;
-}
-.aptg .label {
-  grid-column: 1 / -1;
-  margin: 0;
-}
+
 .apt select {
   text-align: center;
   font-weight: 700;
@@ -3008,8 +2905,7 @@ select[name="st"] option {
 button.skill {
   cursor: pointer;
 }
-.skill button,
-.sparkw button {
+.skill button {
   border: 0;
   background: none;
   color: var(--muted);
@@ -3041,10 +2937,7 @@ button.skill {
   color: var(--gold);
   letter-spacing: -1px;
 }
-.sparkw {
-  display: inline-flex;
-  align-items: center;
-}
+
 .sp-blue {
   background: color-mix(in oklab, var(--t-speed) 16%, var(--surface));
   border-color: color-mix(in oklab, var(--t-speed) 45%, transparent);
@@ -3062,28 +2955,17 @@ button.skill {
 .sp-scenario {
   background: var(--surface);
 }
-.vadd {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-}
-.sugg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.spsugg {
-  display: grid;
-}
-.sprows {
-  display: grid;
-  gap: 6px;
-}
+
 .sprow {
-  display: flex;
   flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "who green" "blue pink";
   align-items: center;
   gap: 6px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface-2);
 }
 .sprow .spark {
   min-width: 150px;
@@ -3144,13 +3026,10 @@ button.skill {
   font-weight: 700;
 }
 @media (max-width: 700px) {
-  .vapts,
   .vpar {
     grid-template-columns: 1fr;
   }
-  .vstatin {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+
   .vdeck {
     grid-template-columns: repeat(3, minmax(0, 96px));
   }
@@ -3201,23 +3080,7 @@ button.skill {
 .rvet .skills {
   margin-top: 0;
 }
-.rapts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.aptl {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--surface);
-  font-size: 12px;
-}
-.aptl small {
-  color: var(--muted);
-}
+
 /* cores de aptidão e rank, como no jogo: S dourado, A laranja, B rosa… */
 :root {
   --rk-S: #e8a400;
@@ -3229,39 +3092,7 @@ button.skill {
   --rk-F: #7d7fd0;
   --rk-G: #8f969d;
 }
-.ap-S,
-.rk-S {
-  color: var(--rk-S);
-}
-.ap-A,
-.rk-A {
-  color: var(--rk-A);
-}
-.ap-B,
-.rk-B {
-  color: var(--rk-B);
-}
-.ap-C,
-.rk-C {
-  color: var(--rk-C);
-}
-.ap-D,
-.rk-D {
-  color: var(--rk-D);
-}
-.ap-E,
-.rk-E {
-  color: var(--rk-E);
-}
-.ap-F,
-.rk-F {
-  color: var(--rk-F);
-}
-.ap-G,
-.rk-G {
-  color: var(--rk-G);
-}
-.aptl b,
+
 .papt select,
 .rk {
   font-weight: 800;
@@ -3270,6 +3101,8 @@ button.skill {
 .rk {
   margin-left: 6px;
   font-size: 13px;
+  display: inline-flex;
+  align-items: center;
 }
 .vstats .rk {
   margin: 0 4px 0 0;
@@ -3333,6 +3166,7 @@ button.skill {
 /* build planejada (stats, aptidões e skills com custo em SP) */
 .rplan {
   gap: 12px;
+  container-type: inline-size;
 }
 .pstats {
   display: grid;
@@ -3366,6 +3200,8 @@ button.skill {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 .papts {
   display: grid;
@@ -3404,6 +3240,7 @@ button.skill {
   padding: 4px 6px;
   border-radius: 10px;
   background: var(--surface);
+  column-gap: 6px;
 }
 .pskills li .skill {
   justify-self: start;
@@ -3428,15 +3265,7 @@ button.skill {
   border-color: currentColor;
   background: var(--surface);
 }
-.pskills .pfor {
-  grid-row: 2;
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 4px;
-  font-size: 11px;
-}
+
 .pskills select {
   padding: 3px 4px;
   font-size: 12px;
@@ -3486,19 +3315,7 @@ button.skill {
   gap: 6px;
   margin-top: 10px;
 }
-.spgrid[hidden] {
-  display: none;
-}
-.sprow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "who green" "blue pink";
-  align-items: center;
-  gap: 6px;
-  padding: 6px;
-  border-radius: 10px;
-  background: var(--surface-2);
-}
+
 .sprow .spwho {
   grid-area: who;
 }
@@ -3567,19 +3384,6 @@ button.skill {
   font-size: 12px;
   font-weight: 600;
 }
-.rk-U {
-  background: linear-gradient(135deg, #3fc4f0, #9b6cf0 55%, #f070c8);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  padding-right: 1px;
-}
-.rksub {
-  font-size: 0.85em;
-}
-.rksub sup {
-  font-size: 0.75em;
-}
 
 /* ícones de rank e aptidão do jogo */
 .rkimg {
@@ -3590,14 +3394,7 @@ button.skill {
   background: url(img/ranks.webp) no-repeat;
   background-size: 1000% 1000%;
 }
-.rk {
-  display: inline-flex;
-  align-items: center;
-}
-.aptl .rkimg {
-  width: 1.4em;
-  height: 1.4em;
-}
+
 .aptpick {
   position: relative;
   display: inline-grid;
@@ -3635,10 +3432,7 @@ button.skill {
   min-width: 0;
   text-align: left;
 }
-.pstats input {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
+
 .pstats input::-webkit-inner-spin-button,
 .pstats input::-webkit-outer-spin-button {
   -webkit-appearance: none;
@@ -3739,9 +3533,6 @@ button.skill {
   padding-block: 0 8px;
   scrollbar-width: none;
 }
-.subnav[hidden] {
-  display: none;
-}
 .subnav a {
   flex: none;
   padding: 4px 12px;
@@ -3794,8 +3585,7 @@ button.skill {
   margin-top: 4px;
   font-size: 13px;
 }
-.vpvhead .av,
-.vpvp .av {
+.vpvhead .av {
   display: block;
   flex: none;
   width: 56px;
@@ -3803,8 +3593,7 @@ button.skill {
   overflow: hidden;
   border-radius: 50%;
 }
-.vpvhead .av img,
-.vpvp .av img {
+.vpvhead .av img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -3813,31 +3602,14 @@ button.skill {
   display: grid;
   gap: 10px;
 }
-.vpvline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.vpvpar,
+
 .vpvdeck {
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-wrap: wrap;
 }
-.vpvp .av {
-  width: 40px;
-  height: 40px;
-}
-.vpvp.gp .av {
-  width: 30px;
-  height: 30px;
-  opacity: 0.9;
-}
-.vpvp:nth-child(4) {
-  margin-left: 10px;
-}
+
 .vpvd {
   position: relative;
   width: 44px;
@@ -3862,7 +3634,8 @@ button.skill {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 14px;
+  flex: none;
+  margin-top: 12px;
 }
 .vstats .vsv {
   display: flex;
@@ -3901,10 +3674,7 @@ button.skill {
   min-height: 0;
   overflow: auto;
 }
-.vpvact {
-  flex: none;
-  margin-top: 12px;
-}
+
 @media (max-width: 560px) {
   .papt .aptv {
     padding: 1px 1px 1px 4px;
@@ -3963,9 +3733,7 @@ button.skill {
 .vpvfam .spark {
   font-size: 11px;
 }
-.vpvdeck {
-  flex-wrap: wrap;
-}
+
 .vpvwins {
   margin: 0;
   font-size: 13px;
@@ -3995,15 +3763,7 @@ button.skill {
   border-bottom-color: var(--accent);
   color: var(--fg);
 }
-.ctab[hidden] {
-  display: none;
-}
-.ctab-par {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
+
 .ctab .rvet {
   grid-column: auto;
 }
@@ -4011,9 +3771,6 @@ button.skill {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 @media (max-width: 900px) {
-  .ctab-par {
-    grid-template-columns: 1fr;
-  }
   .ctab .deck {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -4083,9 +3840,6 @@ button.skill {
   margin: 0 0 0 auto;
   font-weight: 600;
   cursor: pointer;
-}
-.sharebuild[hidden] {
-  display: none;
 }
 
 /* ícone da skill (img/skillicons.webp) */
@@ -4173,14 +3927,13 @@ button.skill {
   min-height: 0;
   overflow: auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   align-content: start;
   gap: 6px;
   padding: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 }
 .skp {
   display: flex;
-  align-items: center;
   gap: 6px;
   min-width: 0;
   padding: 6px 8px;
@@ -4193,6 +3946,7 @@ button.skill {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+  align-items: flex-start;
 }
 .skp .skico {
   width: 28px;
@@ -4240,9 +3994,7 @@ button.skill {
     grid-template-columns: 1fr;
   }
 }
-.skp {
-  align-items: flex-start;
-}
+
 .skp .skpn {
   display: grid;
   gap: 2px;
@@ -4299,9 +4051,7 @@ button.skill {
   text-decoration: line-through;
   text-decoration-color: color-mix(in oklab, #f0625e 70%, transparent);
 }
-.skplist {
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-}
+
 .skpquick > div {
   align-items: center;
 }
@@ -4315,72 +4065,12 @@ button.skill {
 }
 
 /* calculadora de HP (stamina) */
-.hpcalc {
-  display: grid;
-  gap: 6px;
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface-2);
-}
-.hphead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.hpmood {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-}
-.hpmood select {
-  padding: 2px 6px;
-  font-size: 13px;
-}
-.hpbar {
-  height: 10px;
-  overflow: hidden;
-  border-radius: 99px;
-  background: color-mix(in oklab, var(--fg) 10%, transparent);
-}
-.hpbar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #3fbf6a;
-}
-.hpcalc.short .hpbar span {
-  background: #e85a5a;
-}
-.hpnums {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-}
-.hpnums b {
-  font-size: 20px;
-}
-.hpcalc.ok .hpnums > span:first-child b {
-  color: #2f9e57;
-}
-.hpcalc.short .hpnums > span:first-child b {
-  color: #d64545;
-}
-.hpdet {
-  font-size: 11px;
-}
 
 /* aba Race */
 .racetab {
   display: grid;
   gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
 }
 .rhead {
   display: flex;
@@ -4404,165 +4094,7 @@ button.skill {
 .rhead small {
   margin-left: auto;
 }
-.rstats {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-}
-.rstat {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.rsh {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
-}
-.rsh .rkimg {
-  width: 22px;
-  height: 22px;
-}
-.rsh b.num {
-  margin-left: auto;
-  color: var(--fg);
-}
-.rsv {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px;
-  font-size: 13px;
-}
-.rsv b.num {
-  font-size: 22px;
-}
-.rsv b.ok {
-  color: #2f9e57;
-}
-.rsv b.bad {
-  color: #d64545;
-}
-.rstat small.muted {
-  font-size: 11px;
-  line-height: 1.3;
-}
-.rstat .hpbar {
-  height: 6px;
-}
-.hpbar.short span {
-  background: #e85a5a;
-}
-.rdelta {
-  font-size: 11px;
-  font-weight: 700;
-}
-.rdelta.up {
-  color: #2f9e57;
-}
-.rdelta.down {
-  color: #d64545;
-}
-.tline {
-  display: grid;
-  gap: 4px;
-}
-.tskills {
-  position: relative;
-}
-.tsk {
-  position: absolute;
-  transform: translateX(-50%);
-  line-height: 0;
-}
-.tsk .skico {
-  width: 24px;
-  height: 24px;
-  margin: 0;
-}
-.tsk.misfit {
-  opacity: 0.4;
-}
-.tphases {
-  position: relative;
-  height: 18px;
-}
-.tph {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  border-left: 1px solid var(--line);
-  padding-left: 4px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.ttrack {
-  position: relative;
-  height: 16px;
-  border-radius: 8px;
-  background: color-mix(in oklab, var(--fg) 8%, transparent);
-  overflow: hidden;
-}
-.ttrack > span {
-  position: absolute;
-  top: 0;
-  height: 100%;
-}
-.tcor {
-  background: #f2a03d;
-}
-.tstr {
-  background: color-mix(in oklab, #4c9be8 45%, transparent);
-}
-.tslope {
-  top: auto !important;
-  bottom: 0;
-  height: 5px !important;
-}
-.tslope.up {
-  background: #d64545;
-}
-.tslope.down {
-  background: #2f9e57;
-}
-.tspurt {
-  width: 2px;
-  background: var(--fg);
-}
-.thp {
-  width: 100%;
-  height: 80px;
-  border-radius: 8px;
-  background: color-mix(in oklab, var(--fg) 4%, transparent);
-}
-.thpl,
-.thpo {
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-.thpl {
-  stroke: #3fbf6a;
-}
-.thpo {
-  stroke: #9b6cf0;
-  stroke-dasharray: 4 3;
-}
-.tscale {
-  display: flex;
-  justify-content: space-between;
-  color: var(--muted);
-  font-size: 11px;
-}
+
 .tleg {
   display: flex;
   flex-wrap: wrap;
@@ -4594,13 +4126,8 @@ button.skill {
   width: 2px !important;
   background: var(--fg);
 }
-.lg.cmp {
-  background: #9b6cf0;
-}
+
 @media (max-width: 900px) {
-  .rstats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .rhead small {
     margin-left: 0;
   }
@@ -4704,9 +4231,6 @@ button.skill {
   background: var(--surface);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
 }
-.mepop[hidden] {
-  display: none;
-}
 .mepop .me {
   justify-content: space-between;
 }
@@ -4766,8 +4290,7 @@ button.skill {
 .cc-top {
   height: 150px;
 }
-.cc-top svg,
-.cc-hp svg {
+.cc-top svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -4850,10 +4373,9 @@ button.skill {
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
-}
-.cc-hnote {
   margin-left: 4px;
 }
+
 .cc-hnote.ok {
   color: #2f9e57;
 }
@@ -5063,10 +4585,7 @@ button.skill {
   justify-items: start;
   padding: 12px 0;
 }
-.racetab.rempty {
-  justify-items: start;
-  padding: 12px 0;
-}
+
 .rwait {
   padding: 24px 0;
 }
@@ -5250,9 +4769,7 @@ button.cc-sk {
 .cc:has(.cc-y2) .cc-top {
   height: 180px;
 }
-.racetab {
-  grid-template-columns: minmax(0, 1fr);
-}
+
 @media (max-width: 560px) {
   .rsktab td,
   .rsktab th {
@@ -5385,6 +4902,7 @@ button.cc-sk {
 .simroot {
   display: grid;
   gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
 }
 .simpanel {
   display: grid;
@@ -5411,11 +4929,11 @@ button.cc-sk {
   gap: 8px;
   padding: 4px 12px 4px 4px;
   border: 1px solid var(--line);
-  border-radius: 12px;
   background: var(--surface);
   color: var(--fg);
   font: inherit;
   cursor: pointer;
+  border-radius: 999px;
 }
 .simuma .av {
   width: 40px;
@@ -5497,9 +5015,7 @@ button.cc-sk {
   width: auto;
   padding: 6px;
 }
-.runner.big .rtop {
-  position: relative;
-}
+
 .runner.big .rtop.closed .fields,
 .runner.big .rtop.closed .rmuma {
   display: none;
@@ -5513,19 +5029,16 @@ button.cc-sk {
 }
 .runner.big .rtop.closed {
   align-items: center;
+  grid-template-columns: 56px minmax(0, 1fr);
 }
-.simroot {
-  grid-template-columns: minmax(0, 1fr);
-}
+
 .simpanel,
 .rfold,
 .resfold,
 .foldh {
   min-width: 0;
 }
-.runner.big .rtop.closed {
-  grid-template-columns: 56px minmax(0, 1fr);
-}
+
 /* compare do campeonato */
 .cc-c0,
 .cc-c1,
@@ -5663,6 +5176,9 @@ button.cc-sk {
 }
 .cc-sub {
   margin: 6px 0 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .cc-sk.tick i {
   width: 4px;
@@ -5749,10 +5265,10 @@ button.cc-sk {
 }
 .cc-tip .lg {
   display: inline-block;
-  width: 12px;
-  height: 8px;
+  width: 10px;
+  height: 7px;
   margin-right: 5px;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 /* skills no gráfico: uma cor por build (a mesma da linha de velocidade) */
 .cc-grp {
@@ -5788,11 +5304,7 @@ button.cc-sk {
   padding-top: 2px;
   border-top: 1px dashed var(--line);
 }
-.cc-sub {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+
 .cc-sub .lg {
   display: inline-block;
   width: 12px;
@@ -5860,7 +5372,7 @@ button.cc-sk {
 }
 .cc-bands .cc-band > span {
   border-radius: 0;
-  opacity: 0.75;
+  opacity: 0.9;
 }
 .cc-race .cc-y,
 .cc-race .cc-y2 {
@@ -5869,9 +5381,7 @@ button.cc-sk {
 .cc:has(.cc-h2) .cc-h1 {
   stroke: #2f6fd6;
 }
-.cc-bands .cc-band > span {
-  opacity: 0.9;
-}
+
 .rsktab .rcmpc {
   padding-left: 12px;
   color: #e07070;
@@ -5902,13 +5412,7 @@ button.cc-sk {
 .cc:has(.cc-y2) .cc-ov {
   right: 38px;
 }
-.cc-gl {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 0;
-  border-left: 1px dashed color-mix(in oklab, var(--fg) 14%, transparent);
-}
+
 .cc-hl {
   position: absolute;
   top: 0;
@@ -5937,45 +5441,12 @@ button.cc-sk {
   font-size: 11px;
   white-space: nowrap;
 }
-.cc-dot {
-  position: absolute;
-  z-index: 2;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
-  border: 1.5px solid var(--surface);
-  border-radius: 50%;
-  background: #2f6fd6;
-  pointer-events: none;
-}
-.cc-dot.b2 {
-  background: #d64545;
-}
-.cc-dot.hl-on {
-  width: 11px;
-  height: 11px;
-  margin: -5.5px 0 0 -5.5px;
-}
+
 .cc-sk.hl-on i {
   outline: 2px solid var(--fg);
   outline-offset: 1px;
 }
-.cc-tsk {
-  margin-top: 3px;
-  padding-top: 3px;
-  border-top: 1px solid var(--line);
-}
-.cc-tact .lg,
-.cc-tip .lg {
-  display: inline-block;
-  width: 10px;
-  height: 7px;
-  margin-right: 5px;
-  border-radius: 2px;
-}
-.lg.vd {
-  background: #8a3f9e;
-}
+
 /* skills dentro do gráfico (como no Umalator): caixinhas na cor da build */
 .cc-strip {
   margin-top: 2px;
@@ -6048,7 +5519,7 @@ button.cc-sk {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
-.pdgrid .affin,
+
 .pdgrid > div > :last-child:not(.tree) {
   margin-top: 12px;
 }
@@ -6087,10 +5558,14 @@ button.cc-sk {
   font: inherit;
   cursor: pointer;
 }
-.gsel-b::after {
-  content: "▾";
-  color: var(--muted);
-  font-size: 10px;
+.gsel-b::after,
+.pvpick-b::after {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 6px;
+  margin-left: auto;
+  background: var(--chev) no-repeat;
 }
 .aptpick .gsel-b {
   padding: 0 2px;
@@ -6154,39 +5629,9 @@ button.cc-sk {
   align-items: center;
   gap: 4px;
 }
-.wsel {
-  display: inline-flex;
-  justify-content: center;
-  width: 34px;
-}
-.wsel .gsel-b {
-  min-height: 22px;
-  padding: 0 4px;
-  border-color: transparent;
-  background: none;
-}
-.wsel .gsel-b::after {
-  display: none;
-}
-.whb {
-  padding: 1px 6px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.whb.off {
-  color: var(--muted);
-  opacity: 0.6;
-}
-.gsel-pop:has(.whb) {
-  flex-direction: column;
-}
+
 /* lista de skills: duas colunas quando há espaço; dica num selo pequeno */
-.rplan {
-  container-type: inline-size;
-}
+
 @container (min-width: 640px) {
   .pskills {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6290,17 +5735,13 @@ button.cc-sk {
   display: inline-grid;
   justify-items: end;
 }
-.pskills li {
-  column-gap: 6px;
-}
+
 /* uma coluna só (celular): o nome inteiro, quebrando a linha se precisar */
 @container (max-width: 639px) {
   .pskills li .pname .skill {
     white-space: normal;
   }
-  .pskills .wsel:empty {
-    display: none;
-  }
+
   .pskills .spc {
     min-width: 50px;
   }
@@ -6481,6 +5922,8 @@ button.cc-sk {
 .rcmore {
   gap: 5px;
   font-size: 12px;
+  white-space: nowrap;
+  max-width: 100%;
 }
 .rcmore .lg,
 .rcmp th .lg {
@@ -6490,12 +5933,7 @@ button.cc-sk {
   margin-right: 4px;
   border-radius: 2px;
 }
-.lg.c2 {
-  background: #d99a1c;
-}
-.lg.c3 {
-  background: #8b5cf6;
-}
+
 .rfind .nw {
   white-space: nowrap;
 }
@@ -6505,10 +5943,7 @@ button.cc-sk {
 .rcmp th {
   white-space: nowrap;
 }
-.rcmore {
-  white-space: nowrap;
-  max-width: 100%;
-}
+
 .rcmn {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6558,7 +5993,6 @@ button.cc-sk {
 .fields select,
 .vform select,
 .rdeb select,
-.hpmood select,
 .rfind-head select {
   appearance: none;
   min-height: 30px;
@@ -6566,7 +6000,7 @@ button.cc-sk {
   border: 1px solid var(--line);
   border-radius: 8px;
   background-color: var(--surface);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a93a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(--chev);
   background-repeat: no-repeat;
   background-position: right 9px center;
   background-size: 10px 6px;
@@ -6580,7 +6014,8 @@ button.cc-sk {
 }
 .simrow .gsel-b {
   min-height: 30px;
-  padding: 2px 8px;
+  padding: 2px 9px 2px 8px;
+  gap: 8px;
   font-size: 13px;
 }
 /* clima e estação com o ícone do jogo */
@@ -6604,47 +6039,18 @@ button.cc-sk {
   padding: 3px 8px 3px 4px;
   font-size: 13px;
 }
-.simrow .gsel-b {
-  gap: 8px;
-  padding-right: 9px;
-}
-.simrow .gsel-b::after {
-  content: "";
-  width: 10px;
-  height: 6px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a93a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    no-repeat;
-}
 .simrow label > .gsel {
   display: flex;
 }
 .simrow label > .gsel > .gsel-b {
   flex: 1;
 }
-.simrow .gsel-b::after {
-  margin-left: auto;
-}
 .simrow select[class*="st-"] {
   color: var(--st);
   font-weight: 600;
 }
-/* mesma seta em todos os seletores com imagem (mood, clima, estação) */
-.gsel-b::after {
-  content: "";
-  flex: none;
-  width: 10px;
-  height: 6px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a93a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    no-repeat;
-}
-.rhead .gsel-b {
-  gap: 6px;
-  padding-right: 9px;
-}
 /* Simulator: botão da Uma igual aos outros botões; espaço antes do plano */
-.simuma {
-  border-radius: 999px;
-}
+
 .simpanel .stab[data-stabp="build"] > .simrow {
   margin-bottom: 12px;
 }
@@ -6693,15 +6099,6 @@ button.cc-sk {
   font-size: 13px;
   cursor: pointer;
 }
-.pvpick-b::after {
-  content: "";
-  flex: none;
-  width: 10px;
-  height: 6px;
-  margin-left: auto;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a93a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    no-repeat;
-}
 .pvpick-l {
   position: absolute;
   top: calc(100% + 4px);
@@ -6715,9 +6112,6 @@ button.cc-sk {
   border-radius: 10px;
   background: var(--surface);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
-}
-.pvpick-l[hidden] {
-  display: none;
 }
 .pvph {
   padding: 8px 8px 4px;
@@ -6766,4 +6160,8 @@ button.cc-sk {
 .pvpick-l [data-pvp][aria-selected="true"] {
   border-color: var(--accent);
   outline: none;
+}
+.rhead .gsel-b {
+  gap: 6px;
+  padding-right: 9px;
 }

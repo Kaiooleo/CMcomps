@@ -292,7 +292,8 @@ function viewSim() {
       btn.setAttribute("aria-expanded", "true");
       // não passar da borda da tela (celular)
       list.style.left = "0px";
-      const over = list.getBoundingClientRect().right - (window.innerWidth - 12);
+      const over =
+        list.getBoundingClientRect().right - (window.innerWidth - 12);
       if (over > 0) list.style.left = `${-over}px`;
       const at =
         list.querySelector('[aria-selected="true"]') ||

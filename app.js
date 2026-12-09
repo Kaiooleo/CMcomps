@@ -5309,12 +5309,12 @@
         G1_SADDLES,
       );
     // cada Uma empilha só as partes que tem, sem buracos; os 3 cards têm a altura do maior
-    const buildOfT = (t) => {
+    const shareBuildOf = (t) => {
       const b = (t.vet && vetById(t.vet)) || t.plan;
       return b && (b.st.some(Boolean) || b.sk.length) ? b : null;
     };
     const partsOf = (t) => ({
-      build: !!(t.n && shareOpts.build && buildOfT(t)),
+      build: !!(t.n && shareOpts.build && shareBuildOf(t)),
       par: !!t.n, // pais e deck sempre aparecem, com os espaços vazios, como no card do site
       aff: !!(t.n && affOf(t).parts.some((x) => x.value !== null)),
       deck: !!t.n,
