@@ -5881,3 +5881,90 @@ button.cc-sk {
 .rsktab th.rcmpc {
   white-space: nowrap;
 }
+/* grade a cada 200m, destaque da skill e pontos na linha de velocidade */
+.cc-ov {
+  position: absolute;
+  top: 8px;
+  bottom: 22px;
+  left: 34px;
+  right: 8px;
+  z-index: 2;
+  pointer-events: none;
+}
+.cc:has(.cc-y2) .cc-ov {
+  right: 38px;
+}
+.cc-gl {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed color-mix(in oklab, var(--fg) 14%, transparent);
+}
+.cc-hl {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-inline: 1px solid #2f6fd6;
+  background: color-mix(in oklab, #2f6fd6 16%, transparent);
+}
+.cc-hl.b2 {
+  border-color: #d64545;
+  background: color-mix(in oklab, #d64545 16%, transparent);
+}
+.cc-hl.bd {
+  border-color: #8a3f9e;
+  background: color-mix(in oklab, #8a3f9e 18%, transparent);
+}
+.cc-hl b {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.cc-dot {
+  position: absolute;
+  z-index: 2;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border: 1.5px solid var(--surface);
+  border-radius: 50%;
+  background: #2f6fd6;
+  pointer-events: none;
+}
+.cc-dot.b2 {
+  background: #d64545;
+}
+.cc-dot.hl-on {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+}
+.cc-sk.hl-on i {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+.cc-tsk {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid var(--line);
+}
+.cc-tact .lg,
+.cc-tip .lg {
+  display: inline-block;
+  width: 10px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+.lg.vd {
+  background: #8a3f9e;
+}

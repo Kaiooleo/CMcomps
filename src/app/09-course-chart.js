@@ -151,7 +151,7 @@ function courseChartHtml(cm, cd, opt = {}) {
           Math.round(k.z) > Math.round(k.a)
             ? `${Math.round(k.a)}–${Math.round(k.z)}m`
             : `${Math.round(k.a)}m`;
-        return `<button type="button" class="cc-sk ${inside ? "in" : lf ? "out lf" : "out"} ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.tick ? "tick" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" style="left:${x0.toFixed(2)}%;top:${lane * 22}px;width:${span2.toFixed(2)}%;--bw:${((bw / span2) * 100).toFixed(1)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}"><i></i><span>${esc(k.name)}</span></button>`;
+        return `<button type="button" class="cc-sk ${inside ? "in" : lf ? "out lf" : "out"} ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.tick ? "tick" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 22}px;width:${span2.toFixed(2)}%;--bw:${((bw / span2) * 100).toFixed(1)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}"><i></i><span>${esc(k.name)}</span></button>`;
       })
       .join("");
     return html
@@ -159,6 +159,27 @@ function courseChartHtml(cm, cd, opt = {}) {
       : "";
   };
   // grupos de skills, um por build (cada um numa cor só, a mesma da linha de velocidade)
+  // ponto na linha de velocidade onde cada skill começa (na cor da build)
+  const vAt = (pts, m) => {
+    const j = pts.findIndex(([pm]) => pm >= m);
+    if (j < 0) return pts[pts.length - 1][1];
+    if (j === 0) return pts[0][1];
+    const [m0, v0] = pts[j - 1],
+      [m1, v1] = pts[j];
+    return v0 + ((v1 - v0) * (m - m0)) / Math.max(1, m1 - m0);
+  };
+  const dots = (opt.groups || [])
+    .filter((g) => g.line && g.line.length)
+    .flatMap((g) =>
+      g.items
+        // na largada a velocidade ainda está abaixo do eixo
+        .filter((k) => !k.idle && k.a > d * 0.04)
+        .map(
+          (k) =>
+            `<i class="cc-dot ${g.cls}" data-skid="${k.id}" style="left:${X(k.a)}%;top:${vy(vAt(g.line, k.a))}%"></i>`,
+        ),
+    )
+    .join("");
   const groups = (
     opt.groups || [
       { items: opt.skills || [], passives: opt.passives || [] },
@@ -172,7 +193,7 @@ function courseChartHtml(cm, cd, opt = {}) {
       const pas = (g.passives || [])
         .map(
           (k) =>
-            `<button type="button" class="cc-pas" data-skid="${k.id}" title="Always on (stat bonus from the start)">${esc(k.name)}</button>`,
+            `<button type="button" class="cc-pas" data-skid="${k.id}" data-a="0" data-z="${d}" title="Always on (stat bonus from the start)">${esc(k.name)}</button>`,
         )
         .join("");
       if (!rows && !pas) return "";
@@ -198,6 +219,7 @@ function courseChartHtml(cm, cd, opt = {}) {
   });
   return `<div class="cc ${hasV ? "cc-race" : "cc-plain"}" data-d="${d}" ${series.length ? `data-series='${esc(JSON.stringify(series))}'` : ""}>
     <i class="cc-cur" hidden></i><div class="cc-tip" hidden></div>
+    ${hasV ? `<div class="cc-ov">${ticks.map((t) => t.replace("<span", '<i class="cc-gl"').replace(/>[^<]*<\/span>/, "></i>")).join("")}<div class="cc-hl" hidden><b></b></div></div>` : ""}
     <div class="cc-row cc-top">
       ${hasV ? `<div class="cc-y">${yTicks}</div>` : '<span class="cc-lab">Elev.</span>'}
       ${opt.hp ? `<div class="cc-y2">${hpTicks}</div>` : ""}
@@ -207,6 +229,7 @@ function courseChartHtml(cm, cd, opt = {}) {
         ${lines}
       </svg>
       ${opt.hp ? hpNotes : ""}
+      ${dots}
       ${inside ? `<div class="cc-bands">${bands}</div>` : ""}
     </div>
     ${inside ? "" : bands}
@@ -298,10 +321,90 @@ document.addEventListener("pointermove", (e) => {
     const hp = a[2] != null && b[2] != null ? a[2] + (b[2] - a[2]) * t : null;
     rows += `<div><span class="lg ${s.c.replace("cc-", "")}"></span>${v.toFixed(2)} m/s${hp != null ? ` · ${Math.max(0, Math.round(hp)).toLocaleString("en")} HP` : ""}</div>`;
   }
-  tip.innerHTML = `<b>${Math.round(m).toLocaleString("en")}m</b>${rows}`;
+  // skills ativas neste ponto (as instantâneas valem num raio de 1% da pista)
+  const act = [];
+  cc.querySelectorAll(".cc-grp .cc-sk:not(.idle)").forEach((b) => {
+    const a = +b.dataset.a,
+      z = +b.dataset.z;
+    const tol = b.classList.contains("tick") ? d * 0.01 : 0;
+    if (m >= a - tol && m <= Math.max(z, a) + tol) {
+      const g = b.closest(".cc-grp");
+      act.push(
+        `<div class="cc-tact"><span class="lg ${g.classList.contains("b2") ? "v2" : g.classList.contains("bd") ? "vd" : "v1"}"></span>${esc(b.textContent)}</div>`,
+      );
+    }
+  });
+  tip.innerHTML = `<b>${Math.round(m).toLocaleString("en")}m</b>${rows}${act.length ? `<div class="cc-tsk">${act.join("")}</div>` : ""}`;
   cur.hidden = tip.hidden = false;
   // a caixa fica do lado com mais espaço
   const right = x < c.width / 2;
   tip.style.left = right ? `${x + 8}px` : "";
   tip.style.right = right ? "" : `${c.width - x + 8}px`;
+});
+
+/* destaque de uma skill: faixa vertical do início ao fim dela no gráfico inteiro.
+   Passar o mouse mostra; clicar fixa (clicar de novo, ou fora, solta). */
+function ccHighlight(cc, btn) {
+  const hl = cc && cc.querySelector(".cc-hl");
+  if (!hl) return;
+  cc.querySelectorAll(".hl-on").forEach((x) => x.classList.remove("hl-on"));
+  if (!btn) {
+    hl.hidden = true;
+    return;
+  }
+  const d = +cc.dataset.d;
+  // da tabela ou do "Always on": a barra da mesma skill nesta build
+  const bar = btn.dataset.a
+    ? btn
+    : cc.querySelector(`.cc-grp .cc-sk[data-skid="${btn.dataset.skid}"]`) ||
+      cc.querySelector(`.cc-grp [data-skid="${btn.dataset.skid}"][data-a]`);
+  if (!bar) {
+    hl.hidden = true;
+    return;
+  }
+  const a = +bar.dataset.a,
+    z = Math.max(+bar.dataset.z, a);
+  const g = bar.closest(".cc-grp");
+  hl.className = `cc-hl ${g ? [...g.classList].filter((c) => /^b[12d]$/.test(c)).join(" ") : ""}`;
+  hl.style.left = `${(a / d) * 100}%`;
+  hl.style.width = z > a ? `${((z - a) / d) * 100}%` : "0";
+  hl.querySelector("b").textContent =
+    z > a
+      ? `${a.toLocaleString("en")}–${z.toLocaleString("en")}m`
+      : `${a.toLocaleString("en")}m`;
+  hl.hidden = false;
+  bar.classList.add("hl-on");
+  cc.querySelectorAll(`.cc-dot[data-skid="${bar.dataset.skid}"]`).forEach((x) =>
+    x.classList.add("hl-on"),
+  );
+}
+const ccOf = (el) => {
+  const rt = el.closest(".racetab, .tcmp");
+  return (rt && rt.querySelector(".cc")) || el.closest(".cc");
+};
+document.addEventListener("pointerover", (e) => {
+  const b = e.target.closest && e.target.closest("[data-skid]");
+  if (!b || e.pointerType === "touch") return;
+  const cc = ccOf(b);
+  if (cc) ccHighlight(cc, b);
+});
+document.addEventListener("pointerout", (e) => {
+  const b = e.target.closest && e.target.closest("[data-skid]");
+  if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return;
+  const cc = ccOf(b);
+  if (cc) ccHighlight(cc, cc._pin || null);
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("[data-skid]");
+  const cc = b ? ccOf(b) : null;
+  document.querySelectorAll(".cc").forEach((x) => {
+    if (x._pin && x !== cc) {
+      x._pin = null;
+      ccHighlight(x, null);
+    }
+  });
+  if (!cc) return;
+  const same = cc._pin && cc._pin.dataset.skid === b.dataset.skid;
+  cc._pin = same ? null : b;
+  ccHighlight(cc, cc._pin);
 });
