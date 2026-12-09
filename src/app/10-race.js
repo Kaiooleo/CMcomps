@@ -238,21 +238,33 @@ const gainCache = new Map(); // entrada + skill → ganho em corpos
 let gainBusy = false;
 /** Ganho de cada skill (corpos); calcula aos poucos, uma skill por vez, e redesenha. */
 function gainsOf(inp, redraw) {
+  const n = Math.min(500, inp.samples / 2);
+  // debuffs: "d:<id>" = quanto aquele custa; "d:*" = todos juntos
+  const jobs = [
+    ...inp.skills.map((id) => [id, (R) => R.skillGain(inp, id, n)]),
+    ...(inp.debuffs || []).map((id) => [
+      "d:" + id,
+      (R) => R.debuffGain(inp, id, n),
+    ]),
+    ...((inp.debuffs || []).length > 1
+      ? [["d:*", (R) => R.debuffGain(inp, null, n)]]
+      : []),
+  ];
   const key = JSON.stringify(inp);
   const out = {};
   const todo = [];
-  for (const id of inp.skills) {
+  for (const [id, fn] of jobs) {
     const k = key + "|" + id;
     if (gainCache.has(k)) out[id] = gainCache.get(k);
-    else todo.push([k, id]);
+    else todo.push([k, fn]);
   }
   if (todo.length && !gainBusy && window.CMRace) {
     gainBusy = true;
     const step = () => {
-      const [k, id] = todo.shift();
+      const [k, fn] = todo.shift();
       let g = null;
       try {
-        g = window.CMRace.skillGain(inp, id, Math.min(500, inp.samples / 2));
+        g = fn(window.CMRace);
       } catch (e) {
         console.error(e);
       }
@@ -329,6 +341,9 @@ function raceTabHtml(t) {
   const planB = t.vet && t.plan && t.plan.st.some(Boolean) ? t.plan : null;
   const opts = [
     ["c:copy", "Edited copy of this build"],
+    ...(debuffsOf(cm).length
+      ? [["x:nodeb", "This build without debuffs"]]
+      : []),
     ...(planB ? [["p:plan", "Build plan"]] : []),
     ...VETS.filter(
       (v) =>
@@ -358,7 +373,13 @@ function raceTabHtml(t) {
     const v = vetById(raceCmp.slice(2));
     if (v) o = cmpOf(t, v);
   } else if (raceCmp === "p:plan" && planB) o = cmpOf(t, planB);
-  else if (raceCmp === "c:copy") {
+  else if (raceCmp === "x:nodeb" && inp && inp.debuffs) {
+    // a mesma build sem os debuffs: a diferença é o que eles custam
+    of = f;
+    oInp = { ...inp };
+    delete oInp.debuffs;
+    o = engineRun(oInp, redraw);
+  } else if (raceCmp === "c:copy") {
     if (!raceCopy || raceCopy.t !== t)
       raceCopy = {
         t,
@@ -382,7 +403,7 @@ function raceTabHtml(t) {
       <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <button type="button" class="btn sm" data-rerun title="Run again with new random races">↻ Rerun</button>
       ${sim ? "" : '<button type="button" class="btn sm" data-tosim>Open in Simulator</button>'}
-    </div>${debuffBarHtml(r)}`;
+    </div>${debuffBarHtml(r, r && !r.error ? gainsOf(inp, redraw) : {})}`;
   if (!cd)
     return `<div class="racetab">${head}<p class="muted">No course data for ${esc(cm.tr || "this track")} yet.</p></div>`;
   if (!r || (raceCmp && !o && raceQueue.size))
@@ -578,14 +599,18 @@ function raceTabHtml(t) {
       .join("") + onlyO;
   const skOpen = foldOpen("race-skills");
   const gainSum = Object.entries(gains).reduce(
-    (a, [id, g]) => a + (g && r.skills[id] && r.skills[id].rate ? g.mean : 0),
+    (a, [id, g]) =>
+      a +
+      (!id.startsWith("d:") && g && r.skills[id] && r.skills[id].rate
+        ? g.mean
+        : 0),
     0,
   );
   const skTable = rows
     ? `<div class="${foldCls(skOpen)} rfold">${foldHead(
         "race-skills",
         "Skills",
-        `${ids.length} skills${Object.keys(gains).length ? ` · ${gainSum >= 0 ? "+" : ""}${gainSum.toFixed(2)} lengths` : ""}`,
+        `${ids.length} skills${Object.keys(gains).some((k) => !k.startsWith("d:")) ? ` · ${gainSum >= 0 ? "+" : ""}${gainSum.toFixed(2)} lengths` : ""}`,
         skOpen,
       )}<div class="foldb"><table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th>${o ? '<th class="rcmpc"><span class="lg v2"></span>Compared</th>' : ""}</tr></thead><tbody>${rows}</tbody></table></div></div>`
     : "";
@@ -633,9 +658,11 @@ function raceTabHtml(t) {
   </div>`;
 }
 
+const lenTxt = (v) =>
+  `${v > 0.005 ? "+" : v < -0.005 ? "−" : ""}${Math.abs(v).toFixed(2)}`;
 /** Simulator: debuffs de outras Umas que atingem esta (ativam pelas condições da pista e da fase). */
 let DEBUFFS = null;
-function debuffBarHtml(r) {
+function debuffBarHtml(r, gains = {}) {
   if (!window.CMRace) return "";
   DEBUFFS ||= window.CMRace.debuffList()
     .map(Number)
@@ -649,7 +676,15 @@ function debuffBarHtml(r) {
     .map((id) => {
       const st = r && r.skills && r.skills["d:" + id];
       const rate = st ? ` <small>${Math.round(st.rate * 100)}%</small>` : "";
-      return `<span class="skill ${skillClass(id)} deb">${skillIcon(id)}<button type="button" class="lnk" data-skid="${id}">${esc(label(id))}</button>${rate}<button type="button" class="x" data-dbrm="${id}" aria-label="Remove">×</button></span>`;
+      const g = gains["d:" + id];
+      const cost = !st
+        ? ""
+        : g === undefined
+          ? ' <small class="muted">…</small>'
+          : g
+            ? ` <small class="dbcost ${g.mean < -0.005 ? "bad" : ""}" title="Lengths this debuff costs (with it vs without it)">${lenTxt(g.mean)}</small>`
+            : "";
+      return `<span class="skill ${skillClass(id)} deb">${skillIcon(id)}<button type="button" class="lnk" data-skid="${id}">${esc(label(id))}</button>${rate}${cost}<button type="button" class="x" data-dbrm="${id}" aria-label="Remove">×</button></span>`;
     })
     .join("");
   const seen = new Set();
@@ -662,5 +697,10 @@ function debuffBarHtml(r) {
     })
     .map((id) => `<option value="${id}">${esc(label(id))}</option>`)
     .join("");
-  return `<div class="rdeb"><span class="label sub">Debuffs</span>${chips}<select data-dbadd aria-label="Add a debuff"><option value="">+ Add debuff</option>${opts}</select></div>`;
+  const all = gains["d:*"];
+  const total =
+    on.length > 1 && all
+      ? `<small class="dbtot" title="All debuffs together (with vs without)">Total <b class="${all.mean < -0.005 ? "bad" : ""}">${lenTxt(all.mean)}</b> lengths</small>`
+      : "";
+  return `<div class="rdeb"><span class="label sub">Debuffs</span>${chips}${total}<select data-dbadd aria-label="Add a debuff"><option value="">+ Add debuff</option>${opts}</select></div>`;
 }

@@ -6014,3 +6014,14 @@ button.cc-sk {
   align-items: center;
   gap: 4px;
 }
+.dbcost,
+.dbtot {
+  font-weight: 700;
+}
+.dbcost.bad,
+.dbtot b.bad {
+  color: #d9534f;
+}
+.dbtot {
+  color: var(--muted);
+}

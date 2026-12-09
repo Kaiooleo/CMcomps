@@ -480,6 +480,11 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   // debuff recebido: aparece na barra e no gráfico; Rerun e Runs refazem a simulação
   await page.selectOption("[data-dbadd]", { index: 1 });
   await page.waitForSelector(".rdeb .skill.deb", { timeout: 60000 });
+  // quanto o debuff custa e a mesma build sem debuffs para comparar
+  await page.waitForSelector(".rdeb .dbcost", { timeout: 60000 });
+  await page.selectOption("[data-cmp]", "x:nodeb");
+  await page.waitForSelector(".rcmpL", { timeout: 60000 });
+  await page.selectOption("[data-cmp]", "");
   await page.click("[data-rerun]");
   await page.waitForSelector(".simroot .rstats", { timeout: 60000 });
   await page.selectOption("[data-runs]", "500");

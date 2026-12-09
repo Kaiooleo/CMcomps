@@ -13,6 +13,7 @@ exports.debuffList = void 0;
 exports.skill = skill;
 exports.simulate = simulate;
 exports.skillGain = skillGain;
+exports.debuffGain = debuffGain;
 /**
  * Ponte entre o site e o motor de corrida do Umalator (versão Global).
  *
@@ -363,7 +364,22 @@ function skillGain(o, id, samples = 100) {
     if (!(id in SKILL_DATA))
         return null;
     const others = o.skills.filter((x) => x !== id);
-    const finish = (skills) => {
+    return gainBetween(o, [others, o.debuffs || []], [[...others, id], o.debuffs || []], samples);
+}
+/**
+ * Quanto um debuff recebido custa (corpos, negativo = perde): com todos os debuffs contra
+ * todos menos ele. id null: todos os debuffs juntos (com contra sem).
+ */
+function debuffGain(o, id, samples = 100) {
+    const all = o.debuffs || [];
+    const without = id == null ? [] : all.filter((x) => x !== id);
+    return gainBetween(o, [o.skills, without], [o.skills, all], samples);
+}
+/** Corpos que a versão B chega na frente da A (mesmas corridas sorteadas). */
+function gainBetween(o, A, B, samples) {
+    const others = [...new Set([...A[0], ...B[0]])];
+    const allDeb = [...new Set([...A[1], ...B[1]])];
+    const finish = ([skills, debs]) => {
         const n = samples;
         const strategy = STRATEGY[o.style] || 'Senkou';
         const course = CourseData_1.CourseHelpers.getCourse(o.courseId);
@@ -398,14 +414,18 @@ function skillGain(o, id, samples = 100) {
         for (let i = 0; i < 20; ++i)
             wrng.pair();
         // sementes da Wit por id, iguais nas duas versões
-        const all = [...others, id].filter((x) => x in SKILL_DATA);
+        const all = others.filter((x) => x in SKILL_DATA);
         const seeds = new Map(all.map((x) => [x, wrng.pair()]));
         for (const x of skills.filter((x) => x in SKILL_DATA)) {
             ws.set(x, seeds.get(x));
             const unique = SKILL_DATA[x].rarity >= 3 && SKILL_DATA[x].rarity <= 5;
             b.addSkill(x, RaceSolver_1.Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
         }
-        for (const x of (o.debuffs || []).map((x) => 'x' + x).filter((x) => x in SKILL_DATA)) {
+        // sementes dos debuffs: as mesmas nas duas versões
+        for (const x of allDeb.map((x) => 'x' + x).filter((x) => x in SKILL_DATA))
+            if (!seeds.has(x))
+                seeds.set(x, wrng.pair());
+        for (const x of debs.map((x) => 'x' + x).filter((x) => x in SKILL_DATA)) {
             if (!seeds.has(x))
                 seeds.set(x, wrng.pair());
             ws.set(x, seeds.get(x));
@@ -432,8 +452,8 @@ function skillGain(o, id, samples = 100) {
         }
         return out;
     };
-    const a = finish(others);
-    const b = finish([...others, id]);
+    const a = finish(A);
+    const b = finish(B);
     const gains = a.map(([t0], i) => ((t0 - b[i][0]) * b[i][1]) / 2.5);
     const g = sorted(gains);
     return { mean: avg(gains), median: pct(g, 0.5), min: g[0], max: g[g.length - 1] };
