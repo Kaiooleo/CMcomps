@@ -96,7 +96,7 @@ function openInSim(t, b, cm) {
   const cd = cm && courseData(cm);
   if (cd) sim.cid = cd[8];
   if (cm) {
-    sim.gr = (!cm.sim && raceGround) || cm.gr || sim.gr;
+    sim.gr = groundOf(cm) || sim.gr;
     sim.we = cm.we || sim.we;
     sim.se = cm.se || sim.se;
   }

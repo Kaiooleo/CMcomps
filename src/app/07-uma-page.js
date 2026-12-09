@@ -479,8 +479,8 @@ function bindRaceEvents(card, t, persist) {
       } catch {
         /* sem localStorage */
       }
-    } else if (el.matches("[data-dbadd]") && el.value)
-      setRaceDebuffs([...raceDebuffs, +el.value]);
+    } else if (el.matches("[data-dbadd]") && el.value && pickerPvp)
+      setDebuffs(pickerPvp, [...debuffsOf(pickerPvp), +el.value]);
     else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
     else if (el.matches("[data-cmp]")) raceCmp = el.value;
     else if (el.matches("[data-rview]")) raceView = el.value;
@@ -519,8 +519,11 @@ function bindRaceEvents(card, t, persist) {
       return;
     }
     const dbrm = e.target.closest("[data-dbrm]");
-    if (dbrm) {
-      setRaceDebuffs(raceDebuffs.filter((x) => x !== +dbrm.dataset.dbrm));
+    if (dbrm && pickerPvp) {
+      setDebuffs(
+        pickerPvp,
+        debuffsOf(pickerPvp).filter((x) => x !== +dbrm.dataset.dbrm),
+      );
       refreshHp(card, t);
       return;
     }

@@ -435,6 +435,9 @@ test("aba Race: simula a build, mostra as skills, compara com uma cópia e guard
   await page.waitForSelector(".cc-hnote");
   // debuffs também na aba Race dos PvPs
   await page.waitForSelector(".racetab [data-dbadd]");
+  // cada PvP com os seus debuffs; terreno do CM é o do CM (só o LoH escolhe)
+  assert.equal(await page.locator(".racetab .rdeb .skill.deb").count(), 0);
+  assert.equal(await page.locator(".racetab [data-ground]").count(), 0);
   // cópia editada: sem mudanças chega igual; com mais Stamina, à frente
   await page.selectOption("[data-cmp]", "c:copy");
   await page.waitForSelector(".rcmpL", { timeout: 60000 });

@@ -12,7 +12,10 @@ function courseData(cm) {
   // Kyoto 1600 tem dois traçados: o externo (3) é o das corridas grandes
   return m.find((c) => c[3] === 3) || m[0] || null;
 }
-let raceGround = null; // condição escolhida na aba (null = a do PvP)
+let raceGround = null; // terreno escolhido na aba de um LoH (null = o do LoH)
+/** Terreno da corrida: o do CM/campeonato/Simulator; só no LoH dá para escolher. */
+const groundOf = (cm) =>
+  !cm.sim && isLoh(cm.id || "") ? raceGround || cm.gr || "Firm" : cm.gr;
 let raceCmp = ""; // build com que comparar ("k:2" = Uma 3 do time, "v:id" = veteran, "p:plan", "c:copy")
 let raceCopy = null; // cópia editável da build ({ t, st, apt, sk }), só nesta sessão
 const buildOfT = (t) => {
@@ -26,7 +29,7 @@ function raceInput(t, b, cm) {
   return {
     dist: cm.m,
     surface: cm.su,
-    ground: (!cm.sim && raceGround) || cm.gr,
+    ground: groundOf(cm),
     style: t.st,
     st: b.st,
     distApt: dIdx >= 0 ? b.apt[dIdx + 2] || 7 : 7,
@@ -59,22 +62,23 @@ try {
   /* sem localStorage */
 }
 let raceSeed = null;
-// debuffs recebidos (ids), os mesmos em todas as abas Race e no Simulator
-let raceDebuffs = [];
+// debuffs recebidos (ids), separados por PvP / corrida do campeonato / Simulator
+let debuffStore = {};
 try {
   const sv = JSON.parse(localStorage.getItem("cmcomps:debuffs") || "null");
-  // antes ficavam só no Simulator
-  const old = JSON.parse(localStorage.getItem("cmcomps:sim") || "null");
-  raceDebuffs = (Array.isArray(sv) ? sv : (old && old.db) || [])
-    .map(Number)
-    .filter((x) => x > 0);
+  // versão de um dia: uma lista só (fica no Simulator)
+  debuffStore = Array.isArray(sv) ? { sim: sv } : sv || {};
 } catch {
   /* sem localStorage */
 }
-function setRaceDebuffs(list) {
-  raceDebuffs = list;
+const debuffKey = (cm) => (cm.sim ? "sim" : cm.id || "");
+const debuffsOf = (cm) =>
+  (debuffStore[debuffKey(cm)] || []).map(Number).filter((x) => x > 0);
+function setDebuffs(cm, list) {
+  if (list.length) debuffStore[debuffKey(cm)] = list;
+  else delete debuffStore[debuffKey(cm)];
   try {
-    localStorage.setItem("cmcomps:debuffs", JSON.stringify(list));
+    localStorage.setItem("cmcomps:debuffs", JSON.stringify(debuffStore));
   } catch {
     /* sem localStorage */
   }
@@ -122,9 +126,7 @@ function engineInput(t, b, cm) {
     season: SEASON[cm.se] || 1,
     ground: Math.max(
       0,
-      ["Firm", "Good", "Soft", "Heavy"].indexOf(
-        (!cm.sim && raceGround) || cm.gr,
-      ),
+      ["Firm", "Good", "Soft", "Heavy"].indexOf(groundOf(cm)),
     ),
     mood: Math.round((L.MOODS[hpMood][1] - 1) / 0.02),
     style: t.st || "Pace Chaser",
@@ -136,7 +138,7 @@ function engineInput(t, b, cm) {
     uniqueLv: ulvOf(t),
     samples: raceRuns,
     ...(raceSeed ? { seed: raceSeed } : {}),
-    ...(raceDebuffs.length ? { debuffs: raceDebuffs.map(String) } : {}),
+    ...(debuffsOf(cm).length ? { debuffs: debuffsOf(cm).map(String) } : {}),
     ...(raceAssumeLane ? { assumeLane: true } : {}),
   };
 }
@@ -373,7 +375,7 @@ function raceTabHtml(t) {
   const grounds = ["Firm", "Good", "Soft", "Heavy"];
   const head = `<div class="rhead">
       <label>Mood <select data-mood>${L.MOODS.map(([n], i) => `<option value="${i}" ${i === hpMood ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-      ${sim ? "" : `<label>Ground <select data-ground>${grounds.map((g) => `<option ${(raceGround || cm.gr) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>`}
+      ${!sim && isLoh(cm.id || "") ? `<label>Ground <select data-ground>${grounds.map((g) => `<option ${groundOf(cm) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>` : ""}
       <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
       ${inp && inp.skills.some((id) => skillKind(+id).lane) ? `<label title="Lane skills only give speed while moving sideways. Off: only the moves the simulator can see (Dodging Danger out and back in). On: as if always moving while the skill lasts (the most it can give).">Lane moves <select data-rlane><option value="" ${raceAssumeLane ? "" : "selected"}>Simulated</option><option value="1" ${raceAssumeLane ? "selected" : ""}>Always (max)</option></select></label>` : ""}
@@ -589,7 +591,7 @@ function raceTabHtml(t) {
     : "";
   const vr = view(r);
   // pista e condições logo acima do gráfico (como o título do Umalator)
-  const gr = (!cm.sim && raceGround) || cm.gr;
+  const gr = groundOf(cm);
   const tl = `<div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, gr, `Mood ${L.MOODS[hpMood][0]}`].filter(Boolean).join(" · "))}</span><span class="muted">${esc(t.st || "Pace Chaser")}</span><span class="rchead">${o ? `<label class="rdiff"><input type="checkbox" data-rdiff ${raceDiff ? "checked" : ""}> Only differences</label>` : ""}<label>Race <select data-rview>${[
     ["typical", "Typical"],
     ["best", "Best"],
@@ -639,7 +641,7 @@ function debuffBarHtml(r) {
     .map(Number)
     .filter((id) => SKILLS[id])
     .sort((a, b) => skillName(a).localeCompare(skillName(b)));
-  const on = raceDebuffs;
+  const on = debuffsOf(pickerPvp || {});
   // herdada (9xxxxx) tem efeito menor que a original
   const label = (id) =>
     `${skillName(id)}${id >= 900000 && id < 1000000 ? " (inherited)" : ""}`;
