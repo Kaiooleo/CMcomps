@@ -2583,14 +2583,6 @@
   }
 
   /* ---------- Build planejada (sem veteran): stats, aptidões e skills com o custo em SP ---------- */
-  const HINT_LABELS = [
-    "No hint",
-    "Hint 1",
-    "Hint 2",
-    "Hint 3",
-    "Hint 4",
-    "Hint 5",
-  ];
   // skills compráveis: com custo, sem as negativas (×)
   const SKILL_LIST = [];
   const UNIQUE_ID = new Map();
@@ -2623,8 +2615,6 @@
       fast: false,
     });
   }
-  const hintSel = (attr, id, hint) =>
-    `<select ${attr}="${id}" aria-label="Hint level">${HINT_LABELS.map((h, i) => `<option value="${i}" ${hint === i ? "selected" : ""}>${h}</option>`).join("")}</select>`;
   /* ---------- calculadora de HP (stamina) da build, na pista do PvP ---------- */
   const MOOD_KEY = "cmcomps:mood";
   let hpMood = 0; // índice em L.MOODS (0 = Great)
@@ -4147,9 +4137,22 @@
       : '<span class="wsel"></span>';
     const mis = window.CM_SKILL_INFO && planT && skillMisfit(shown, planT);
     return `<li data-sk="${id}" class="${mis ? "misfit" : ""}" ${mis ? `title="Wrong ${mis.join(", ")} for this course"` : ""}>
-      <span class="pname"><span class="skill ${skillClass(shown)}" ${shown !== id ? `title="Evolved from ${esc(skillName(id))}"` : ""}>${skillIcon(shown)}${esc(skillName(shown))}</span>${to ? `<button type="button" class="evoinfo" data-evoinfo="${to}" data-from="${id}" aria-label="Evolution conditions">!</button>` : ""}</span>
+      <span class="pname"><span class="skill ${skillClass(shown)}" title="${esc(skillName(shown))}${shown !== id ? ` · evolved from ${esc(skillName(id))}` : ""}">${skillIcon(shown)}${esc(skillName(shown))}</span>${to ? `<button type="button" class="evoinfo" data-evoinfo="${to}" data-from="${id}" aria-label="Evolution conditions">!</button>` : ""}</span>
       ${to ? `<button type="button" class="btn pevo" data-evo="${id}" aria-pressed="${!!evolved}">${evolved ? "Evolved" : "Evolve"}</button>` : "<span></span>"}
-      <span class="phint">${hintSel("data-hint", id, hint)}${wsel}</span>
+      <span class="phint"><span class="hsel">${gameSelect(
+        `data-hint="${id}"`,
+        [0, 1, 2, 3, 4, 5].map((n) => ({
+          v: n,
+          label: n
+            ? `Hint ${n} (−${Math.round(L.HINT_DISCOUNT[n] * 100)}%)`
+            : "No hint",
+          html: n
+            ? `<span class="hb" title="Hint ${n}: −${Math.round(L.HINT_DISCOUNT[n] * 100)}% SP">Lv${n}</span>`
+            : '<span class="hb off">Hint</span>',
+        })),
+        hint || 0,
+        `Hint of ${skillName(id)}`,
+      )}</span>${wsel}</span>
       <b class="num spc">${cost}<small> SP</small></b>
       <button type="button" class="x" data-rmsk="${id}" aria-label="Remove ${esc(skillName(id))}">×</button>
     </li>`;

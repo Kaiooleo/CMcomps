@@ -6150,7 +6150,7 @@ button.cc-sk {
 .wsel {
   display: inline-flex;
   justify-content: center;
-  width: 36px;
+  width: 34px;
 }
 .wsel .gsel-b {
   min-height: 22px;
@@ -6175,4 +6175,87 @@ button.cc-sk {
 }
 .gsel-pop:has(.whb) {
   flex-direction: column;
+}
+/* lista de skills: duas colunas quando há espaço; dica num selo pequeno */
+.rplan {
+  container-type: inline-size;
+}
+@container (min-width: 640px) {
+  .pskills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pskills .puniq,
+  .pskills li.padd {
+    grid-column: 1 / -1;
+  }
+}
+/* nome longo: cortado com "…" (o nome inteiro aparece ao passar o mouse) */
+.pskills li .pname {
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+}
+.pskills li .pname .skill {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pskills li .pname .skill .skico {
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+.hsel .gsel-b {
+  min-height: 22px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+.hsel .gsel-b::after {
+  display: none;
+}
+.hb {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hb small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.hb.off {
+  border-color: var(--line);
+  color: var(--muted);
+  opacity: 0.7;
+}
+.gsel-pop:has(.hb) {
+  flex-direction: column;
+  align-items: stretch;
+}
+.hsel {
+  display: inline-flex;
+  justify-content: flex-end;
+  width: 44px;
+}
+.pskills li {
+  column-gap: 6px;
+}
+/* uma coluna só (celular): o nome inteiro, quebrando a linha se precisar */
+@container (max-width: 639px) {
+  .pskills li .pname .skill {
+    white-space: normal;
+  }
+  .pskills .wsel:empty {
+    display: none;
+  }
+  .pskills .spc {
+    min-width: 50px;
+  }
 }

@@ -1,12 +1,4 @@
 /* ---------- Build planejada (sem veteran): stats, aptidões e skills com o custo em SP ---------- */
-const HINT_LABELS = [
-  "No hint",
-  "Hint 1",
-  "Hint 2",
-  "Hint 3",
-  "Hint 4",
-  "Hint 5",
-];
 // skills compráveis: com custo, sem as negativas (×)
 const SKILL_LIST = [];
 const UNIQUE_ID = new Map();
@@ -38,8 +30,6 @@ function newPlan(t) {
     fast: false,
   });
 }
-const hintSel = (attr, id, hint) =>
-  `<select ${attr}="${id}" aria-label="Hint level">${HINT_LABELS.map((h, i) => `<option value="${i}" ${hint === i ? "selected" : ""}>${h}</option>`).join("")}</select>`;
 /* ---------- calculadora de HP (stamina) da build, na pista do PvP ---------- */
 const MOOD_KEY = "cmcomps:mood";
 let hpMood = 0; // índice em L.MOODS (0 = Great)
