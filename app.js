@@ -5895,15 +5895,21 @@
       <div class="foldb">
       <div class="simrow">
         <label>Track <select data-sim="tr">${tracks.map((x) => opt(x, x, x === cm.tr)).join("")}</select></label>
-        <label>Course <select data-sim="cid">${ofTrack
-          .map((c) =>
-            opt(
-              c[8],
-              `${c[1]}m · ${c[2] === 2 ? "Dirt" : "Turf"}${LAYOUT[c[3]] ? ` (${LAYOUT[c[3]]})` : ""}`,
-              c[8] === cm.cid,
-            ),
-          )
-          .join("")}</select></label>
+        <label>Course <select data-sim="cid">${(() => {
+          // a mesma distância e piso duas vezes (Santa Anita 2000m): numera
+          const seen = {};
+          return ofTrack
+            .map((c) => {
+              const l = `${c[1]}m · ${c[2] === 2 ? "Dirt" : "Turf"}${LAYOUT[c[3]] ? ` (${LAYOUT[c[3]]})` : ""}`;
+              seen[l] = (seen[l] || 0) + 1;
+              return opt(
+                c[8],
+                seen[l] > 1 ? `${l} #${seen[l]}` : l,
+                c[8] === cm.cid,
+              );
+            })
+            .join("");
+        })()}</select></label>
         <label>Ground <select data-sim="gr">${GROUNDS.map((g) => opt(g, g, g === cm.gr)).join("")}</select></label>
         <label>Weather <select data-sim="we">${WEATHERS.map((g) => opt(g, g, g === cm.we)).join("")}</select></label>
         <label>Season <select data-sim="se">${SEASONS.map((g) => opt(g, g, g === cm.se)).join("")}</select></label>

@@ -28,6 +28,31 @@ const dir = path.join(__dirname, "..", "engine", "data");
       console.log(`${f}: atualizado (${Object.keys(data).length} itens)`);
     } else console.log(`${f}: sem mudanças`);
   }
+  // pistas fora do Japão que só o Umalator japonês tem (Longchamp, Santa Anita Park, Del Mar…)
+  const jpRes = await fetch(
+    process.env.ENGINE_JP_COURSES_URL ||
+      "https://raw.githubusercontent.com/alpha123/uma-skill-tools/master/data/course_data.json",
+  );
+  if (jpRes.ok) {
+    const all = await jpRes.json();
+    const ext = {};
+    for (const [id, c] of Object.entries(all))
+      if (c.raceTrackId >= 10201) {
+        // laneMax vem 10× maior nessas pistas
+        ext[id] =
+          c.laneMax > 20000 ? { ...c, laneMax: Math.round(c.laneMax / 10) } : c;
+      }
+    const text = JSON.stringify(ext);
+    const file = path.join(dir, "course_data_jp.json");
+    const old = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+    if (Object.keys(ext).length && old !== text) {
+      fs.writeFileSync(file, text);
+      changed = true;
+      console.log(
+        `course_data_jp.json: atualizado (${Object.keys(ext).length} pistas)`,
+      );
+    }
+  }
   if (!changed) console.log("Nada mudou.");
 })().catch((e) => {
   console.error(e.message);
