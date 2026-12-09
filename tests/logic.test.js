@@ -764,3 +764,17 @@ test("custo de skills: dica, Fast Learner, pré-requisito e total da build", () 
   assert.equal(L.statRank(1066), "S+");
   assert.equal(L.statRank(2227), "");
 });
+
+test("SP efetivo como no Hakuraku (Narita Brian: 30 skills, 4.990)", () => {
+  global.window = global.window || {};
+  require("../skillnames.js");
+  const S = global.window.CM_SKILLS;
+  // as evoluções (Decisive Strike, In the Wolf's Maw) ficam como a dourada de origem
+  const ids = [
+    200032, 200042, 200232, 200432, 200462, 200492, 200582, 200682, 201102,
+    201112, 201571, 201591, 201641, 201662, 201702, 202032, 202082, 202092,
+    202102, 202152, 202282, 202312, 202551, 210072, 210091, 210101, 210111,
+    200361, 200511,
+  ];
+  assert.equal(L.effectiveSp({ sk: ids.map((i) => [i, 0, 0, 0]) }, S), 4990);
+});

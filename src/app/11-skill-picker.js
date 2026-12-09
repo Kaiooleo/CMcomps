@@ -452,7 +452,7 @@ function planHtml(t) {
       .join(
         "",
       )}<li class="padd"><button type="button" data-browse>+ Add skill</button></li></ol>
-    <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span></div>
+    <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span class="psum"><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span><small class="muted" title="Like Hakuraku: every skill at full price (no hints, no Fast Learner), plus the white inside each gold">Effective <b class="num">${L.effectiveSp(p, SKILLS).toLocaleString("en")}</b> SP</small></span></div>
   </div>`;
 }
 /** Liga os campos da build planejada (redesenha só o bloco dela). */

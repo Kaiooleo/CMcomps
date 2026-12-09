@@ -743,6 +743,30 @@
     if (!plan) return 0;
     return plan.sk.reduce((sum, x) => sum + planSkillCost(plan, skills, x), 0);
   }
+  /**
+   * SP efetivo, como no Hakuraku (hakuraku.moe, VeteranCard.tsx): preço cheio de cada skill
+   * (sem dicas nem Fast Learner) mais o da skill "par": dourada → a de id vizinho (…1 → +1,
+   * senão −1); branca terminada em 1 (◎) → a ○ seguinte, se também for branca. Única da
+   * própria Uma não conta; evoluída vale o mesmo que a skill de origem.
+   */
+  function effectiveSp(plan, skills) {
+    if (!plan) return 0;
+    const cost = (id) => (skills[id] ? skills[id][3] || 0 : 0);
+    return plan.sk.reduce((sum, [id]) => {
+      const s = skills[id];
+      if (!s || (s[1] >= 3 && s[1] <= 5)) return sum;
+      let up = 0;
+      if (s[1] === 2) up = cost(id % 10 === 1 ? id + 1 : id - 1);
+      else if (
+        s[1] === 1 &&
+        id % 10 === 1 &&
+        skills[id + 1] &&
+        skills[id + 1][1] === 1
+      )
+        up = cost(id + 1);
+      return sum + cost(id) + up;
+    }, 0);
+  }
   /* ---------- Simulação simplificada da corrida (HP, velocidade, aceleração) ---------- */
   // Constantes e fórmulas conferidas com o simulador do Umalator (uma-skill-tools,
   // RaceSolver.ts, HpPolicy.ts e RaceSolverBuilder.ts).
@@ -1395,6 +1419,7 @@
     backupVets,
     APT_KEYS,
     HINT_DISCOUNT,
+    effectiveSp,
     skillCost,
     skillPrereq,
     skillBlocker,
