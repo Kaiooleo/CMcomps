@@ -6147,6 +6147,11 @@ button.cc-sk {
   align-items: center;
   gap: 4px;
 }
+.wsel {
+  display: inline-flex;
+  justify-content: center;
+  width: 36px;
+}
 .wsel .gsel-b {
   min-height: 22px;
   padding: 0 4px;

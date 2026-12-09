@@ -363,7 +363,7 @@ function planRowHtml(plan, row, evo) {
         whiteHint || 0,
         `Hint of ${skillName(inner)}`,
       )}</span>`
-    : "";
+    : '<span class="wsel"></span>';
   const mis = window.CM_SKILL_INFO && planT && skillMisfit(shown, planT);
   return `<li data-sk="${id}" class="${mis ? "misfit" : ""}" ${mis ? `title="Wrong ${mis.join(", ")} for this course"` : ""}>
     <span class="pname"><span class="skill ${skillClass(shown)}" ${shown !== id ? `title="Evolved from ${esc(skillName(id))}"` : ""}>${skillIcon(shown)}${esc(skillName(shown))}</span>${to ? `<button type="button" class="evoinfo" data-evoinfo="${to}" data-from="${id}" aria-label="Evolution conditions">!</button>` : ""}</span>
@@ -411,7 +411,7 @@ function planHtml(t) {
   ).join("");
   const gold = p.sk.filter(([id]) => skillRarity(id) === 2).length;
   return `<div class="rvet rplan">
-    <div class="label rvhead"><span>Build plan</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
+    <div class="label rvhead"><span>Plan</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
     <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}</small><span class="pin"><b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></span></label>`).join("")}</div>
     <div class="papts">${apts}</div>
     <div class="label">Skills</div>
@@ -639,7 +639,7 @@ function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
     big
       ? `<div class="cbody"><div class="ctabs" role="tablist" aria-label="Uma sections">${[
           ["pardeck", "Parents & Deck"],
-          ["build", "Build"],
+          ["build", "Skills & Stats"],
           ...(pickerPvp && pickerPvp.m && t.n ? [["race", "Simulator"]] : []),
         ]
           .map(
