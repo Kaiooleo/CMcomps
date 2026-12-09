@@ -6258,7 +6258,7 @@ button.cc-sk {
 .gsel-pop.multi {
   flex-direction: column;
   align-items: stretch;
-  max-width: 440px;
+  max-width: calc(100vw - 16px);
 }
 .gsel-row {
   display: grid;
@@ -6276,7 +6276,7 @@ button.cc-sk {
 }
 .gsel-row > div {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 2px;
 }
 .psum {
