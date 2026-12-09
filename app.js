@@ -1240,6 +1240,7 @@
   <section class="panel rvet">
     <div class="label">Build</div>
     ${buildSummaryHtml(v.st, v.apt, v.sk)}
+    ${vetSpHtml(v)}
   </section>
   ${
     v.fac.length
@@ -2502,6 +2503,7 @@
     return `<div class="rvet">
       <div class="label rvhead"><span>Veteran${v.nick ? ` · ${esc(v.nick)}` : ""} ${vetRatingHtml(v)}</span><span><a class="btn" href="#vet-${esc(v.id)}">Open</a><button type="button" class="btn" data-vact="link">Change</button><button type="button" class="btn" data-vact="unlink">Unlink</button></span></div>
       ${buildSummaryHtml(v.st, v.apt, v.sk)}
+      ${vetSpHtml(v)}
     </div>`;
   }
 
@@ -4685,6 +4687,13 @@
       u ? [u[0], u[1] || 1] : null,
       window.CM_GRADES || {},
     ).total;
+  }
+  /** Rodapé da veteran: skills e o SP efetivo (como no Hakuraku: tudo a preço cheio, com a branca de cada dourada). */
+  function vetSpHtml(v) {
+    const sk = v.sk.filter(([id]) => id >= 200000);
+    if (!sk.length) return "";
+    const gold = sk.filter(([id]) => skillRarity(id) === 2).length;
+    return `<div class="ptotal vsp"><span class="muted">${sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><span class="psum"><span title="Like Hakuraku: every skill at full price, plus the white inside each gold">Effective <b class="num">${L.effectiveSp(v, SKILLS).toLocaleString("en")}</b> SP</span></span></div>`;
   }
   /** Chip com o rating de uma veteran (ícone do rank e o total). */
   function vetRateChip(v) {
