@@ -311,9 +311,9 @@ function skillKind(id) {
     own.length > 0 && own.every((e) => e.type === 28 || e.type === 35);
   return { passive, lane, tick: !timed, cost: [...new Set(cost)].join(" · ") };
 }
-/** Mood como no jogo: seta e cor (Great ↑ rosa … Awful ↓ roxo). */
+/** Mood com o selo do jogo (img/moods.webp: Awful em cima … Great embaixo). */
 const moodIcon = (i) =>
-  `<span class="mood m${i}"><b>${["↑", "↗", "→", "↘", "↓"][i] || "→"}</b>${esc(L.MOODS[i][0])}</span>`;
+  `<i class="moodimg" style="background-position:0 ${((4 - i) * 100) / 4}%" role="img" aria-label="${esc(L.MOODS[i][0])}"></i>`;
 let raceView = "typical"; // corrida mostrada no gráfico
 let raceDiff = true; // compare: no gráfico, só as skills que mudam entre as builds
 const fmtTime = (s, dec = 1) =>

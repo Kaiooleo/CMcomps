@@ -345,15 +345,30 @@ async function evoPopup(anchor, from, to) {
   });
 }
 function planRowHtml(plan, row, evo) {
-  const [id, hint, , evolved] = row;
+  const [id, hint, whiteHint, evolved] = row;
   const to = evo.get(id);
   const shown = to && evolved ? to : id;
   const cost = L.planSkillCost(plan, SKILLS, row);
+  // dourada (ou ◎) com a branca dentro: selo pequeno com a dica da branca (some se 0)
+  const pre = L.skillPrereq(id, SKILLS);
+  const inner = pre && !plan.sk.some(([x]) => x === pre) ? pre : null;
+  const wsel = inner
+    ? `<span class="wsel" title="Hint of ${esc(skillName(inner))} (included)">${gameSelect(
+        `data-whint="${id}"`,
+        [0, 1, 2, 3, 4, 5].map((n) => ({
+          v: n,
+          label: n ? `Hint ${n}` : "No hint",
+          html: `<span class="whb ${n ? "" : "off"}">○${n ? ` Lv${n}` : ""}</span>`,
+        })),
+        whiteHint || 0,
+        `Hint of ${skillName(inner)}`,
+      )}</span>`
+    : "";
   const mis = window.CM_SKILL_INFO && planT && skillMisfit(shown, planT);
   return `<li data-sk="${id}" class="${mis ? "misfit" : ""}" ${mis ? `title="Wrong ${mis.join(", ")} for this course"` : ""}>
     <span class="pname"><span class="skill ${skillClass(shown)}" ${shown !== id ? `title="Evolved from ${esc(skillName(id))}"` : ""}>${skillIcon(shown)}${esc(skillName(shown))}</span>${to ? `<button type="button" class="evoinfo" data-evoinfo="${to}" data-from="${id}" aria-label="Evolution conditions">!</button>` : ""}</span>
     ${to ? `<button type="button" class="btn pevo" data-evo="${id}" aria-pressed="${!!evolved}">${evolved ? "Evolved" : "Evolve"}</button>` : "<span></span>"}
-    ${hintSel("data-hint", id, hint)}
+    <span class="phint">${hintSel("data-hint", id, hint)}${wsel}</span>
     <b class="num spc">${cost}<small> SP</small></b>
     <button type="button" class="x" data-rmsk="${id}" aria-label="Remove ${esc(skillName(id))}">×</button>
   </li>`;
