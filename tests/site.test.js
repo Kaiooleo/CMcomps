@@ -471,7 +471,7 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   for (const [i, v] of [1300, 900, 1100, 600, 1000].entries())
     await page.fill(`[data-st="${i}"]`, String(v));
   await page.waitForSelector(".simroot .rstats", { timeout: 60000 });
-  assert.match(await page.textContent(".simroot .rhead"), /Kyoto/);
+  assert.match(await page.textContent(".simroot .rctitle"), /Kyoto/);
   // debuff recebido: aparece na barra e no gráfico; Rerun e Runs refazem a simulação
   await page.selectOption("[data-dbadd]", { index: 1 });
   await page.waitForSelector(".rdeb .skill.deb", { timeout: 60000 });
