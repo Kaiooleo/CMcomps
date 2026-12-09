@@ -6245,3 +6245,37 @@ button.cc-sk {
   width: 20px;
   height: 20px;
 }
+/* rating: chip da veteran, célula do Compare e nível da única no Plan */
+.chip.vrate {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-left: 4px;
+  font-weight: 700;
+}
+.chip.vrate .rkimg,
+.rrate .rkimg {
+  width: 18px;
+  height: 18px;
+}
+.rrate {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.pulv {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: end;
+}
+.pulv select {
+  min-height: 26px;
+  padding: 1px 22px 1px 8px;
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface) var(--chev) no-repeat right 8px center;
+  color: var(--fg);
+  font-size: 13px;
+}

@@ -477,12 +477,16 @@ function raceTabHtml(t) {
     if (v === "x:nodeb" && inp && inp.debuffs) {
       const ci = { ...inp };
       delete ci.debuffs;
-      return { r: engineRun(ci, redraw), f };
+      return { r: engineRun(ci, redraw), f, rt: ratingTotal(t, b) };
     }
     if (!x || !ob) return null;
     const ci = engineInput(x, ob, cm);
     return (
-      ci && { r: engineRun(ci, redraw), f: L.raceSim(raceInput(x, ob, cm)) }
+      ci && {
+        r: engineRun(ci, redraw),
+        f: L.raceSim(raceInput(x, ob, cm)),
+        rt: ratingTotal(x, ob),
+      }
     );
   };
   raceCmpMore = raceCmpMore.filter(
@@ -496,15 +500,20 @@ function raceTabHtml(t) {
         })
         .filter(Boolean)
     : [];
+  let oRt = null; // rating da build comparada
   if (/^(k|v|sk|p):/.test(raceCmp)) {
     const [x, ob] = subjectOf(raceCmp);
-    if (x && ob) o = cmpOf(x, ob);
+    if (x && ob) {
+      o = cmpOf(x, ob);
+      oRt = ratingTotal(x, ob);
+    }
   } else if (raceCmp === "x:nodeb" && inp && inp.debuffs) {
     // a mesma build sem os debuffs: a diferença é o que eles custam
     of = f;
     oInp = { ...inp };
     delete oInp.debuffs;
     o = engineRun(oInp, redraw);
+    oRt = ratingTotal(t, b);
   } else if (raceCmp === "c:copy") {
     if (!raceCopy || raceCopy.t !== t)
       raceCopy = {
@@ -514,9 +523,14 @@ function raceTabHtml(t) {
         sk: b.sk.map((x) => x.slice()),
       };
     o = cmpOf(t, raceCopy);
+    oRt = ratingTotal(t, raceCopy);
   }
   if (o && o.error) o = null;
   const cmpName = /^(k|v|sk|p):/.test(raceCmp) ? shortOf(raceCmp) : "Compared";
+  const rateCell = (v) =>
+    v
+      ? `<span class="rrate">${rankIcon(L.rankOf(v).rank)}${v.toLocaleString("en")}</span>`
+      : "–";
   const grounds = ["Firm", "Good", "Soft", "Heavy"];
   const head = `<div class="rhead">
       <label>Mood ${gameSelect(
@@ -637,6 +651,12 @@ function raceTabHtml(t) {
           `${f.skillChance}%`,
           `${of.skillChance}%`,
           xs.map((e) => `${e.f.skillChance}%`),
+        )}
+        ${row(
+          "Rating",
+          rateCell(ratingTotal(t, b)),
+          rateCell(oRt),
+          xs.map((e) => rateCell(e.rt)),
         )}
         ${row(
           "Rushed",

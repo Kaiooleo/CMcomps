@@ -395,7 +395,7 @@ function vetPreview(v, onLink, mode = "ace") {
   dlg.innerHTML = `<div class="vpvhead">
       <span class="av">${charImg(vetTitle(v), true)}</span>
       <div><h2 id="vetpv-title">${esc(vetTitle(v))}${v.nick ? ` <small class="muted">· ${esc(v.nick)}</small>` : ""}</h2>
-      <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}<span class="muted">${esc(vetDate(v))}</span>${v.score ? `<span class="muted">Score ${v.score.toLocaleString("en")}</span>` : ""}</div></div>
+      <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}<span class="muted">${esc(vetDate(v))}</span>${vetRateChip(v)}</div></div>
       <button type="button" class="btn" data-pv="close" aria-label="Close">×</button>
     </div>
     <div class="rvet vpvbody vpvscroll">${body}</div>

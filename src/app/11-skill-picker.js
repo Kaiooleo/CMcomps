@@ -405,7 +405,7 @@ function uniqueRow(t) {
     ((window.CM_UNIQUE_SKILL || {})[card] ||
       UNIQUE_ID.get(UNIQUE_BY_CARD[card]));
   if (!id) return "";
-  return `<li class="puniq"><span class="skill sk-uniq">${skillIcon(id)}${esc(skillName(id))}</span><span></span><small class="muted">Unique skill</small><b class="num spc">0<small> SP</small></b><span></span></li>`;
+  return `<li class="puniq"><span class="skill sk-uniq">${skillIcon(id)}${esc(skillName(id))}</span><span></span><label class="pulv"><small class="muted">Unique Lv</small><select data-pulv aria-label="Unique level">${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label><b class="num spc">0<small> SP</small></b><span></span></li>`;
 }
 let planT = null; // Uma da build aberta (para marcar skills fora da pista)
 function planHtml(t) {
@@ -484,6 +484,13 @@ function ratingTotal(t, b) {
     window.CM_GRADES || {},
   ).total;
 }
+/** Chip com o rating de uma veteran (ícone do rank e o total). */
+function vetRateChip(v) {
+  const r = v && v.sk && ratingTotal(null, v);
+  return r
+    ? `<span class="chip vrate" title="Rating">${rankIcon(L.rankOf(r).rank)}${r.toLocaleString("en")}</span>`
+    : "";
+}
 /** Rating de uma veteran: o do jogo (vem no arquivo importado) ou, sem ele, o calculado. */
 function vetRatingHtml(v) {
   const u = v.sk.find(([id]) => id < 200000);
@@ -549,6 +556,18 @@ function bindPlan(card, t, persist) {
       persist();
     }),
   );
+  // nível da única: o mesmo do "Unique Lv" da aba Simulator
+  const ulv = box.querySelector("[data-pulv]");
+  if (ulv)
+    ulv.addEventListener("change", () => {
+      uniqueLv = t.ulv = +ulv.value;
+      try {
+        localStorage.setItem("cmcomps:uniquelv", uniqueLv);
+      } catch {
+        /* sem armazenamento: vale só nesta sessão */
+      }
+      redraw();
+    });
   box.addEventListener("change", (e) => {
     if (!e.target.matches("[data-stars]")) return;
     t.stars = +e.target.value === 2 ? 2 : undefined;

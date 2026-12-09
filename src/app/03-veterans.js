@@ -106,7 +106,7 @@ function viewVets() {
     <span class="vinfo">
       <b class="nm">${esc(vetTitle(v))}</b>
       ${v.nick ? `<span class="nick">${esc(v.nick)}</span>` : ""}
-      <span class="tags">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}</span>
+      <span class="tags">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${vetRateChip(v)}</span>
       <span class="vstats">${v.st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="num">${x || "–"}</b></span>`).join("")}</span>
       <small class="muted">${esc(vetDate(v))}${v.sk.length ? ` · ${v.sk.length} skills` : ""}</small>
     </span>
@@ -268,7 +268,7 @@ function viewVet(id) {
 <section class="cmhead vhead">
   <span class="vart">${charImg(vetTitle(v), true)}</span>
   <div class="ttl"><div class="label">Veteran · ${esc(vetDate(v))}</div><h1>${esc(vetTitle(v))}</h1>
-    <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${v.score ? `<span class="chip">Score ${v.score.toLocaleString("en")}</span>` : ""}</div>
+    <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${vetRateChip(v)}</div>
   </div>
 </section>
 <section class="panel vform">

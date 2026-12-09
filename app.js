@@ -1068,7 +1068,7 @@
       <span class="vinfo">
         <b class="nm">${esc(vetTitle(v))}</b>
         ${v.nick ? `<span class="nick">${esc(v.nick)}</span>` : ""}
-        <span class="tags">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}</span>
+        <span class="tags">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${vetRateChip(v)}</span>
         <span class="vstats">${v.st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="num">${x || "–"}</b></span>`).join("")}</span>
         <small class="muted">${esc(vetDate(v))}${v.sk.length ? ` · ${v.sk.length} skills` : ""}</small>
       </span>
@@ -1230,7 +1230,7 @@
   <section class="cmhead vhead">
     <span class="vart">${charImg(vetTitle(v), true)}</span>
     <div class="ttl"><div class="label">Veteran · ${esc(vetDate(v))}</div><h1>${esc(vetTitle(v))}</h1>
-      <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${v.score ? `<span class="chip">Score ${v.score.toLocaleString("en")}</span>` : ""}</div>
+      <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${vetRateChip(v)}</div>
     </div>
   </section>
   <section class="panel vform">
@@ -2441,7 +2441,7 @@
     dlg.innerHTML = `<div class="vpvhead">
         <span class="av">${charImg(vetTitle(v), true)}</span>
         <div><h2 id="vetpv-title">${esc(vetTitle(v))}${v.nick ? ` <small class="muted">· ${esc(v.nick)}</small>` : ""}</h2>
-        <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}<span class="muted">${esc(vetDate(v))}</span>${v.score ? `<span class="muted">Score ${v.score.toLocaleString("en")}</span>` : ""}</div></div>
+        <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}<span class="muted">${esc(vetDate(v))}</span>${vetRateChip(v)}</div></div>
         <button type="button" class="btn" data-pv="close" aria-label="Close">×</button>
       </div>
       <div class="rvet vpvbody vpvscroll">${body}</div>
@@ -3644,12 +3644,16 @@
       if (v === "x:nodeb" && inp && inp.debuffs) {
         const ci = { ...inp };
         delete ci.debuffs;
-        return { r: engineRun(ci, redraw), f };
+        return { r: engineRun(ci, redraw), f, rt: ratingTotal(t, b) };
       }
       if (!x || !ob) return null;
       const ci = engineInput(x, ob, cm);
       return (
-        ci && { r: engineRun(ci, redraw), f: L.raceSim(raceInput(x, ob, cm)) }
+        ci && {
+          r: engineRun(ci, redraw),
+          f: L.raceSim(raceInput(x, ob, cm)),
+          rt: ratingTotal(x, ob),
+        }
       );
     };
     raceCmpMore = raceCmpMore.filter(
@@ -3665,15 +3669,20 @@
           })
           .filter(Boolean)
       : [];
+    let oRt = null; // rating da build comparada
     if (/^(k|v|sk|p):/.test(raceCmp)) {
       const [x, ob] = subjectOf(raceCmp);
-      if (x && ob) o = cmpOf(x, ob);
+      if (x && ob) {
+        o = cmpOf(x, ob);
+        oRt = ratingTotal(x, ob);
+      }
     } else if (raceCmp === "x:nodeb" && inp && inp.debuffs) {
       // a mesma build sem os debuffs: a diferença é o que eles custam
       of = f;
       oInp = { ...inp };
       delete oInp.debuffs;
       o = engineRun(oInp, redraw);
+      oRt = ratingTotal(t, b);
     } else if (raceCmp === "c:copy") {
       if (!raceCopy || raceCopy.t !== t)
         raceCopy = {
@@ -3683,11 +3692,16 @@
           sk: b.sk.map((x) => x.slice()),
         };
       o = cmpOf(t, raceCopy);
+      oRt = ratingTotal(t, raceCopy);
     }
     if (o && o.error) o = null;
     const cmpName = /^(k|v|sk|p):/.test(raceCmp)
       ? shortOf(raceCmp)
       : "Compared";
+    const rateCell = (v) =>
+      v
+        ? `<span class="rrate">${rankIcon(L.rankOf(v).rank)}${v.toLocaleString("en")}</span>`
+        : "–";
     const grounds = ["Firm", "Good", "Soft", "Heavy"];
     const head = `<div class="rhead">
         <label>Mood ${gameSelect(
@@ -3809,6 +3823,12 @@
             `${f.skillChance}%`,
             `${of.skillChance}%`,
             xs.map((e) => `${e.f.skillChance}%`),
+          )}
+          ${row(
+            "Rating",
+            rateCell(ratingTotal(t, b)),
+            rateCell(oRt),
+            xs.map((e) => rateCell(e.rt)),
           )}
           ${row(
             "Rushed",
@@ -4587,7 +4607,7 @@
       ((window.CM_UNIQUE_SKILL || {})[card] ||
         UNIQUE_ID.get(UNIQUE_BY_CARD[card]));
     if (!id) return "";
-    return `<li class="puniq"><span class="skill sk-uniq">${skillIcon(id)}${esc(skillName(id))}</span><span></span><small class="muted">Unique skill</small><b class="num spc">0<small> SP</small></b><span></span></li>`;
+    return `<li class="puniq"><span class="skill sk-uniq">${skillIcon(id)}${esc(skillName(id))}</span><span></span><label class="pulv"><small class="muted">Unique Lv</small><select data-pulv aria-label="Unique level">${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label><b class="num spc">0<small> SP</small></b><span></span></li>`;
   }
   let planT = null; // Uma da build aberta (para marcar skills fora da pista)
   function planHtml(t) {
@@ -4666,6 +4686,13 @@
       window.CM_GRADES || {},
     ).total;
   }
+  /** Chip com o rating de uma veteran (ícone do rank e o total). */
+  function vetRateChip(v) {
+    const r = v && v.sk && ratingTotal(null, v);
+    return r
+      ? `<span class="chip vrate" title="Rating">${rankIcon(L.rankOf(r).rank)}${r.toLocaleString("en")}</span>`
+      : "";
+  }
   /** Rating de uma veteran: o do jogo (vem no arquivo importado) ou, sem ele, o calculado. */
   function vetRatingHtml(v) {
     const u = v.sk.find(([id]) => id < 200000);
@@ -4731,6 +4758,18 @@
         persist();
       }),
     );
+    // nível da única: o mesmo do "Unique Lv" da aba Simulator
+    const ulv = box.querySelector("[data-pulv]");
+    if (ulv)
+      ulv.addEventListener("change", () => {
+        uniqueLv = t.ulv = +ulv.value;
+        try {
+          localStorage.setItem("cmcomps:uniquelv", uniqueLv);
+        } catch {
+          /* sem armazenamento: vale só nesta sessão */
+        }
+        redraw();
+      });
     box.addEventListener("change", (e) => {
       if (!e.target.matches("[data-stars]")) return;
       t.stars = +e.target.value === 2 ? 2 : undefined;
