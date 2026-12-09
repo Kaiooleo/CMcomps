@@ -41,7 +41,7 @@ function pvpHead(cm, sub = "") {
     cm.gr,
   ]
     .filter(Boolean)
-    .map((x) => `<span class="chip">${esc(x)}</span>`)
+    .map(condChip)
     .join("");
   const nav = sub
     ? ""

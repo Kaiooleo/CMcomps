@@ -557,7 +557,7 @@ function raceTabHtml(t) {
       ${inp && inp.skills.some((id) => skillKind(+id).lane) ? `<label title="Lane skills only give speed while moving sideways. Off: only the moves the simulator can see (Dodging Danger out and back in). On: as if always moving while the skill lasts (the most it can give).">Lane moves <select data-rlane><option value="" ${raceAssumeLane ? "" : "selected"}>Simulated</option><option value="1" ${raceAssumeLane ? "selected" : ""}>Always (max)</option></select></label>` : ""}
       <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <button type="button" class="btn sm" data-rerun title="Run again with new random races">↻ Rerun</button>
-      ${sim ? "" : '<button type="button" class="btn sm" data-tosim>Open in Simulator</button>'}
+      ${sim ? "" : '<button type="button" class="btn sm" data-tosim title="Open in Simulator">Simulator ↗</button>'}
     </div>${debuffBarHtml(r, r && !r.error ? gainsOf(inp, redraw) : {})}`;
   if (!cd)
     return `<div class="racetab">${head}<p class="muted">No course data for ${esc(cm.tr || "this track")} yet.</p></div>`;
@@ -860,7 +860,7 @@ function raceTabHtml(t) {
     <div class="rskinfo" hidden></div>
     ${cmpBox}
     ${skTable}
-    ${t.plan ? finderHtml(t, inp, redraw) : ""}
+    ${finderHtml(t, b, inp, redraw)}
     <p class="rcredit muted">Race engine: <a href="https://alpha123.github.io/uma-tools/umalator-global/" target="_blank" rel="noopener">Umalator</a> (GPL-3.0)</p>`;
   return `<div class="racetab">
     ${head}
@@ -924,8 +924,8 @@ const finderOn = new Set(); // builds em que a busca foi pedida
 let finderSort = "len"; // len (corpos) ou sp (corpos por 100 SP)
 let finderAll = false;
 const FINDER_RUNS = 100;
-function finderCandidates(t) {
-  const sk = t.plan.sk;
+function finderCandidates(t, b) {
+  const sk = b.sk;
   const have = new Set(sk.map(([x]) => x));
   return SKILL_LIST.map(([id]) => id).filter((id) => {
     const x = SKILLS[id];
@@ -938,21 +938,21 @@ function finderCandidates(t) {
   });
 }
 /** SP para comprar (sem dica): dourada inclui a branca que ainda não está no plano. */
-function finderCost(t, id) {
+function finderCost(b, id) {
   const cost = (x) => (SKILLS[x] ? SKILLS[x][3] || 0 : 0);
   const pre = L.skillPrereq(id, SKILLS);
-  return (
-    cost(id) + (pre && !t.plan.sk.some(([x]) => x === pre) ? cost(pre) : 0)
-  );
+  return cost(id) + (pre && !b.sk.some(([x]) => x === pre) ? cost(pre) : 0);
 }
-function finderHtml(t, inp, redraw) {
+/** b: a build testada (plano ou veteran); só o plano recebe "+ Add". */
+function finderHtml(t, b, inp, redraw) {
+  const canAdd = b === t.plan;
   if (!inp) return "";
   const key = JSON.stringify(inp);
   const open = foldOpen("race-finder", true);
   if (!finderOn.has(key))
     return `<div class="${foldCls(open)} rfold">${foldHead("race-finder", "Skills to buy", "which skills add the most here", open)}<div class="foldb"><button type="button" class="btn" data-ffind>Test skills for this build</button></div></div>`;
   finderTag = "f:" + key;
-  const cands = finderCandidates(t);
+  const cands = finderCandidates(t, b);
   const res = [];
   let pending = 0;
   for (const id of cands) {
@@ -980,7 +980,7 @@ function finderHtml(t, inp, redraw) {
     );
   }
   const per = (id, v) => {
-    const c = finderCost(t, id);
+    const c = finderCost(b, id);
     return c ? (v / c) * 100 : 0;
   };
   res.sort((a, b) =>
@@ -989,14 +989,14 @@ function finderHtml(t, inp, redraw) {
   const shown = finderAll ? res : res.slice(0, 25);
   const rows = shown
     .map(([id, v]) => {
-      const c = finderCost(t, id);
-      return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td><td><button type="button" class="btn sm" data-fadd="${id}">+ Add</button></td></tr>`;
+      const c = finderCost(b, id);
+      return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td>${canAdd ? `<td><button type="button" class="btn sm" data-fadd="${id}">+ Add</button></td>` : ""}</tr>`;
     })
     .join("");
   const done = cands.length - pending;
   return `<div class="${foldCls(open)} rfold">${foldHead("race-finder", "Skills to buy", pending ? `testing ${done}/${cands.length}…` : `${cands.length} skills tested`, open)}<div class="foldb">
     <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<label>Sort <select data-fsort><option value="len" ${finderSort === "len" ? "selected" : ""}>Lengths</option><option value="sp" ${finderSort === "sp" ? "selected" : ""}>Lengths per 100 SP</option></select></label><small class="muted">${FINDER_RUNS * 2} races each · white and gold skills that fit this style, distance and surface</small></div>
-    ${rows ? `<table class="rsktab rfind"><thead><tr><th>Skill</th><th>SP</th><th>Lengths</th><th class="nw">/100 SP</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : ""}
+    ${rows ? `<table class="rsktab rfind"><thead><tr><th>Skill</th><th>SP</th><th>Lengths</th><th class="nw">/100 SP</th>${canAdd ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` : ""}
     ${res.length > 25 ? `<button type="button" class="btn sm" data-fall>${finderAll ? "Show top 25" : `Show all ${res.length}`}</button>` : ""}
   </div></div>`;
 }

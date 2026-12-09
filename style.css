@@ -4076,7 +4076,7 @@ button.skill {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: 8px 10px;
 }
 .rhead label {
   display: inline-flex;
@@ -6164,4 +6164,38 @@ button.cc-sk {
 .rhead .gsel-b {
   gap: 6px;
   padding-right: 9px;
+}
+/* controles da corrida numa linha só no computador */
+
+.rhead select[data-cmp] {
+  width: 170px;
+}
+.rhead .btn {
+  white-space: nowrap;
+}
+/* celular: o nome ocupa a linha de cima; dica, SP e × ficam embaixo */
+@container (max-width: 479px) {
+  .pskills li {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    row-gap: 0;
+    padding: 5px 8px 3px;
+  }
+  .pskills li > :first-child {
+    grid-column: 1 / -1;
+  }
+  .pskills li .pname .skill {
+    white-space: nowrap;
+  }
+}
+/* chip de estação/clima: ícone pequeno do jogo antes do nome */
+.cchip {
+  padding-left: 3px;
+}
+.cchip .condi {
+  gap: 4px;
+  color: inherit;
+}
+.cchip .cimg {
+  width: 16px;
+  height: 16px;
 }

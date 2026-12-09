@@ -174,7 +174,7 @@ function raceHead(r, sub = "") {
     r.gr,
     "Mood: Great",
   ]
-    .map((x) => `<span class="chip">${esc(x)}</span>`)
+    .map(condChip)
     .join("");
   return `<section class="cmhead">
   <div class="ttl"><div class="label">${esc(TOUR.name)} · ${esc(r.label)} · ${esc(fmtDate(r.date))}, 20:00</div><h1>${esc(r.nm)}${sub}</h1>${r.sub ? `<div class="label">${esc(r.sub)}</div>` : ""}</div>

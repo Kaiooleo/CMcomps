@@ -120,6 +120,24 @@
   const fmtShort = (d) =>
     d ? `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}` : "";
   const fmtDate = (d) => (d ? `${fmtShort(d)}, ${d.slice(0, 4)}` : "");
+  const WEATHERS = ["Sunny", "Cloudy", "Rain", "Snow"];
+  const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
+  const GROUNDS = ["Firm", "Good", "Soft", "Heavy"];
+  /** Clima e estação com o ícone do jogo (img/weather.webp, img/seasons.webp: 4 ícones em coluna). */
+  const condIcon = (sprite, i, label) =>
+    `<span class="condi"><i class="cimg" style="background-image:url(img/${sprite}.webp);background-position:0 ${(i * 100) / 3}%" aria-hidden="true"></i>${esc(label)}</span>`;
+  /** Chip da pista ou das condições; estação e clima ganham o ícone do jogo. */
+  function condChip(x) {
+    const se = SEASONS.indexOf(x === "Fall" ? "Autumn" : x);
+    const we = WEATHERS.indexOf(x);
+    const html =
+      se >= 0
+        ? condIcon("seasons", se, x)
+        : we >= 0
+          ? condIcon("weather", we, x)
+          : esc(x);
+    return `<span class="chip${se >= 0 || we >= 0 ? " cchip" : ""}">${html}</span>`;
+  }
   const cond = (c) => [c.se, c.we, c.gr].filter(Boolean).map(esc).join(" · ");
   const isLoh = (id) => id.startsWith("LOH");
   // distância: pelos metros; sem metros ainda (PvP só anunciado), pela categoria "dc"
@@ -613,7 +631,7 @@
       r.gr,
       "Mood: Great",
     ]
-      .map((x) => `<span class="chip">${esc(x)}</span>`)
+      .map(condChip)
       .join("");
     return `<section class="cmhead">
     <div class="ttl"><div class="label">${esc(TOUR.name)} · ${esc(r.label)} · ${esc(fmtDate(r.date))}, 20:00</div><h1>${esc(r.nm)}${sub}</h1>${r.sub ? `<div class="label">${esc(r.sub)}</div>` : ""}</div>
@@ -1627,7 +1645,7 @@
       cm.gr,
     ]
       .filter(Boolean)
-      .map((x) => `<span class="chip">${esc(x)}</span>`)
+      .map(condChip)
       .join("");
     const nav = sub
       ? ""
@@ -3695,7 +3713,7 @@
         ${inp && inp.skills.some((id) => skillKind(+id).lane) ? `<label title="Lane skills only give speed while moving sideways. Off: only the moves the simulator can see (Dodging Danger out and back in). On: as if always moving while the skill lasts (the most it can give).">Lane moves <select data-rlane><option value="" ${raceAssumeLane ? "" : "selected"}>Simulated</option><option value="1" ${raceAssumeLane ? "selected" : ""}>Always (max)</option></select></label>` : ""}
         <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <button type="button" class="btn sm" data-rerun title="Run again with new random races">↻ Rerun</button>
-        ${sim ? "" : '<button type="button" class="btn sm" data-tosim>Open in Simulator</button>'}
+        ${sim ? "" : '<button type="button" class="btn sm" data-tosim title="Open in Simulator">Simulator ↗</button>'}
       </div>${debuffBarHtml(r, r && !r.error ? gainsOf(inp, redraw) : {})}`;
     if (!cd)
       return `<div class="racetab">${head}<p class="muted">No course data for ${esc(cm.tr || "this track")} yet.</p></div>`;
@@ -4001,7 +4019,7 @@
       <div class="rskinfo" hidden></div>
       ${cmpBox}
       ${skTable}
-      ${t.plan ? finderHtml(t, inp, redraw) : ""}
+      ${finderHtml(t, b, inp, redraw)}
       <p class="rcredit muted">Race engine: <a href="https://alpha123.github.io/uma-tools/umalator-global/" target="_blank" rel="noopener">Umalator</a> (GPL-3.0)</p>`;
     return `<div class="racetab">
       ${head}
@@ -4065,8 +4083,8 @@
   let finderSort = "len"; // len (corpos) ou sp (corpos por 100 SP)
   let finderAll = false;
   const FINDER_RUNS = 100;
-  function finderCandidates(t) {
-    const sk = t.plan.sk;
+  function finderCandidates(t, b) {
+    const sk = b.sk;
     const have = new Set(sk.map(([x]) => x));
     return SKILL_LIST.map(([id]) => id).filter((id) => {
       const x = SKILLS[id];
@@ -4079,21 +4097,21 @@
     });
   }
   /** SP para comprar (sem dica): dourada inclui a branca que ainda não está no plano. */
-  function finderCost(t, id) {
+  function finderCost(b, id) {
     const cost = (x) => (SKILLS[x] ? SKILLS[x][3] || 0 : 0);
     const pre = L.skillPrereq(id, SKILLS);
-    return (
-      cost(id) + (pre && !t.plan.sk.some(([x]) => x === pre) ? cost(pre) : 0)
-    );
+    return cost(id) + (pre && !b.sk.some(([x]) => x === pre) ? cost(pre) : 0);
   }
-  function finderHtml(t, inp, redraw) {
+  /** b: a build testada (plano ou veteran); só o plano recebe "+ Add". */
+  function finderHtml(t, b, inp, redraw) {
+    const canAdd = b === t.plan;
     if (!inp) return "";
     const key = JSON.stringify(inp);
     const open = foldOpen("race-finder", true);
     if (!finderOn.has(key))
       return `<div class="${foldCls(open)} rfold">${foldHead("race-finder", "Skills to buy", "which skills add the most here", open)}<div class="foldb"><button type="button" class="btn" data-ffind>Test skills for this build</button></div></div>`;
     finderTag = "f:" + key;
-    const cands = finderCandidates(t);
+    const cands = finderCandidates(t, b);
     const res = [];
     let pending = 0;
     for (const id of cands) {
@@ -4124,7 +4142,7 @@
       });
     }
     const per = (id, v) => {
-      const c = finderCost(t, id);
+      const c = finderCost(b, id);
       return c ? (v / c) * 100 : 0;
     };
     res.sort((a, b) =>
@@ -4133,14 +4151,14 @@
     const shown = finderAll ? res : res.slice(0, 25);
     const rows = shown
       .map(([id, v]) => {
-        const c = finderCost(t, id);
-        return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td><td><button type="button" class="btn sm" data-fadd="${id}">+ Add</button></td></tr>`;
+        const c = finderCost(b, id);
+        return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td>${canAdd ? `<td><button type="button" class="btn sm" data-fadd="${id}">+ Add</button></td>` : ""}</tr>`;
       })
       .join("");
     const done = cands.length - pending;
     return `<div class="${foldCls(open)} rfold">${foldHead("race-finder", "Skills to buy", pending ? `testing ${done}/${cands.length}…` : `${cands.length} skills tested`, open)}<div class="foldb">
       <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<label>Sort <select data-fsort><option value="len" ${finderSort === "len" ? "selected" : ""}>Lengths</option><option value="sp" ${finderSort === "sp" ? "selected" : ""}>Lengths per 100 SP</option></select></label><small class="muted">${FINDER_RUNS * 2} races each · white and gold skills that fit this style, distance and surface</small></div>
-      ${rows ? `<table class="rsktab rfind"><thead><tr><th>Skill</th><th>SP</th><th>Lengths</th><th class="nw">/100 SP</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : ""}
+      ${rows ? `<table class="rsktab rfind"><thead><tr><th>Skill</th><th>SP</th><th>Lengths</th><th class="nw">/100 SP</th>${canAdd ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` : ""}
       ${res.length > 25 ? `<button type="button" class="btn sm" data-fall>${finderAll ? "Show top 25" : `Show all ${res.length}`}</button>` : ""}
     </div></div>`;
   }
@@ -6091,14 +6109,8 @@
   const SIM_KEY = "cmcomps:sim";
   const TURN = { 1: "Right", 2: "Left", 4: "Straight" };
   const LAYOUT = { 2: "inner", 3: "outer", 4: "outer → inner" };
-  const WEATHERS = ["Sunny", "Cloudy", "Rain", "Snow"];
-  const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
-  const GROUNDS = ["Firm", "Good", "Soft", "Heavy"];
   let sim = null;
   /** Uma do Simulator: mesmo formato de uma Uma do time, com uma build planejada. */
-  /** Clima e estação com o ícone do jogo (img/weather.webp, img/seasons.webp: 4 ícones em coluna). */
-  const condIcon = (sprite, i, label) =>
-    `<span class="condi"><i class="cimg" style="background-image:url(img/${sprite}.webp);background-position:0 ${(i * 100) / 3}%" aria-hidden="true"></i>${esc(label)}</span>`;
   function simUma(n, st, plan, extra = {}) {
     return Object.assign(L.blankUma(), {
       n: n || null,
@@ -6330,7 +6342,7 @@
         cm.gr,
       ]
         .filter(Boolean)
-        .map((x) => `<span class="chip">${esc(x)}</span>`)
+        .map(condChip)
         .join("")}</div>
       </div>
     </section>

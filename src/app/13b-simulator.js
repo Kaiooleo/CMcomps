@@ -3,14 +3,8 @@
 const SIM_KEY = "cmcomps:sim";
 const TURN = { 1: "Right", 2: "Left", 4: "Straight" };
 const LAYOUT = { 2: "inner", 3: "outer", 4: "outer → inner" };
-const WEATHERS = ["Sunny", "Cloudy", "Rain", "Snow"];
-const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
-const GROUNDS = ["Firm", "Good", "Soft", "Heavy"];
 let sim = null;
 /** Uma do Simulator: mesmo formato de uma Uma do time, com uma build planejada. */
-/** Clima e estação com o ícone do jogo (img/weather.webp, img/seasons.webp: 4 ícones em coluna). */
-const condIcon = (sprite, i, label) =>
-  `<span class="condi"><i class="cimg" style="background-image:url(img/${sprite}.webp);background-position:0 ${(i * 100) / 3}%" aria-hidden="true"></i>${esc(label)}</span>`;
 function simUma(n, st, plan, extra = {}) {
   return Object.assign(L.blankUma(), {
     n: n || null,
@@ -241,7 +235,7 @@ function viewSim() {
       cm.gr,
     ]
       .filter(Boolean)
-      .map((x) => `<span class="chip">${esc(x)}</span>`)
+      .map(condChip)
       .join("")}</div>
     </div>
   </section>

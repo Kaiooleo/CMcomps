@@ -110,6 +110,24 @@ const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const fmtShort = (d) =>
   d ? `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}` : "";
 const fmtDate = (d) => (d ? `${fmtShort(d)}, ${d.slice(0, 4)}` : "");
+const WEATHERS = ["Sunny", "Cloudy", "Rain", "Snow"];
+const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
+const GROUNDS = ["Firm", "Good", "Soft", "Heavy"];
+/** Clima e estação com o ícone do jogo (img/weather.webp, img/seasons.webp: 4 ícones em coluna). */
+const condIcon = (sprite, i, label) =>
+  `<span class="condi"><i class="cimg" style="background-image:url(img/${sprite}.webp);background-position:0 ${(i * 100) / 3}%" aria-hidden="true"></i>${esc(label)}</span>`;
+/** Chip da pista ou das condições; estação e clima ganham o ícone do jogo. */
+function condChip(x) {
+  const se = SEASONS.indexOf(x === "Fall" ? "Autumn" : x);
+  const we = WEATHERS.indexOf(x);
+  const html =
+    se >= 0
+      ? condIcon("seasons", se, x)
+      : we >= 0
+        ? condIcon("weather", we, x)
+        : esc(x);
+  return `<span class="chip${se >= 0 || we >= 0 ? " cchip" : ""}">${html}</span>`;
+}
 const cond = (c) => [c.se, c.we, c.gr].filter(Boolean).map(esc).join(" · ");
 const isLoh = (id) => id.startsWith("LOH");
 // distância: pelos metros; sem metros ainda (PvP só anunciado), pela categoria "dc"
