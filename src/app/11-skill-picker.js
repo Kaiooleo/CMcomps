@@ -477,7 +477,7 @@ function bindPlan(card, t, persist) {
     }),
   );
   // branca já incluída numa dourada da lista: só volta se tirar a dourada
-  const blockedBy = (id) => p.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
+  const blockedBy = (id) => L.skillBlocker(id, p.sk, SKILLS);
   const add = (id, evolve = false, quiet = false) => {
     if (blockedBy(id)) return;
     const had = p.sk.find(([x]) => x === id);
@@ -486,6 +486,8 @@ function bindPlan(card, t, persist) {
     const pre = L.skillPrereq(id, SKILLS);
     const white = pre && p.sk.find(([x]) => x === pre);
     if (white) p.sk = p.sk.filter((x) => x !== white);
+    // a dourada também tira a ◎ feita sobre a mesma ○
+    p.sk = p.sk.filter(([x]) => !L.skillBlocker(x, [[id]], SKILLS));
     if (!p.sk.some(([x]) => x === id))
       p.sk.push([id, 0, white ? white[1] : 0, evolve ? 1 : 0]);
     if (!quiet) redraw();

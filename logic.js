@@ -705,6 +705,27 @@
     return null;
   }
   /**
+   * Skill da lista que impede comprar esta: a dourada (ou ◎) feita sobre ela, ou,
+   * para uma ◎, a dourada feita sobre a mesma ○ (comprada a dourada, a ◎ some, como no jogo).
+   */
+  function skillBlocker(id, list, skills) {
+    const pre = skillPrereq(id, skills);
+    const s = skills[id];
+    return list.find(([g]) => {
+      const gp = skillPrereq(g, skills);
+      if (gp === id) return true;
+      return (
+        !!s &&
+        s[1] === 1 &&
+        /◎$/.test(s[0]) &&
+        pre != null &&
+        gp === pre &&
+        skills[g] &&
+        skills[g][1] === 2
+      );
+    });
+  }
+  /**
    * Custo de uma skill da build. Como no jogo, uma dourada (ou ◎) comprada sem a
    * branca antes já inclui o custo da branca (com a dica da branca: whiteHint).
    */
@@ -1376,6 +1397,7 @@
     HINT_DISCOUNT,
     skillCost,
     skillPrereq,
+    skillBlocker,
     planSp,
     planSkillCost,
     statRank,

@@ -515,8 +515,7 @@ function bindRaceEvents(card, t, persist) {
     }
     if (raceCopy && e.target.closest("[data-cadd]")) {
       const c = raceCopy;
-      const blockedBy = (id) =>
-        c.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
+      const blockedBy = (id) => L.skillBlocker(id, c.sk, SKILLS);
       openSkillPicker(t, {
         add: (id, ev) => {
           if (blockedBy(id)) return;
@@ -526,7 +525,9 @@ function bindRaceEvents(card, t, persist) {
             return;
           }
           const pre = L.skillPrereq(id, SKILLS);
-          c.sk = c.sk.filter(([x]) => x !== pre);
+          c.sk = c.sk.filter(
+            ([x]) => x !== pre && !L.skillBlocker(x, [[id]], SKILLS),
+          );
           c.sk.push([id, 0, 0, ev ? 1 : 0]);
         },
         remove: (id) => (c.sk = c.sk.filter(([x]) => x !== id)),

@@ -2318,8 +2318,7 @@
       }
       if (raceCopy && e.target.closest("[data-cadd]")) {
         const c = raceCopy;
-        const blockedBy = (id) =>
-          c.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
+        const blockedBy = (id) => L.skillBlocker(id, c.sk, SKILLS);
         openSkillPicker(t, {
           add: (id, ev) => {
             if (blockedBy(id)) return;
@@ -2329,7 +2328,9 @@
               return;
             }
             const pre = L.skillPrereq(id, SKILLS);
-            c.sk = c.sk.filter(([x]) => x !== pre);
+            c.sk = c.sk.filter(
+              ([x]) => x !== pre && !L.skillBlocker(x, [[id]], SKILLS),
+            );
             c.sk.push([id, 0, 0, ev ? 1 : 0]);
           },
           remove: (id) => (c.sk = c.sk.filter(([x]) => x !== id)),
@@ -3577,8 +3578,7 @@
       }),
     );
     // branca já incluída numa dourada da lista: só volta se tirar a dourada
-    const blockedBy = (id) =>
-      p.sk.find(([g]) => L.skillPrereq(g, SKILLS) === id);
+    const blockedBy = (id) => L.skillBlocker(id, p.sk, SKILLS);
     const add = (id, evolve = false, quiet = false) => {
       if (blockedBy(id)) return;
       const had = p.sk.find(([x]) => x === id);
@@ -3587,6 +3587,8 @@
       const pre = L.skillPrereq(id, SKILLS);
       const white = pre && p.sk.find(([x]) => x === pre);
       if (white) p.sk = p.sk.filter((x) => x !== white);
+      // a dourada também tira a ◎ feita sobre a mesma ○
+      p.sk = p.sk.filter(([x]) => !L.skillBlocker(x, [[id]], SKILLS));
       if (!p.sk.some(([x]) => x === id))
         p.sk.push([id, 0, white ? white[1] : 0, evolve ? 1 : 0]);
       if (!quiet) redraw();
