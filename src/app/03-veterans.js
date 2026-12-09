@@ -1,5 +1,6 @@
 /* ---------- Veterans: Umas treinadas (importadas do jogo) ---------- */
-const SKILLS = window.CM_SKILLS || {};
+// nomes das skills: chegam com skillnames.js logo depois da página abrir (loadSkillNames)
+const SKILLS = {};
 const FACTORS = window.CM_FACTORS || {};
 const UNIQUE_BY_CARD = window.CM_UNIQUE_BY_CARD || {};
 const CARD_NAME = window.CM_CARD_NAME || {};
@@ -22,9 +23,25 @@ const skillOrder = (id) =>
   (window.CM_SKILL_ORDER || {})[id] ?? 90000 + (id % 100000);
 const byGameOrder = (a, b) => skillOrder(a) - skillOrder(b) || a - b;
 /** Ícone da skill (img/skillicons.webp: 15 colunas × 9 linhas). */
-const SKILL_ICON_IDX = new Map(
-  (window.CM_SKILL_ICONS || []).map((ic, i) => [ic, i]),
-);
+const SKILL_ICON_IDX = new Map();
+let skillNamesP = null;
+/** Carrega skillnames.js (uma vez) e monta os índices que dependem dele. */
+const loadSkillNames = () =>
+  (skillNamesP ||= new Promise((res) => {
+    const done = () => {
+      Object.assign(SKILLS, window.CM_SKILLS || {});
+      (window.CM_SKILL_ICONS || []).forEach((ic, i) =>
+        SKILL_ICON_IDX.set(ic, i),
+      );
+      indexSkills();
+      res();
+    };
+    if (window.CM_SKILLS) return done();
+    const sc = document.createElement("script");
+    sc.src = "skillnames.js";
+    sc.onload = sc.onerror = done;
+    document.head.append(sc);
+  }));
 function skillIcon(id) {
   const s = SKILLS[id] || SKILLS[id - 800000];
   const i = s ? SKILL_ICON_IDX.get(s[2]) : undefined;

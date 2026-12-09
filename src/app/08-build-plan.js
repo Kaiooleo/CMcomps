@@ -8,20 +8,26 @@ const HINT_LABELS = [
   "Hint 5",
 ];
 // skills compráveis: com custo, sem as negativas (×)
-const SKILL_LIST = Object.entries(SKILLS)
-  .map(([id, x]) => [+id, x])
-  .filter(
-    ([id, x]) =>
-      (x[3] > 0 && !/×$/.test(x[0]) && id < 1000000) ||
-      // evoluções de cenário (4xxxxx): valem para qualquer Uma
-      (x[1] === 6 && id >= 400000 && id < 500000),
-  );
-// única de cada versão: nome da skill (rarity 3–5) → id
-const UNIQUE_ID = new Map(
+const SKILL_LIST = [];
+const UNIQUE_ID = new Map();
+/** Lista de skills compráveis e a única de cada versão (quando skillnames.js chega). */
+function indexSkills() {
+  SKILL_LIST.length = 0;
+  UNIQUE_ID.clear();
+  for (const [id, x] of Object.entries(SKILLS)) {
+    if (x[1] >= 3 && x[1] <= 5 && +id < 900000) UNIQUE_ID.set(x[0], +id);
+  }
+  SKILL_LIST.push(...SKILL_LIST_OF());
+}
+const SKILL_LIST_OF = () =>
   Object.entries(SKILLS)
-    .filter(([id, x]) => x[1] >= 3 && x[1] <= 5 && +id < 900000)
-    .map(([id, x]) => [x[0], +id]),
-);
+    .map(([id, x]) => [+id, x])
+    .filter(
+      ([id, x]) =>
+        (x[3] > 0 && !/×$/.test(x[0]) && id < 1000000) ||
+        // evoluções de cenário (4xxxxx): valem para qualquer Uma
+        (x[1] === 6 && id >= 400000 && id < 500000),
+    );
 function newPlan(t) {
   const card = CARD_OF_NAME.get(t.n);
   const base = (card && (window.CM_BASE_APT || {})[card]) || Array(10).fill(0);

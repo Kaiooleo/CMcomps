@@ -128,7 +128,7 @@ const skEff = (id) => {
   return s ? Math.floor(s[2] / 10) : 0;
 };
 async function openSkillPicker(t, api) {
-  await loadSkillInfo();
+  await Promise.all([loadSkillInfo(), loadSkillNames()]);
   let dlg = $("#skpick");
   if (!dlg) {
     dlg = document.createElement("dialog");

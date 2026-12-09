@@ -71,6 +71,7 @@ module.exports = [
       "affinity.js",
       "racebonus.js",
       "skills.js",
+      "skillnames.js",
       "skillinfo.js",
       "courses.js",
       "raceengine.js",

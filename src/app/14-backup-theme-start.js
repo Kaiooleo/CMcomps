@@ -294,6 +294,11 @@ if (!$("#status").classList.contains("err"))
   // o aviso fica vazio até a pessoa mudar algo (aí mostra "Saving…/Saved")
   status("");
 route();
+// nomes das skills chegam logo depois; as telas que mostram skills se redesenham
+loadSkillNames().then(() => {
+  if (/^#(uma|opt|vet|race|sim|lab)/.test(location.hash) && !$("#picker").open)
+    route();
+});
 
 // PWA: permite instalar e abrir sem internet (só em http/https)
 if ("serviceWorker" in navigator && location.protocol.startsWith("http"))

@@ -851,7 +851,8 @@
   });
 
   /* ---------- Veterans: Umas treinadas (importadas do jogo) ---------- */
-  const SKILLS = window.CM_SKILLS || {};
+  // nomes das skills: chegam com skillnames.js logo depois da página abrir (loadSkillNames)
+  const SKILLS = {};
   const FACTORS = window.CM_FACTORS || {};
   const UNIQUE_BY_CARD = window.CM_UNIQUE_BY_CARD || {};
   const CARD_NAME = window.CM_CARD_NAME || {};
@@ -874,9 +875,25 @@
     (window.CM_SKILL_ORDER || {})[id] ?? 90000 + (id % 100000);
   const byGameOrder = (a, b) => skillOrder(a) - skillOrder(b) || a - b;
   /** Ícone da skill (img/skillicons.webp: 15 colunas × 9 linhas). */
-  const SKILL_ICON_IDX = new Map(
-    (window.CM_SKILL_ICONS || []).map((ic, i) => [ic, i]),
-  );
+  const SKILL_ICON_IDX = new Map();
+  let skillNamesP = null;
+  /** Carrega skillnames.js (uma vez) e monta os índices que dependem dele. */
+  const loadSkillNames = () =>
+    (skillNamesP ||= new Promise((res) => {
+      const done = () => {
+        Object.assign(SKILLS, window.CM_SKILLS || {});
+        (window.CM_SKILL_ICONS || []).forEach((ic, i) =>
+          SKILL_ICON_IDX.set(ic, i),
+        );
+        indexSkills();
+        res();
+      };
+      if (window.CM_SKILLS) return done();
+      const sc = document.createElement("script");
+      sc.src = "skillnames.js";
+      sc.onload = sc.onerror = done;
+      document.head.append(sc);
+    }));
   function skillIcon(id) {
     const s = SKILLS[id] || SKILLS[id - 800000];
     const i = s ? SKILL_ICON_IDX.get(s[2]) : undefined;
@@ -2477,20 +2494,26 @@
     "Hint 5",
   ];
   // skills compráveis: com custo, sem as negativas (×)
-  const SKILL_LIST = Object.entries(SKILLS)
-    .map(([id, x]) => [+id, x])
-    .filter(
-      ([id, x]) =>
-        (x[3] > 0 && !/×$/.test(x[0]) && id < 1000000) ||
-        // evoluções de cenário (4xxxxx): valem para qualquer Uma
-        (x[1] === 6 && id >= 400000 && id < 500000),
-    );
-  // única de cada versão: nome da skill (rarity 3–5) → id
-  const UNIQUE_ID = new Map(
+  const SKILL_LIST = [];
+  const UNIQUE_ID = new Map();
+  /** Lista de skills compráveis e a única de cada versão (quando skillnames.js chega). */
+  function indexSkills() {
+    SKILL_LIST.length = 0;
+    UNIQUE_ID.clear();
+    for (const [id, x] of Object.entries(SKILLS)) {
+      if (x[1] >= 3 && x[1] <= 5 && +id < 900000) UNIQUE_ID.set(x[0], +id);
+    }
+    SKILL_LIST.push(...SKILL_LIST_OF());
+  }
+  const SKILL_LIST_OF = () =>
     Object.entries(SKILLS)
-      .filter(([id, x]) => x[1] >= 3 && x[1] <= 5 && +id < 900000)
-      .map(([id, x]) => [x[0], +id]),
-  );
+      .map(([id, x]) => [+id, x])
+      .filter(
+        ([id, x]) =>
+          (x[3] > 0 && !/×$/.test(x[0]) && id < 1000000) ||
+          // evoluções de cenário (4xxxxx): valem para qualquer Uma
+          (x[1] === 6 && id >= 400000 && id < 500000),
+      );
   function newPlan(t) {
     const card = CARD_OF_NAME.get(t.n);
     const base =
@@ -3340,7 +3363,7 @@
     return s ? Math.floor(s[2] / 10) : 0;
   };
   async function openSkillPicker(t, api) {
-    await loadSkillInfo();
+    await Promise.all([loadSkillInfo(), loadSkillNames()]);
     let dlg = $("#skpick");
     if (!dlg) {
       dlg = document.createElement("dialog");
@@ -5685,6 +5708,14 @@
     // o aviso fica vazio até a pessoa mudar algo (aí mostra "Saving…/Saved")
     status("");
   route();
+  // nomes das skills chegam logo depois; as telas que mostram skills se redesenham
+  loadSkillNames().then(() => {
+    if (
+      /^#(uma|opt|vet|race|sim|lab)/.test(location.hash) &&
+      !$("#picker").open
+    )
+      route();
+  });
 
   // PWA: permite instalar e abrir sem internet (só em http/https)
   if ("serviceWorker" in navigator && location.protocol.startsWith("http"))
