@@ -179,8 +179,8 @@ export function skill(id: string) {
 const TIMED = new Set([21, 22, 27, 28, 31]);
 const isTimed = (id: string) =>
   (SKILL_DATA[id]?.alternatives || []).some((a: any) => a.baseDuration > 0 && a.effects.some((e: any) => TIMED.has(e.type)));
-// troca de faixa (27, 28): o motor não simula, então o fim vem da duração da skill
-const LANE = new Set([27, 28]);
+// troca de faixa (28): o motor não simula, então o fim vem da duração da skill
+const LANE = new Set([28]);
 /** Duração em segundos dos efeitos que o motor não encerra sozinho (só troca de faixa); 0 se não houver. */
 const laneDuration = (id: string, d: number) => {
   const alts = SKILL_DATA[id]?.alternatives || [];

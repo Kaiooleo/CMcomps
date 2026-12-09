@@ -271,9 +271,13 @@ function skillKind(id) {
     else if (e.type === 31)
       cost.push(`${+(e.modifier / 10000).toFixed(2)} accel`);
   }
-  return { passive, tick: !timed, cost: [...new Set(cost)].join(" · ") };
+  // só troca de faixa (28) ou posição (35): não muda a curva de velocidade
+  const lane =
+    own.length > 0 && own.every((e) => e.type === 28 || e.type === 35);
+  return { passive, lane, tick: !timed, cost: [...new Set(cost)].join(" · ") };
 }
 let raceView = "typical"; // corrida mostrada no gráfico
+let raceDiff = true; // compare: no gráfico, só as skills que mudam entre as builds
 const fmtTime = (s, dec = 1) =>
   `${Math.floor(s / 60)}:${(s % 60).toFixed(dec).padStart(3 + dec, "0")}`;
 let raceT = null; // Uma da aba Race aberta
@@ -460,6 +464,31 @@ function raceTabHtml(t) {
   const g1 = skillGroup(r, ids, inp.debuffs);
   const g2 =
     o && oInp ? skillGroup(o, oInp.skills.map(Number), oInp.debuffs) : null;
+  // no gráfico: só o que ativou nesta corrida e muda a curva (troca de faixa fica na tabela);
+  // comparando, as skills iguais nas duas builds (mesmo lugar) podem sair
+  const near = (p, q) =>
+    Math.abs(p.a - q.a) < cm.m * 0.01 && Math.abs(p.z - q.z) < cm.m * 0.01;
+  const keep = (k, other) =>
+    !k.idle &&
+    !skillKind(k.id).lane &&
+    !(
+      raceDiff &&
+      other &&
+      other.some((q) => q.id === k.id && !q.idle && near(k, q))
+    );
+  if (g2) {
+    const a1 = g1.items,
+      a2 = g2.items;
+    g1.items = a1.filter((k) => keep(k, a2));
+    g2.items = a2.filter((k) => keep(k, a1));
+    if (raceDiff) {
+      const p1 = g1.passives.map((k) => k.id),
+        p2 = g2.passives.map((k) => k.id);
+      g1.passives = g1.passives.filter((k) => !p2.includes(k.id));
+      g2.passives = g2.passives.filter((k) => !p1.includes(k.id));
+    }
+  } else g1.items = g1.items.filter((k) => keep(k, null));
+  g1.deb = g1.deb.filter((k) => !k.idle);
   const chartGroups = [
     {
       label: g2 ? "This build" : "",
@@ -540,7 +569,7 @@ function raceTabHtml(t) {
   const vr = view(r);
   // pista e condições logo acima do gráfico (como o título do Umalator)
   const gr = (!cm.sim && raceGround) || cm.gr;
-  const tl = `<div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, gr, `Mood ${L.MOODS[hpMood][0]}`].filter(Boolean).join(" · "))}</span><span class="muted">${esc(t.st || "Pace Chaser")}</span><span class="rchead"><label>Race <select data-rview>${[
+  const tl = `<div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, gr, `Mood ${L.MOODS[hpMood][0]}`].filter(Boolean).join(" · "))}</span><span class="muted">${esc(t.st || "Pace Chaser")}</span><span class="rchead">${o ? `<label class="rdiff"><input type="checkbox" data-rdiff ${raceDiff ? "checked" : ""}> Only differences</label>` : ""}<label>Race <select data-rview>${[
     ["typical", "Typical"],
     ["best", "Best"],
     ["worst", "Worst"],
@@ -565,6 +594,7 @@ function raceTabHtml(t) {
       ],
       hpMarks,
       groups: chartGroups,
+      inline: true,
     },
   )}
     <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""}</div>

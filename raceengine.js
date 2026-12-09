@@ -150,8 +150,8 @@ function skill(id) {
 // efeitos que duram um tempo (velocidade, aceleração, troca de faixa); os outros são instantâneos
 const TIMED = new Set([21, 22, 27, 28, 31]);
 const isTimed = (id) => (SKILL_DATA[id]?.alternatives || []).some((a) => a.baseDuration > 0 && a.effects.some((e) => TIMED.has(e.type)));
-// troca de faixa (27, 28): o motor não simula, então o fim vem da duração da skill
-const LANE = new Set([27, 28]);
+// troca de faixa (28): o motor não simula, então o fim vem da duração da skill
+const LANE = new Set([28]);
 /** Duração em segundos dos efeitos que o motor não encerra sozinho (só troca de faixa); 0 se não houver. */
 const laneDuration = (id, d) => {
     const alts = SKILL_DATA[id]?.alternatives || [];

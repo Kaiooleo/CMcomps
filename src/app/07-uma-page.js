@@ -484,6 +484,7 @@ function bindRaceEvents(card, t, persist) {
       persist();
     } else if (el.matches("[data-cmp]")) raceCmp = el.value;
     else if (el.matches("[data-rview]")) raceView = el.value;
+    else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
     else if (el.matches("[data-cst]") && raceCopy)
       raceCopy.st[+el.dataset.cst] = Math.max(
         1,

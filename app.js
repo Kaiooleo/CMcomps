@@ -2419,6 +2419,7 @@
         persist();
       } else if (el.matches("[data-cmp]")) raceCmp = el.value;
       else if (el.matches("[data-rview]")) raceView = el.value;
+      else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
       else if (el.matches("[data-cst]") && raceCopy)
         raceCopy.st[+el.dataset.cst] = Math.max(
           1,
@@ -2727,6 +2728,40 @@
         ? `<div class="cc-row cc-skills" style="height:${lanes.length * 22}px">${html}</div>`
         : "";
     };
+    // Umalator: caixinhas dentro do gráfico, logo abaixo das faixas da pista, todas as builds
+    // juntas (cor = build). A caixa vai do início ao fim; o nome é cortado com "…".
+    const strip = (list) => {
+      const lanes = [];
+      const minW = (40 / CW) * 100;
+      const html = list
+        .slice()
+        .sort((a, b) => a.a - b.a)
+        .map((k) => {
+          const x = P(k.a);
+          const w = Math.min(100 - x, Math.max(minW, P(k.z) - x));
+          const x0 = Math.min(x, 100 - w);
+          let lane = lanes.findIndex((end) => x0 >= end);
+          if (lane < 0) lane = lanes.length;
+          lanes[lane] = x0 + w + 0.2;
+          const when =
+            Math.round(k.z) > Math.round(k.a)
+              ? `${Math.round(k.a)}–${Math.round(k.z)}m`
+              : `${Math.round(k.a)}m`;
+          return `<button type="button" class="cc-box ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 17}px;width:${w.toFixed(2)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}">${esc(k.name)}</button>`;
+        })
+        .join("");
+      return html
+        ? `<div class="cc-row cc-strip" style="height:${lanes.length * 17}px">${html}</div>`
+        : "";
+    };
+    const inline = !!opt.inline;
+    const inl = inline
+      ? strip(
+          (opt.groups || []).flatMap((g) =>
+            g.items.map((k) => ({ ...k, cls: g.cls || k.cls })),
+          ),
+        )
+      : "";
     // grupos de skills, um por build (cada um numa cor só, a mesma da linha de velocidade)
     const groups = (
       opt.groups || [
@@ -2737,7 +2772,9 @@
       ]
     )
       .map((g) => {
-        const rows = pack(g.items.map((k) => ({ ...k, cls: g.cls || k.cls })));
+        const rows = inline
+          ? ""
+          : pack(g.items.map((k) => ({ ...k, cls: g.cls || k.cls })));
         const pas = (g.passives || [])
           .map(
             (k) =>
@@ -2783,6 +2820,7 @@
         ${inside ? `<div class="cc-bands">${bands}</div>` : ""}
       </div>
       ${inside ? "" : bands}
+      ${inl}
       <div class="cc-row cc-secs">${secs}</div>
       ${groups}
       <div class="cc-row cc-x">${ticks.join("")}</div>
@@ -2893,7 +2931,8 @@
     // da tabela ou do "Always on": a barra da mesma skill nesta build
     const bar = btn.dataset.a
       ? btn
-      : cc.querySelector(`.cc-grp .cc-sk[data-skid="${btn.dataset.skid}"]`) ||
+      : cc.querySelector(`.cc-box[data-skid="${btn.dataset.skid}"]`) ||
+        cc.querySelector(`.cc-grp .cc-sk[data-skid="${btn.dataset.skid}"]`) ||
         cc.querySelector(`.cc-grp [data-skid="${btn.dataset.skid}"][data-a]`);
     if (!bar) {
       hl.hidden = true;
@@ -2901,8 +2940,8 @@
     }
     const a = +bar.dataset.a,
       z = Math.max(+bar.dataset.z, a);
-    const g = bar.closest(".cc-grp");
-    hl.className = `cc-hl ${g ? [...g.classList].filter((c) => /^b[12d]$/.test(c)).join(" ") : ""}`;
+    const g = bar.closest(".cc-grp") || bar;
+    hl.className = `cc-hl ${[...g.classList].filter((c) => /^b[12d]$/.test(c)).join(" ")}`;
     hl.style.left = `${(a / d) * 100}%`;
     hl.style.width = z > a ? `${((z - a) / d) * 100}%` : "0";
     hl.querySelector("b").textContent =
@@ -3223,9 +3262,18 @@
       else if (e.type === 31)
         cost.push(`${+(e.modifier / 10000).toFixed(2)} accel`);
     }
-    return { passive, tick: !timed, cost: [...new Set(cost)].join(" · ") };
+    // só troca de faixa (28) ou posição (35): não muda a curva de velocidade
+    const lane =
+      own.length > 0 && own.every((e) => e.type === 28 || e.type === 35);
+    return {
+      passive,
+      lane,
+      tick: !timed,
+      cost: [...new Set(cost)].join(" · "),
+    };
   }
   let raceView = "typical"; // corrida mostrada no gráfico
+  let raceDiff = true; // compare: no gráfico, só as skills que mudam entre as builds
   const fmtTime = (s, dec = 1) =>
     `${Math.floor(s / 60)}:${(s % 60).toFixed(dec).padStart(3 + dec, "0")}`;
   let raceT = null; // Uma da aba Race aberta
@@ -3412,6 +3460,31 @@
     const g1 = skillGroup(r, ids, inp.debuffs);
     const g2 =
       o && oInp ? skillGroup(o, oInp.skills.map(Number), oInp.debuffs) : null;
+    // no gráfico: só o que ativou nesta corrida e muda a curva (troca de faixa fica na tabela);
+    // comparando, as skills iguais nas duas builds (mesmo lugar) podem sair
+    const near = (p, q) =>
+      Math.abs(p.a - q.a) < cm.m * 0.01 && Math.abs(p.z - q.z) < cm.m * 0.01;
+    const keep = (k, other) =>
+      !k.idle &&
+      !skillKind(k.id).lane &&
+      !(
+        raceDiff &&
+        other &&
+        other.some((q) => q.id === k.id && !q.idle && near(k, q))
+      );
+    if (g2) {
+      const a1 = g1.items,
+        a2 = g2.items;
+      g1.items = a1.filter((k) => keep(k, a2));
+      g2.items = a2.filter((k) => keep(k, a1));
+      if (raceDiff) {
+        const p1 = g1.passives.map((k) => k.id),
+          p2 = g2.passives.map((k) => k.id);
+        g1.passives = g1.passives.filter((k) => !p2.includes(k.id));
+        g2.passives = g2.passives.filter((k) => !p1.includes(k.id));
+      }
+    } else g1.items = g1.items.filter((k) => keep(k, null));
+    g1.deb = g1.deb.filter((k) => !k.idle);
     const chartGroups = [
       {
         label: g2 ? "This build" : "",
@@ -3492,7 +3565,7 @@
     const vr = view(r);
     // pista e condições logo acima do gráfico (como o título do Umalator)
     const gr = (!cm.sim && raceGround) || cm.gr;
-    const tl = `<div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, gr, `Mood ${L.MOODS[hpMood][0]}`].filter(Boolean).join(" · "))}</span><span class="muted">${esc(t.st || "Pace Chaser")}</span><span class="rchead"><label>Race <select data-rview>${[
+    const tl = `<div class="rctitle"><b>${esc(cm.tr || "")} ${cm.m}m</b><span>${esc([cm.su, distOf(cm), cm.dir].filter(Boolean).join(" · "))}</span><span class="muted">${esc([cm.se, cm.we, gr, `Mood ${L.MOODS[hpMood][0]}`].filter(Boolean).join(" · "))}</span><span class="muted">${esc(t.st || "Pace Chaser")}</span><span class="rchead">${o ? `<label class="rdiff"><input type="checkbox" data-rdiff ${raceDiff ? "checked" : ""}> Only differences</label>` : ""}<label>Race <select data-rview>${[
       ["typical", "Typical"],
       ["best", "Best"],
       ["worst", "Worst"],
@@ -3517,6 +3590,7 @@
         ],
         hpMarks,
         groups: chartGroups,
+        inline: true,
       },
     )}
       <div class="tleg"><span class="lg v1"></span>This build${o ? ' <span class="lg v2"></span>Compared' : ""}</div>

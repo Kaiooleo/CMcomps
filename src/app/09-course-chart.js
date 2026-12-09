@@ -158,6 +158,40 @@ function courseChartHtml(cm, cd, opt = {}) {
       ? `<div class="cc-row cc-skills" style="height:${lanes.length * 22}px">${html}</div>`
       : "";
   };
+  // Umalator: caixinhas dentro do gráfico, logo abaixo das faixas da pista, todas as builds
+  // juntas (cor = build). A caixa vai do início ao fim; o nome é cortado com "…".
+  const strip = (list) => {
+    const lanes = [];
+    const minW = (40 / CW) * 100;
+    const html = list
+      .slice()
+      .sort((a, b) => a.a - b.a)
+      .map((k) => {
+        const x = P(k.a);
+        const w = Math.min(100 - x, Math.max(minW, P(k.z) - x));
+        const x0 = Math.min(x, 100 - w);
+        let lane = lanes.findIndex((end) => x0 >= end);
+        if (lane < 0) lane = lanes.length;
+        lanes[lane] = x0 + w + 0.2;
+        const when =
+          Math.round(k.z) > Math.round(k.a)
+            ? `${Math.round(k.a)}–${Math.round(k.z)}m`
+            : `${Math.round(k.a)}m`;
+        return `<button type="button" class="cc-box ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 17}px;width:${w.toFixed(2)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}">${esc(k.name)}</button>`;
+      })
+      .join("");
+    return html
+      ? `<div class="cc-row cc-strip" style="height:${lanes.length * 17}px">${html}</div>`
+      : "";
+  };
+  const inline = !!opt.inline;
+  const inl = inline
+    ? strip(
+        (opt.groups || []).flatMap((g) =>
+          g.items.map((k) => ({ ...k, cls: g.cls || k.cls })),
+        ),
+      )
+    : "";
   // grupos de skills, um por build (cada um numa cor só, a mesma da linha de velocidade)
   const groups = (
     opt.groups || [
@@ -168,7 +202,9 @@ function courseChartHtml(cm, cd, opt = {}) {
     ]
   )
     .map((g) => {
-      const rows = pack(g.items.map((k) => ({ ...k, cls: g.cls || k.cls })));
+      const rows = inline
+        ? ""
+        : pack(g.items.map((k) => ({ ...k, cls: g.cls || k.cls })));
       const pas = (g.passives || [])
         .map(
           (k) =>
@@ -212,6 +248,7 @@ function courseChartHtml(cm, cd, opt = {}) {
       ${inside ? `<div class="cc-bands">${bands}</div>` : ""}
     </div>
     ${inside ? "" : bands}
+    ${inl}
     <div class="cc-row cc-secs">${secs}</div>
     ${groups}
     <div class="cc-row cc-x">${ticks.join("")}</div>
@@ -322,7 +359,8 @@ function ccHighlight(cc, btn) {
   // da tabela ou do "Always on": a barra da mesma skill nesta build
   const bar = btn.dataset.a
     ? btn
-    : cc.querySelector(`.cc-grp .cc-sk[data-skid="${btn.dataset.skid}"]`) ||
+    : cc.querySelector(`.cc-box[data-skid="${btn.dataset.skid}"]`) ||
+      cc.querySelector(`.cc-grp .cc-sk[data-skid="${btn.dataset.skid}"]`) ||
       cc.querySelector(`.cc-grp [data-skid="${btn.dataset.skid}"][data-a]`);
   if (!bar) {
     hl.hidden = true;
@@ -330,8 +368,8 @@ function ccHighlight(cc, btn) {
   }
   const a = +bar.dataset.a,
     z = Math.max(+bar.dataset.z, a);
-  const g = bar.closest(".cc-grp");
-  hl.className = `cc-hl ${g ? [...g.classList].filter((c) => /^b[12d]$/.test(c)).join(" ") : ""}`;
+  const g = bar.closest(".cc-grp") || bar;
+  hl.className = `cc-hl ${[...g.classList].filter((c) => /^b[12d]$/.test(c)).join(" ")}`;
   hl.style.left = `${(a / d) * 100}%`;
   hl.style.width = z > a ? `${((z - a) / d) * 100}%` : "0";
   hl.querySelector("b").textContent =

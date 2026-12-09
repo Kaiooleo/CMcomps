@@ -5968,3 +5968,49 @@ button.cc-sk {
 .lg.vd {
   background: #8a3f9e;
 }
+/* skills dentro do gráfico (como no Umalator): caixinhas na cor da build */
+.cc-strip {
+  margin-top: 2px;
+}
+.cc-box {
+  position: absolute;
+  height: 15px;
+  padding: 0 3px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: #2f6fd6;
+  color: #fff;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cc-box.b2 {
+  background: #d64545;
+}
+.cc-box.bd {
+  background: #8a3f9e;
+}
+.cc-box.neg {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    rgb(0 0 0 / 0.22) 5px 10px
+  );
+}
+.cc-box.hl-on,
+.cc-box:hover {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+  z-index: 1;
+}
+.rdiff {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
