@@ -6028,7 +6028,7 @@ button.cc-sk {
 /* card da Uma: pais à esquerda, deck à direita (como antes), mais enxuto */
 .pdgrid:not([hidden]) {
   display: grid;
-  grid-template-columns: minmax(0, 340px) minmax(0, 560px);
+  grid-template-columns: minmax(0, 360px) minmax(0, 420px);
   justify-content: space-between;
   gap: 24px;
   align-items: start;
@@ -6038,8 +6038,8 @@ button.cc-sk {
   padding-top: 4px;
 }
 .pdgrid .deck {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 .pdgrid .affin,
 .pdgrid > div > :last-child:not(.tree) {
