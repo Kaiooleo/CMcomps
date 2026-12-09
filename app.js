@@ -2596,14 +2596,16 @@
     const hMin = Math.min(...hs),
       hMax = Math.max(...hs, hMin + 4);
     const CH = 100;
+    // com corrida: subidas, retas/curvas e fases ficam dentro do gráfico, embaixo (como no
+    // Umalator); velocidade, HP e relevo usam a parte de cima (até LT)
+    const inside = !!(opt.speed && opt.speed.length);
+    const LT = inside ? 70 : CH;
     const ey = (v) =>
-      (CH - 6 - ((v - hMin) / (hMax - hMin)) * (opt.speed ? 22 : 70)).toFixed(
-        1,
-      );
+      (LT - 2 - ((v - hMin) / (hMax - hMin)) * (inside ? 16 : 70)).toFixed(1);
     const elevPath =
-      `M0,${CH} ` +
+      `M0,${LT} ` +
       elev.map(([m, v]) => `L${X(m)},${ey(v)}`).join(" ") +
-      ` L100,${CH} Z`;
+      ` L100,${LT} Z`;
     // eixo da velocidade: só a faixa usada na corrida (fora a largada), para os
     // efeitos das skills aparecerem na linha
     const vs = (opt.speed || []).flatMap((x) =>
@@ -2614,7 +2616,7 @@
     const vy = (v) =>
       Math.min(
         CH + 2,
-        Math.max(-2, CH - ((v - VMIN) / (VMAX - VMIN)) * CH),
+        Math.max(-2, LT - ((v - VMIN) / (VMAX - VMIN)) * (LT - 3)),
       ).toFixed(1);
     const lines = (opt.speed || [])
       .map(
@@ -2624,7 +2626,7 @@
       .join("");
     // HP no mesmo gráfico da velocidade (eixo da direita, em % do HP máximo), tracejado;
     // marca da conta do spurt no início da fase final e onde o HP zera
-    const hy = (f) => (CH - Math.max(0, Math.min(1, f)) * (CH - 4)).toFixed(1);
+    const hy = (f) => (LT - Math.max(0, Math.min(1, f)) * (LT - 4)).toFixed(1);
     const hpLines = (opt.hp || [])
       .map(
         (x) =>
@@ -2653,10 +2655,7 @@
       { length: Math.floor((VMAX - VMIN) / yStep) + 1 },
       (_, i) => VMIN + i * yStep,
     )
-      .map(
-        (v) =>
-          `<span style="top:${((1 - (v - VMIN) / (VMAX - VMIN)) * 100).toFixed(1)}%">${v}</span>`,
-      )
+      .map((v) => `<span style="top:${vy(v)}%">${v}</span>`)
       .join("");
     const slopes = cd[7]
       .map(
@@ -2750,6 +2749,9 @@
       })
       .join("");
 
+    const bands = `<div class="cc-row cc-band">${slopes}</div>
+      <div class="cc-row cc-band">${segs}</div>
+      <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>`;
     const step = d > 2600 ? 400 : 200;
     const ticks = [];
     for (let m = 0; m <= d; m += step)
@@ -2765,7 +2767,7 @@
         p: x.pts.map(([m, v], j) => [m, v, h && h.pts[j] ? h.pts[j][1] : null]),
       };
     });
-    return `<div class="cc ${hasV ? "" : "cc-plain"}" data-d="${d}" ${series.length ? `data-series='${esc(JSON.stringify(series))}'` : ""}>
+    return `<div class="cc ${hasV ? "cc-race" : "cc-plain"}" data-d="${d}" ${series.length ? `data-series='${esc(JSON.stringify(series))}'` : ""}>
       <i class="cc-cur" hidden></i><div class="cc-tip" hidden></div>
       <div class="cc-row cc-top">
         ${hasV ? `<div class="cc-y">${yTicks}</div>` : '<span class="cc-lab">Elev.</span>'}
@@ -2776,10 +2778,9 @@
           ${lines}
         </svg>
         ${opt.hp ? hpNotes : ""}
+        ${inside ? `<div class="cc-bands">${bands}</div>` : ""}
       </div>
-      <div class="cc-row cc-band">${slopes}</div>
-      <div class="cc-row cc-band">${segs}</div>
-      <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>
+      ${inside ? "" : bands}
       <div class="cc-row cc-secs">${secs}</div>
       ${groups}
       <div class="cc-row cc-x">${ticks.join("")}</div>
@@ -3370,30 +3371,45 @@
     ];
     // tabela das skills: quanto cada uma vale (corpos), quanto ativa e onde
     const gains = gainsOf(inp, redraw);
-    const rows = ids
-      .filter((id) => r.skills[id])
-      .map((id) => [id, r.skills[id], gains[String(id)]])
-      .sort(
-        (a, b) =>
-          (b[2] ? b[2].mean : -1) - (a[2] ? a[2].mean : -1) ||
-          b[1].rate - a[1].rate,
+    // comparando: as skills que só a outra build tem também entram (sem ganho calculado)
+    const oIds = o && oInp ? oInp.skills.map(Number) : [];
+    const pct = (x) => `${Math.round(x.rate * 100)}%`;
+    const cmpCell = (id) =>
+      o
+        ? `<td class="num rcmpc">${o.skills[id] ? pct(o.skills[id]) : '<span class="muted">—</span>'}</td>`
+        : "";
+    const onlyO = oIds
+      .filter((id) => !ids.includes(id) && o.skills[id])
+      .map(
+        (id) =>
+          `<tr class="only2"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td>${cmpCell(id)}</tr>`,
       )
-      .map(([id, st, g]) => {
-        // não ativou nenhuma vez: não muda nada (o resto é ruído das corridas sorteadas)
-        if (!st.rate) g = g && { mean: 0 };
-        const cost = skillKind(id).cost;
-        const where = st.rate
-          ? `${Math.round(st.at)}m${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
-          : "never";
-        const gv =
-          g === undefined
-            ? '<span class="muted">…</span>'
-            : g
-              ? `<b class="${g.mean > 0.005 ? "ok" : ""}">${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b>`
-              : "–";
-        return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button>${cost ? ` <small class="skcost" title="Cost for this Uma">${esc(cost)}</small>` : ""}</td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td></tr>`;
-      })
       .join("");
+    const rows =
+      ids
+        .filter((id) => r.skills[id])
+        .map((id) => [id, r.skills[id], gains[String(id)]])
+        .sort(
+          (a, b) =>
+            (b[2] ? b[2].mean : -1) - (a[2] ? a[2].mean : -1) ||
+            b[1].rate - a[1].rate,
+        )
+        .map(([id, st, g]) => {
+          // não ativou nenhuma vez: não muda nada (o resto é ruído das corridas sorteadas)
+          if (!st.rate) g = g && { mean: 0 };
+          const cost = skillKind(id).cost;
+          const where = st.rate
+            ? `${Math.round(st.at)}m${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
+            : "never";
+          const gv =
+            g === undefined
+              ? '<span class="muted">…</span>'
+              : g
+                ? `<b class="${g.mean > 0.005 ? "ok" : ""}">${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b>`
+                : "–";
+          return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button>${cost ? ` <small class="skcost" title="Cost for this Uma">${esc(cost)}</small>` : ""}</td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td>${cmpCell(id)}</tr>`;
+        })
+        .join("") + onlyO;
     const skOpen = foldOpen("race-skills");
     const gainSum = Object.entries(gains).reduce(
       (a, [id, g]) => a + (g && r.skills[id] && r.skills[id].rate ? g.mean : 0),
@@ -3405,7 +3421,7 @@
           "Skills",
           `${ids.length} skills${Object.keys(gains).length ? ` · ${gainSum >= 0 ? "+" : ""}${gainSum.toFixed(2)} lengths` : ""}`,
           skOpen,
-        )}<div class="foldb"><table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th></tr></thead><tbody>${rows}</tbody></table></div></div>`
+        )}<div class="foldb"><table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th>${o ? '<th class="rcmpc"><span class="lg v2"></span>Compared</th>' : ""}</tr></thead><tbody>${rows}</tbody></table></div></div>`
       : "";
     const vr = view(r);
     // pista e condições logo acima do gráfico (como o título do Umalator)

@@ -27,12 +27,16 @@ function courseChartHtml(cm, cd, opt = {}) {
   const hMin = Math.min(...hs),
     hMax = Math.max(...hs, hMin + 4);
   const CH = 100;
+  // com corrida: subidas, retas/curvas e fases ficam dentro do gráfico, embaixo (como no
+  // Umalator); velocidade, HP e relevo usam a parte de cima (até LT)
+  const inside = !!(opt.speed && opt.speed.length);
+  const LT = inside ? 70 : CH;
   const ey = (v) =>
-    (CH - 6 - ((v - hMin) / (hMax - hMin)) * (opt.speed ? 22 : 70)).toFixed(1);
+    (LT - 2 - ((v - hMin) / (hMax - hMin)) * (inside ? 16 : 70)).toFixed(1);
   const elevPath =
-    `M0,${CH} ` +
+    `M0,${LT} ` +
     elev.map(([m, v]) => `L${X(m)},${ey(v)}`).join(" ") +
-    ` L100,${CH} Z`;
+    ` L100,${LT} Z`;
   // eixo da velocidade: só a faixa usada na corrida (fora a largada), para os
   // efeitos das skills aparecerem na linha
   const vs = (opt.speed || []).flatMap((x) =>
@@ -43,7 +47,7 @@ function courseChartHtml(cm, cd, opt = {}) {
   const vy = (v) =>
     Math.min(
       CH + 2,
-      Math.max(-2, CH - ((v - VMIN) / (VMAX - VMIN)) * CH),
+      Math.max(-2, LT - ((v - VMIN) / (VMAX - VMIN)) * (LT - 3)),
     ).toFixed(1);
   const lines = (opt.speed || [])
     .map(
@@ -53,7 +57,7 @@ function courseChartHtml(cm, cd, opt = {}) {
     .join("");
   // HP no mesmo gráfico da velocidade (eixo da direita, em % do HP máximo), tracejado;
   // marca da conta do spurt no início da fase final e onde o HP zera
-  const hy = (f) => (CH - Math.max(0, Math.min(1, f)) * (CH - 4)).toFixed(1);
+  const hy = (f) => (LT - Math.max(0, Math.min(1, f)) * (LT - 4)).toFixed(1);
   const hpLines = (opt.hp || [])
     .map(
       (x) =>
@@ -82,10 +86,7 @@ function courseChartHtml(cm, cd, opt = {}) {
     { length: Math.floor((VMAX - VMIN) / yStep) + 1 },
     (_, i) => VMIN + i * yStep,
   )
-    .map(
-      (v) =>
-        `<span style="top:${((1 - (v - VMIN) / (VMAX - VMIN)) * 100).toFixed(1)}%">${v}</span>`,
-    )
+    .map((v) => `<span style="top:${vy(v)}%">${v}</span>`)
     .join("");
   const slopes = cd[7]
     .map(
@@ -179,6 +180,9 @@ function courseChartHtml(cm, cd, opt = {}) {
     })
     .join("");
 
+  const bands = `<div class="cc-row cc-band">${slopes}</div>
+    <div class="cc-row cc-band">${segs}</div>
+    <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>`;
   const step = d > 2600 ? 400 : 200;
   const ticks = [];
   for (let m = 0; m <= d; m += step)
@@ -192,7 +196,7 @@ function courseChartHtml(cm, cd, opt = {}) {
       p: x.pts.map(([m, v], j) => [m, v, h && h.pts[j] ? h.pts[j][1] : null]),
     };
   });
-  return `<div class="cc ${hasV ? "" : "cc-plain"}" data-d="${d}" ${series.length ? `data-series='${esc(JSON.stringify(series))}'` : ""}>
+  return `<div class="cc ${hasV ? "cc-race" : "cc-plain"}" data-d="${d}" ${series.length ? `data-series='${esc(JSON.stringify(series))}'` : ""}>
     <i class="cc-cur" hidden></i><div class="cc-tip" hidden></div>
     <div class="cc-row cc-top">
       ${hasV ? `<div class="cc-y">${yTicks}</div>` : '<span class="cc-lab">Elev.</span>'}
@@ -203,10 +207,9 @@ function courseChartHtml(cm, cd, opt = {}) {
         ${lines}
       </svg>
       ${opt.hp ? hpNotes : ""}
+      ${inside ? `<div class="cc-bands">${bands}</div>` : ""}
     </div>
-    <div class="cc-row cc-band">${slopes}</div>
-    <div class="cc-row cc-band">${segs}</div>
-    <div class="cc-row cc-band">${ph}<span class="cc-pk" style="left:${X((5 * d) / 12)}%" title="Position keep ends"></span></div>
+    ${inside ? "" : bands}
     <div class="cc-row cc-secs">${secs}</div>
     ${groups}
     <div class="cc-row cc-x">${ticks.join("")}</div>

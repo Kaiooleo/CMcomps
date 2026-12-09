@@ -5827,3 +5827,57 @@ button.cc-sk {
 .rctitle + .cc {
   margin-top: 6px;
 }
+/* corrida: faixas da pista dentro do gráfico, atrás das linhas (como no Umalator) */
+.cc.cc-race .cc-top {
+  height: 260px;
+}
+.cc-race .cc-top svg {
+  position: relative;
+  z-index: 1;
+}
+.cc-bands {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  gap: 2px;
+  height: 28%;
+  grid-auto-rows: 1fr;
+}
+.cc-bands .cc-band {
+  height: auto;
+  border-radius: 0;
+  background: none;
+}
+.cc-bands .cc-band > span {
+  border-radius: 0;
+  opacity: 0.75;
+}
+.cc-race .cc-y,
+.cc-race .cc-y2 {
+  z-index: 2;
+}
+.cc:has(.cc-h2) .cc-h1 {
+  stroke: #2f6fd6;
+}
+.cc-bands .cc-band > span {
+  opacity: 0.9;
+}
+.rsktab .rcmpc {
+  padding-left: 12px;
+  color: #e07070;
+}
+.rsktab th.rcmpc .lg {
+  display: inline-block;
+  width: 10px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 2px;
+}
+.rsktab tr.only2 .skill {
+  opacity: 0.7;
+}
+.rsktab th.rcmpc {
+  white-space: nowrap;
+}

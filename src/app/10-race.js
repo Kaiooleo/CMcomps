@@ -485,30 +485,45 @@ function raceTabHtml(t) {
   ];
   // tabela das skills: quanto cada uma vale (corpos), quanto ativa e onde
   const gains = gainsOf(inp, redraw);
-  const rows = ids
-    .filter((id) => r.skills[id])
-    .map((id) => [id, r.skills[id], gains[String(id)]])
-    .sort(
-      (a, b) =>
-        (b[2] ? b[2].mean : -1) - (a[2] ? a[2].mean : -1) ||
-        b[1].rate - a[1].rate,
+  // comparando: as skills que só a outra build tem também entram (sem ganho calculado)
+  const oIds = o && oInp ? oInp.skills.map(Number) : [];
+  const pct = (x) => `${Math.round(x.rate * 100)}%`;
+  const cmpCell = (id) =>
+    o
+      ? `<td class="num rcmpc">${o.skills[id] ? pct(o.skills[id]) : '<span class="muted">—</span>'}</td>`
+      : "";
+  const onlyO = oIds
+    .filter((id) => !ids.includes(id) && o.skills[id])
+    .map(
+      (id) =>
+        `<tr class="only2"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td>${cmpCell(id)}</tr>`,
     )
-    .map(([id, st, g]) => {
-      // não ativou nenhuma vez: não muda nada (o resto é ruído das corridas sorteadas)
-      if (!st.rate) g = g && { mean: 0 };
-      const cost = skillKind(id).cost;
-      const where = st.rate
-        ? `${Math.round(st.at)}m${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
-        : "never";
-      const gv =
-        g === undefined
-          ? '<span class="muted">…</span>'
-          : g
-            ? `<b class="${g.mean > 0.005 ? "ok" : ""}">${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b>`
-            : "–";
-      return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button>${cost ? ` <small class="skcost" title="Cost for this Uma">${esc(cost)}</small>` : ""}</td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td></tr>`;
-    })
     .join("");
+  const rows =
+    ids
+      .filter((id) => r.skills[id])
+      .map((id) => [id, r.skills[id], gains[String(id)]])
+      .sort(
+        (a, b) =>
+          (b[2] ? b[2].mean : -1) - (a[2] ? a[2].mean : -1) ||
+          b[1].rate - a[1].rate,
+      )
+      .map(([id, st, g]) => {
+        // não ativou nenhuma vez: não muda nada (o resto é ruído das corridas sorteadas)
+        if (!st.rate) g = g && { mean: 0 };
+        const cost = skillKind(id).cost;
+        const where = st.rate
+          ? `${Math.round(st.at)}m${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
+          : "never";
+        const gv =
+          g === undefined
+            ? '<span class="muted">…</span>'
+            : g
+              ? `<b class="${g.mean > 0.005 ? "ok" : ""}">${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b>`
+              : "–";
+        return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button>${cost ? ` <small class="skcost" title="Cost for this Uma">${esc(cost)}</small>` : ""}</td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td>${cmpCell(id)}</tr>`;
+      })
+      .join("") + onlyO;
   const skOpen = foldOpen("race-skills");
   const gainSum = Object.entries(gains).reduce(
     (a, [id, g]) => a + (g && r.skills[id] && r.skills[id].rate ? g.mean : 0),
@@ -520,7 +535,7 @@ function raceTabHtml(t) {
         "Skills",
         `${ids.length} skills${Object.keys(gains).length ? ` · ${gainSum >= 0 ? "+" : ""}${gainSum.toFixed(2)} lengths` : ""}`,
         skOpen,
-      )}<div class="foldb"><table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th></tr></thead><tbody>${rows}</tbody></table></div></div>`
+      )}<div class="foldb"><table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th>${o ? '<th class="rcmpc"><span class="lg v2"></span>Compared</th>' : ""}</tr></thead><tbody>${rows}</tbody></table></div></div>`
     : "";
   const vr = view(r);
   // pista e condições logo acima do gráfico (como o título do Umalator)
