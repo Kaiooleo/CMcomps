@@ -4750,6 +4750,7 @@ button.skill {
 
 /* gráfico da pista (estilo Umalator) */
 .cc {
+  position: relative;
   display: grid;
   gap: 2px;
   padding: 8px 8px 4px 34px;
@@ -5709,4 +5710,39 @@ button.cc-sk {
 .cc-sk.out.lf span {
   margin: 0 var(--bw) 0 0;
   text-align: right;
+}
+/* linha que segue o mouse no gráfico */
+.cc-cur {
+  position: absolute;
+  top: 8px;
+  bottom: 4px;
+  z-index: 3;
+  width: 1px;
+  background: var(--fg);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.cc-tip {
+  position: absolute;
+  top: 10px;
+  z-index: 4;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cc-tip b {
+  font-size: 12px;
+}
+.cc-tip .lg {
+  display: inline-block;
+  width: 12px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 3px;
 }

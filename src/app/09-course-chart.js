@@ -171,7 +171,16 @@ function courseChartHtml(cm, cd, opt = {}) {
   for (let m = 0; m <= d; m += step)
     ticks.push(`<span style="left:${X(m)}%">${m.toLocaleString("en")}</span>`);
   const hasV = !!(opt.speed && opt.speed.length);
-  return `<div class="cc ${hasV ? "" : "cc-plain"}">
+  // dados para a linha que segue o mouse: metragem, velocidade e HP de cada build
+  const series = (opt.speed || []).map((x, i) => {
+    const h = (opt.hp || [])[i];
+    return {
+      c: x.cls,
+      p: x.pts.map(([m, v], j) => [m, v, h && h.pts[j] ? h.pts[j][1] : null]),
+    };
+  });
+  return `<div class="cc ${hasV ? "" : "cc-plain"}" data-d="${d}" ${series.length ? `data-series='${esc(JSON.stringify(series))}'` : ""}>
+    <i class="cc-cur" hidden></i><div class="cc-tip" hidden></div>
     <div class="cc-row cc-top">
       ${hasV ? `<div class="cc-y">${yTicks}</div>` : '<span class="cc-lab">Elev.</span>'}
       ${opt.hp ? `<div class="cc-y2">${hpTicks}</div>` : ""}
@@ -230,3 +239,55 @@ function courseOverviewHtml(cm) {
     }
   </section>`;
 }
+
+/* linha que segue o mouse (ou o dedo) no gráfico, com a metragem e os valores ali */
+document.addEventListener("pointermove", (e) => {
+  const cc = e.target.closest && e.target.closest(".cc");
+  document.querySelectorAll(".cc-cur:not([hidden])").forEach((x) => {
+    if (x.parentElement !== cc) {
+      x.hidden = true;
+      x.nextElementSibling.hidden = true;
+    }
+  });
+  if (!cc) return;
+  const svg = cc.querySelector(".cc-top svg");
+  if (!svg) return;
+  const r = svg.getBoundingClientRect();
+  const c = cc.getBoundingClientRect();
+  const f = (e.clientX - r.left) / r.width;
+  const cur = cc.querySelector(".cc-cur");
+  const tip = cc.querySelector(".cc-tip");
+  if (f < 0 || f > 1) {
+    cur.hidden = tip.hidden = true;
+    return;
+  }
+  const d = +cc.dataset.d;
+  const m = f * d;
+  const x = e.clientX - c.left;
+  cur.style.left = `${x}px`;
+  let rows = "";
+  if (cc._series === undefined) {
+    try {
+      cc._series = JSON.parse(cc.dataset.series || "[]");
+    } catch {
+      cc._series = [];
+    }
+  }
+  for (const s of cc._series) {
+    const p = s.p;
+    let j = p.findIndex(([pm]) => pm >= m);
+    if (j < 0) j = p.length - 1;
+    const a = p[Math.max(0, j - 1)],
+      b = p[j];
+    const t = b[0] > a[0] ? (m - a[0]) / (b[0] - a[0]) : 0;
+    const v = a[1] + (b[1] - a[1]) * t;
+    const hp = a[2] != null && b[2] != null ? a[2] + (b[2] - a[2]) * t : null;
+    rows += `<div><span class="lg ${s.c.replace("cc-", "")}"></span>${v.toFixed(2)} m/s${hp != null ? ` · ${Math.max(0, Math.round(hp)).toLocaleString("en")} HP` : ""}</div>`;
+  }
+  tip.innerHTML = `<b>${Math.round(m).toLocaleString("en")}m</b>${rows}`;
+  cur.hidden = tip.hidden = false;
+  // a caixa fica do lado com mais espaço
+  const right = x < c.width / 2;
+  tip.style.left = right ? `${x + 8}px` : "";
+  tip.style.right = right ? "" : `${c.width - x + 8}px`;
+});
