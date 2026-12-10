@@ -2920,28 +2920,36 @@
     const P = (m) => Math.max(0, Math.min(100, (m / d) * 100));
     const X = (m) => P(m).toFixed(2);
     const W = (a, z) => (P(z) - P(a)).toFixed(2);
-    // relevo: altura relativa somando as subidas e descidas
-    let h = 0;
-    const elev = [[0, 0]];
-    for (const [s0, len, sl] of cd[7].slice().sort((a, b) => a[0] - b[0])) {
-      elev.push([s0, h]);
-      h += (len * sl) / 10000 / 100;
-      elev.push([s0 + len, h]);
+    // relevo exatamente como no Umalator: começa na metade da faixa; cada subida/descida
+    // muda a altura em (inclinação × comprimento) ÷ alcance × 40% da faixa, onde o alcance é o
+    // ponto mais alto acima da largada (no mínimo 1); descidas abaixo da largada só entram
+    // no alcance quando são muito fundas
+    const sl7 = cd[7].slice().sort((a, b) => a[0] - b[0]);
+    let up = 0,
+      hiP = 1,
+      loP = 0;
+    for (const [, len, sl] of sl7) {
+      up += (sl / 10000) * len;
+      hiP = Math.max(hiP, up);
+      loP = Math.min(loP, up);
     }
-    elev.push([d, h]);
-    const hs = elev.map((e) => e[1]);
-    const hMin = Math.min(...hs),
-      hMax = Math.max(...hs, hMin + 4);
+    const range = hiP - (loP + hiP > -30 ? 0 : loP);
+    const elev = [[0, 50]];
+    let lv = 50;
+    for (const [s0, len, sl] of sl7) {
+      elev.push([s0, lv]);
+      lv -= (((sl / 10000) * len) / range) * 40;
+      elev.push([s0 + len, lv]);
+    }
+    elev.push([d, lv]);
     const CH = 100;
     // com corrida: subidas, retas/curvas e fases ficam dentro do gráfico, embaixo (como no
     // Umalator); velocidade, HP e relevo usam a parte de cima (até LT)
     const inside = !!(opt.speed && opt.speed.length);
     const LT = inside ? 70 : CH;
-    // relevo como no Umalator: uma faixa cheia embaixo e o relevo por cima (o ponto mais
-    // baixo ainda tem uns 40% da faixa; o mais alto encosta no topo)
     const EB = inside ? 30 : CH; // altura da faixa do relevo
-    const ey = (v) =>
-      (LT - EB * 0.4 - ((v - hMin) / (hMax - hMin)) * EB * 0.55).toFixed(1);
+    // 0 = topo da faixa, 100 = base (pode passar da base numa descida funda: fica cortado)
+    const ey = (v) => (LT - EB + (Math.min(100, v) / 100) * EB).toFixed(1);
     const elevPath =
       `M0,${LT} ` +
       elev.map(([m, v]) => `L${X(m)},${ey(v)}`).join(" ") +
@@ -3071,8 +3079,7 @@
     // juntas (cor = build). A caixa vai do início ao fim; o nome é cortado com "…".
     const strip = (list) => {
       const lanes = [];
-      // no celular a caixa mostra só o ícone: basta caber ele
-      const minW = ((narrow() ? 16 : 40) / CW) * 100;
+      const minW = (40 / CW) * 100;
       const html = list
         .slice()
         .sort((a, b) => a.a - b.a)
@@ -3087,7 +3094,7 @@
             Math.round(k.z) > Math.round(k.a)
               ? `${Math.round(k.a)}–${Math.round(k.z)}m`
               : `${Math.round(k.a)}m`;
-          return `<button type="button" class="cc-box ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 17}px;width:${w.toFixed(2)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}">${skillIcon(k.id)}<span>${esc(k.name)}</span></button>`;
+          return `<button type="button" class="cc-box ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 17}px;width:${w.toFixed(2)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}">${esc(k.name)}</button>`;
         })
         .join("");
       return html
