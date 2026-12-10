@@ -696,6 +696,102 @@
       d.ft = d.ft.includes(k) ? null : d.ft.map((i) => (i > k ? i - 1 : i));
   }
 
+  /**
+   * Comparações do histórico (bloco "More stats" do Summary), pelo time em destaque de cada PvP:
+   * com e sem debuffer, terreno, direção e a combinação de estilos das Aces.
+   * Cada grupo: { k, n (PvPs), wr (média), won (finais vencidas / finais, só CM), ls (média, só LoH) }.
+   */
+  function insights(cms, data, isCounted = () => true) {
+    const rows = [];
+    for (const c of cms) {
+      const d = data[c.id];
+      if (!d || !isCounted(c.id)) continue;
+      const loh = isLohId(c.id);
+      const tot = roundTotals(d.rat);
+      const wr = loh
+        ? d.rc
+          ? lohWr(d)
+          : null
+        : tot.races
+          ? tot.wins / tot.races
+          : null;
+      if (wr == null) continue;
+      const team = finalTeam(d)
+        .map((k) => d.team[k])
+        .filter((t) => t && t.n);
+      const styles = team
+        .filter((t) => t.ro !== "Debuffer" && t.st)
+        .map((t) => t.st);
+      rows.push({
+        wr,
+        won: !loh && d.pl ? d.pl === "1st" : null,
+        ls: loh ? d.ls : null,
+        deb: team.some((t) => t.ro === "Debuffer"),
+        su: c.su,
+        dir: c.dir,
+        mix: styles.length ? styleMix(styles) : null,
+      });
+    }
+    const avg = (xs) =>
+      xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+    const group = (key, order) => {
+      const m = new Map();
+      for (const r of rows) {
+        const k = key(r);
+        if (k == null) continue;
+        if (!m.has(k)) m.set(k, []);
+        m.get(k).push(r);
+      }
+      const out = [...m].map(([k, rs]) => {
+        const fin = rs.filter((r) => r.won != null);
+        const ls = rs.map((r) => r.ls).filter((x) => x != null);
+        return {
+          k,
+          n: rs.length,
+          wr: avg(rs.map((r) => r.wr)),
+          won: fin.length ? fin.filter((r) => r.won).length / fin.length : null,
+          ls: avg(ls),
+        };
+      });
+      return order
+        ? out.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k))
+        : out.sort((a, b) => b.n - a.n);
+    };
+    return {
+      n: rows.length,
+      debuffer: group(
+        (r) => (r.deb ? "With debuffer" : "Aces only"),
+        ["Aces only", "With debuffer"],
+      ),
+      surface: group((r) => r.su || null, ["Turf", "Dirt"]),
+      direction: group((r) => r.dir || null, ["Right", "Left"]),
+      mix: group((r) => r.mix).slice(0, 5),
+    };
+  }
+  /** "2 Pace · Late": a combinação de estilos das Aces, na ordem da corrida. */
+  function styleMix(styles) {
+    const order = [
+      "Front Runner",
+      "Pace Chaser",
+      "Late Surger",
+      "End Closer",
+      "Runaway",
+    ];
+    const short = {
+      "Front Runner": "Front",
+      "Pace Chaser": "Pace",
+      "Late Surger": "Late",
+      "End Closer": "End",
+      Runaway: "Runaway",
+    };
+    const cnt = {};
+    for (const st of styles) cnt[st] = (cnt[st] || 0) + 1;
+    return order
+      .filter((st) => cnt[st])
+      .map((st) => (cnt[st] > 1 ? `${cnt[st]} ${short[st]}` : short[st]))
+      .join(" · ");
+  }
+
   /** A Uma entra nos rankings? As 3 principais sempre; as extras com 20+ corridas. */
   function countsInStats(t, i) {
     return i < TEAM_SIZE || (t.r || 0) >= EXTRA_MIN_RACES;
@@ -1587,6 +1683,7 @@
     effectiveSp,
     finalTeam,
     otherUmas,
+    insights,
     removeUma,
     statRating,
     rating,

@@ -6360,3 +6360,41 @@ button.cc-sk {
   gap: 8px;
   margin-top: 12px;
 }
+/* Summary: "More stats" (fechado por padrão), tabelinhas lado a lado */
+.morestats {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.morestats > .foldh {
+  padding: 4px 2px;
+}
+.mgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.mstat table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.mstat th,
+.mstat td {
+  padding: 4px 4px;
+  text-align: right;
+  white-space: nowrap;
+}
+.mstat thead th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.mstat tbody th {
+  text-align: left;
+  font-weight: 600;
+}
+.mstat tr.few {
+  opacity: 0.45;
+}

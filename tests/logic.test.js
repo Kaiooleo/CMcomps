@@ -842,3 +842,52 @@ test("Time da final: escolha, extras vazias saindo e Uma removida", () => {
   assert.equal(n.ft, null);
   assert.deepEqual(L.finalTeam(L.blankRecord()), [0, 1, 2]);
 });
+
+test("More stats: debuffer, terreno e combinação de estilos", () => {
+  const mk = (rat, pl, roles) => {
+    const r = L.blankRecord();
+    r.rat = rat;
+    r.pl = pl;
+    roles.forEach(([n, ro, st], i) => Object.assign(r.team[i], { n, ro, st }));
+    return r;
+  };
+  const cms = [
+    { id: "CM1", su: "Turf", dir: "Right" },
+    { id: "CM2", su: "Dirt", dir: "Left" },
+    { id: "CM3", su: "Turf", dir: "Left" },
+  ];
+  const data = {
+    CM1: mk(["10/20"], "1st", [
+      ["A", "Ace", "Pace Chaser"],
+      ["B", "Ace", "Pace Chaser"],
+      ["C", "Debuffer", "Late Surger"],
+    ]),
+    CM2: mk(["5/20"], "3rd", [
+      ["A", "Ace", "Front Runner"],
+      ["B", "Ace", "Pace Chaser"],
+      ["C", "Ace", "Late Surger"],
+    ]),
+    CM3: mk(["0/20"], "2nd", [
+      ["A", "Ace", "Front Runner"],
+      ["B", "Ace", "Pace Chaser"],
+      ["C", "Ace", "Late Surger"],
+    ]),
+  };
+  const ins = L.insights(cms, data);
+  assert.equal(ins.n, 3); // 0% de WR também conta
+  const deb = Object.fromEntries(ins.debuffer.map((g) => [g.k, g]));
+  assert.equal(deb["With debuffer"].n, 1);
+  assert.equal(deb["With debuffer"].won, 1);
+  assert.equal(deb["Aces only"].wr, 0.125);
+  assert.deepEqual(
+    ins.mix.map((g) => g.k),
+    ["Front · Pace · Late", "2 Pace"],
+  );
+  assert.deepEqual(
+    ins.surface.map((g) => [g.k, g.n]),
+    [
+      ["Turf", 2],
+      ["Dirt", 1],
+    ],
+  );
+});

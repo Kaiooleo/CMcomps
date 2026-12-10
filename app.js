@@ -1512,7 +1512,41 @@
       ${winBars(DIST_KEYS.map((k) => [k, s.byDist[k]]))}
     </div>
   </section>
-  ${sharedRankings(s, "cm")}`;
+  ${sharedRankings(s, "cm")}
+  ${moreStatsHtml("cm")}`;
+  }
+
+  /**
+   * "More stats": comparações do histórico, num bloco que começa fechado.
+   * Grupos com menos de 3 PvPs ficam apagados (pouco dado para comparar).
+   */
+  function moreStatsHtml(mode) {
+    const ins = L.insights(
+      CAT.cms,
+      DATA,
+      (id) => counted(id) && isLoh(id) === (mode === "loh"),
+    );
+    if (ins.n < 2) return "";
+    const key = `sum-more-${mode}`;
+    const open = foldOpen(key, false);
+    const loh = mode === "loh";
+    const table = (title, rows) =>
+      rows.length
+        ? `<div class="panel mstat"><div class="label">${title}</div><table><thead><tr><th></th><th>PvPs</th><th>WR</th><th>${loh ? "Score" : "Won"}</th></tr></thead><tbody>${rows
+            .map(
+              (r) =>
+                `<tr class="${r.n < 3 ? "few" : ""}" ${r.n < 3 ? 'title="Few PvPs: not enough to compare"' : ""}><th>${esc(r.k)}</th><td class="num">${r.n}</td><td class="num">${pct(r.wr)}</td><td class="num">${loh ? (r.ls != null ? Math.round(r.ls).toLocaleString("en") : "–") : r.won != null ? pct(r.won) : "–"}</td></tr>`,
+            )
+            .join("")}</tbody></table></div>`
+        : "";
+    return `<section class="${foldCls(open)} morestats">${foldHead(key, "More stats", `${ins.n} ${loh ? "LoHs" : "CMs"} compared`, open)}
+    <div class="foldb mgrid">
+      ${table("Debuffer", ins.debuffer)}
+      ${table("Ace styles", ins.mix)}
+      ${table("Track", ins.surface)}
+      ${table("Direction", ins.direction)}
+    </div>
+  </section>`;
   }
 
   function lohTabHtml(s) {
@@ -1520,7 +1554,8 @@
     if (empty)
       return `<div class="banner"><p>No LoH recorded yet. Open a League of Heroes, build your team and enter your League Score to see stats here.</p><a class="btn primary" href="#cms">See PvPs</a></div>`;
     return `${lohSummaryHtml(s)}
-  ${sharedRankings(s, "loh")}`;
+  ${sharedRankings(s, "loh")}
+  ${moreStatsHtml("loh")}`;
   }
 
   function viewResumo() {
