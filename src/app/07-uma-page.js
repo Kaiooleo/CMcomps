@@ -588,14 +588,6 @@ function bindRaceEvents(card, t, persist) {
       pinDragged = false;
       return;
     }
-    const pavg = e.target.closest("[data-pinavg]");
-    if (pavg) {
-      const id = +pavg.dataset.pinavg;
-      const m = avgOf(t, id);
-      if (m != null) setPin(t, id, m);
-      refreshHp(card, t);
-      return;
-    }
     const unpin = e.target.closest("[data-unpin]");
     if (unpin) {
       setPin(t, +unpin.dataset.unpin, null);
@@ -645,6 +637,8 @@ function bindRaceEvents(card, t, persist) {
     }
     if (e.target.closest("[data-rerun]")) {
       raceSeed = 1 + Math.floor(Math.random() * 2 ** 30);
+      // e as skills presas voltam ao sorteio (ponto médio)
+      racePins.delete(t);
       refreshHp(card, t);
       return;
     }

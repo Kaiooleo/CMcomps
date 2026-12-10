@@ -45,5 +45,14 @@ function refreshHp(card, t) {
     loadSkillInfo().then(() => refreshHp(card, t));
     return;
   }
-  w.innerHTML = raceTabHtml(t);
+  setRaceHtml(w, raceTabHtml(t));
+}
+/** Troca a aba Race sem a página pular: enquanto calcula, ela guarda a altura de antes. */
+function setRaceHtml(w, html) {
+  const y = window.scrollY;
+  if (html.includes('class="muted rwait"'))
+    w.style.minHeight = `${Math.max(w.offsetHeight, parseFloat(w.style.minHeight) || 0)}px`;
+  else w.style.minHeight = "";
+  w.innerHTML = html;
+  if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
 }

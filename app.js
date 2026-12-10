@@ -2806,14 +2806,6 @@
         pinDragged = false;
         return;
       }
-      const pavg = e.target.closest("[data-pinavg]");
-      if (pavg) {
-        const id = +pavg.dataset.pinavg;
-        const m = avgOf(t, id);
-        if (m != null) setPin(t, id, m);
-        refreshHp(card, t);
-        return;
-      }
       const unpin = e.target.closest("[data-unpin]");
       if (unpin) {
         setPin(t, +unpin.dataset.unpin, null);
@@ -2863,6 +2855,8 @@
       }
       if (e.target.closest("[data-rerun]")) {
         raceSeed = 1 + Math.floor(Math.random() * 2 ** 30);
+        // e as skills presas voltam ao sorteio (ponto médio)
+        racePins.delete(t);
         refreshHp(card, t);
         return;
       }
@@ -2995,7 +2989,16 @@
       loadSkillInfo().then(() => refreshHp(card, t));
       return;
     }
-    w.innerHTML = raceTabHtml(t);
+    setRaceHtml(w, raceTabHtml(t));
+  }
+  /** Troca a aba Race sem a página pular: enquanto calcula, ela guarda a altura de antes. */
+  function setRaceHtml(w, html) {
+    const y = window.scrollY;
+    if (html.includes('class="muted rwait"'))
+      w.style.minHeight = `${Math.max(w.offsetHeight, parseFloat(w.style.minHeight) || 0)}px`;
+    else w.style.minHeight = "";
+    w.innerHTML = html;
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   }
 
   /* ---------- gráfico da pista, no estilo do Umalator ---------- */
@@ -3718,8 +3721,7 @@
   // true (ou o redesenho pendente) enquanto uma caixa está sendo arrastada
   let raceHold = false;
   const pinsOf = (t) => (t && racePins.get(t)) || {};
-  // ponto médio de ativação (mediana das corridas) de cada skill sem estar presa
-  const pinAvg = new WeakMap();
+
   function setPin(t, id, m) {
     const p = { ...pinsOf(t) };
     if (m == null) delete p[id];
@@ -4127,25 +4129,13 @@
         return;
       }
       const w = document.querySelector('.ctab[data-tab="race"]:not([hidden])');
-      if (w && raceT === t) w.innerHTML = raceTabHtml(t);
+      if (w && raceT === t) setRaceHtml(w, raceTabHtml(t));
     };
     if (!window.CM_SKILL_INFO) loadSkillInfo().then(redraw);
     // contas diretas das fórmulas (velocidade do spurt, aceleração, Guts, Wit)
     const f = L.raceSim(raceInput(t, b, cm));
     const inp = engineInput(t, b, cm);
     const r = inp && engineRun(inp, redraw);
-    // ponto médio de cada skill no sorteio normal (para o botão "Average" das skills presas)
-    if (r && r.skills) {
-      const avg = { ...(pinAvg.get(t) || {}) };
-      for (const id of inp.skills)
-        if (
-          !(inp.fixedAt && inp.fixedAt[id] != null) &&
-          r.skills[id] &&
-          r.skills[id].at >= 0
-        )
-          avg[id] = Math.round(r.skills[id].at);
-      pinAvg.set(t, avg);
-    }
     // build para comparar
     const team = pickerPvpId && !sim ? record(pickerPvpId).team : [];
     const planB = t.vet && t.plan && t.plan.st.some(Boolean) ? t.plan : null;
@@ -4322,7 +4312,7 @@
         ${inp && inp.skills.some((id) => skillKind(+id).lane) ? `<label title="Lane skills only give speed while moving sideways. Off: only the moves the simulator can see (Dodging Danger out and back in). On: as if always moving while the skill lasts (the most it can give).">Lane moves <select data-rlane><option value="" ${raceAssumeLane ? "" : "selected"}>Simulated</option><option value="1" ${raceAssumeLane ? "selected" : ""}>Always (max)</option></select></label>` : ""}
         <label title="On: skills can fail to activate depending on Wit, like in the game. Off: they always activate (Umalator's default).">Wit checks <select data-rwit class="rwit ${raceWit ? "on" : "off"}"><option value="1" ${raceWit ? "selected" : ""}>On</option><option value="" ${raceWit ? "" : "selected"}>Off</option></select></label>
         <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        <button type="button" class="btn sm" data-rerun title="Run again with new random races">↻ Rerun</button>
+        <button type="button" class="btn sm" data-rerun title="Run again with new random races (pinned skills go back to random)">↻ Rerun</button>
         ${sim ? "" : '<button type="button" class="btn sm" data-tosim title="Open in Simulator">Simulator ↗</button>'}
       </div>${debuffBarHtml(r, r && !r.error ? gainsOf(inp, redraw) : {})}`;
     if (!cd)
@@ -4737,7 +4727,6 @@
       return !(window.CM_SKILL_INFO && skillMisfit(id, t));
     });
   }
-  const avgOf = (t, id) => (pinAvg.get(t) || {})[id];
   /** Skills presas: onde estão e como soltar. */
   function pinChipsHtml(t, inp) {
     const p = (inp && inp.fixedAt) || {};
@@ -4746,7 +4735,7 @@
     return `<p class="rpins">${ids
       .map(
         (id) =>
-          `<span class="rpin">📌 ${esc(skillName(+id))} at <b>${p[id].toLocaleString("en")}m</b>${avgOf(t, id) != null && avgOf(t, id) !== p[id] ? `<button type="button" class="lnk" data-pinavg="${id}" title="Put it at its average point (${avgOf(t, id).toLocaleString("en")}m)">↺ Average</button>` : ""}<button type="button" class="x" data-unpin="${id}" aria-label="Back to random" title="Back to random">×</button></span>`,
+          `<span class="rpin">📌 ${esc(skillName(+id))} at <b>${p[id].toLocaleString("en")}m</b><button type="button" class="x" data-unpin="${id}" aria-label="Back to random" title="Back to random">×</button></span>`,
       )
       .join("")}</p>`;
   }
