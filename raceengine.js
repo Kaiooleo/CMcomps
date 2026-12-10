@@ -3480,6 +3480,11 @@ class RaceSolver {
             case 26:
             case 28:
             case 32:
+            // CMCOMPS: same kind (training-scenario tier, 1.0 to 1.2 on GameTora: 27 Cooking Points,
+            // 31 Development Points, 37 team rank S), taken at the top tier like the ones above
+            case 27:
+            case 31:
+            case 37:
                 return base * 1.2;
             case 34:
                 return base;

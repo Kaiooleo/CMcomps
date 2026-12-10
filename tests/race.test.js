@@ -161,7 +161,7 @@ test("motor: semente nova muda as corridas sorteadas", () => {
 });
 
 test("skill que o motor não roda sai da corrida em vez de derrubá-la", () => {
-  // Struggle Leads to Glory: escala de efeito sem documentação
+  // Premium Helping of Gratitude: escala sem valores conhecidos
   const o = {
     courseId: 10506,
     ground: 0,
@@ -171,10 +171,10 @@ test("skill que o motor não roda sai da corrida em vez de derrubá-la", () => {
     distApt: "A",
     surfApt: "A",
     styleApt: "A",
-    skills: ["200331", "210381"],
+    skills: ["200331", "210391"],
     samples: 5,
   };
-  assert.strictEqual(R.supported("210381", 10506), false);
+  assert.strictEqual(R.supported("210391", 10506), false);
   assert.strictEqual(R.supported("200801", 10506), true);
   assert.strictEqual(R.supported("200331", 10506), true);
   const r = R.simulate(o);
