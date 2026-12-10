@@ -6530,3 +6530,17 @@ button.cc-sk {
     padding-left: 8px;
   }
 }
+/* Wit checks: verde ligado, vermelho desligado */
+select.rwit {
+  font-weight: 700;
+}
+select.rwit.on {
+  color: #2f9e57;
+  border-color: #2f9e57;
+  background-color: color-mix(in srgb, #2f9e57 14%, transparent);
+}
+select.rwit.off {
+  color: #e5484d;
+  border-color: #e5484d;
+  background-color: color-mix(in srgb, #e5484d 14%, transparent);
+}
