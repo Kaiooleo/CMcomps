@@ -4709,17 +4709,18 @@
         )
       )
         return;
-      const ends = [
-        ["strong", chk.used[chk.used.length - 1]],
-        ["weak", chk.used[0]],
-      ];
-      const out = {};
-      for (const [w, alt] of ends) {
+      // ganho de cada versão sozinha (calculado, não suposto); a mais forte e a mais fraca
+      // saem desses números
+      const each = [];
+      let missing = false;
+      for (const alt of chk.used) {
         const ka = `fa|${key}|${id}|${alt}`;
         if (gainCache.has(ka)) {
           const ga = gainCache.get(ka);
-          if (ga && Math.abs(ga.mean - g.mean) >= 0.05) out[w] = ga.mean;
-        } else if (!gainPending.has(ka)) {
+          if (ga) each.push(ga.mean);
+        } else {
+          missing = true;
+          if (gainPending.has(ka)) continue;
           gainPending.add(ka);
           const only = {
             ...inp,
@@ -4736,6 +4737,12 @@
           );
         }
       }
+      if (missing || each.length < 2) return;
+      const out = {};
+      const hi = Math.max(...each);
+      const lo = Math.min(...each);
+      if (hi - g.mean >= 0.05) out.strong = hi;
+      if (g.mean - lo >= 0.05) out.weak = lo;
       if (out.strong != null || out.weak != null) altNote[id] = out;
     };
     for (const id of cands) {

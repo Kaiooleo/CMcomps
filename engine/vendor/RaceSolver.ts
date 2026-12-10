@@ -218,8 +218,6 @@ export interface PendingSkill {
 	tags: number[]
 	/** CMCOMPS: alternative of a skill of which only one may activate per race. */
 	exclusive?: boolean
-	/** CMCOMPS: strength of the alternative (the strongest wins when two could start together). */
-	strength?: number
 	/** CMCOMPS: which alternative of the skill this is (for the activation stats). */
 	alternative?: number
 }

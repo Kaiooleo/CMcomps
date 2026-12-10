@@ -245,8 +245,6 @@ export interface SkillData {
 	alternative?: number
 	/** CMCOMPS: one of several alternatives of which only one may activate per race. */
 	exclusive?: boolean
-	/** CMCOMPS: how strong this alternative is (effect values × duration), to prefer the strongest. */
-	strength?: number
 }
 
 /**
@@ -353,15 +351,10 @@ export function buildSkillData(
 			triggers.forEach(t => t.exclusive = false);
 			return triggers;
 		}
-		// the solver walks its pending list from the end: the strongest version goes last so it
-		// wins when two of them could activate on the same frame (ties: the first alternative);
+		// the solver walks its pending list from the end: the first alternative goes last so it
+		// wins when two of them could activate on the same frame (the order of the game data);
 		// otherwise the first one whose conditions hold activates, as in the game
-		const strength = (t: SkillData) => {
-			const a = alternatives[t.alternative!];
-			return a.effects.reduce((sum, ef) => sum + ef.modifier, 0) * Math.max(a.baseDuration, 1);
-		};
-		ex.forEach(t => t.strength = strength(t));
-		ex.sort((x, y) => x.strength! - y.strength! || y.alternative! - x.alternative!);
+		ex.sort((x, y) => y.alternative! - x.alternative!);
 		return [...triggers.filter(t => !t.exclusive), ...ex];
 	}
 	// if we get here, it means that no alternatives have their conditions satisfied for this course/horse.
@@ -894,7 +887,6 @@ export class RaceSolverBuilder {
 					effects: sd.effects,
 					tags: sd.tags,
 					exclusive: sd.exclusive,
-					strength: sd.strength,
 					alternative: sd.alternative
 				}));
 				// CMCOMPS: one Wit check per skill and race, shared by all its alternatives
