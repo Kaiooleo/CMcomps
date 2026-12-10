@@ -15,6 +15,23 @@
   // As datas do calendário (GameTora) são o último dia do PvP; a final em si
   // começa na véspera (às 19h de Brasília) e fica aberta até esse último dia.
   const FINAL_DAY = CONF.date ? L.addDays(CONF.date, -1) : null;
+  // calendário completo (datas oficiais e estimadas) e as fases de cada CM
+  const SCHED_FULL = L.fillSchedule(CAT.cms, window.CM_SCHEDULE || {});
+  /** Fases do CM (LoH: null), com `est` quando as datas são estimadas. */
+  function pvpPhases(id) {
+    const e = SCHED_FULL[id];
+    if (!e || /^LOH/.test(id)) return null;
+    const phases = L.cmPhases(e.end);
+    return phases.length ? { phases, est: e.est } : null;
+  }
+  /** Data e hora em que a fase abre, no fuso de quem vê ("Dec 18, 7:00 PM"). */
+  const phaseWhen = (d) =>
+    L.phaseOpen(d).toLocaleString("en", {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
   const finalLabel = () =>
     FINAL_DAY ? fmtDate(FINAL_DAY) + (CONF.est ? " (estimated)" : "") : "";
 
@@ -1296,11 +1313,27 @@
     const d = DATA[cm.id];
     const passed = statsOpen();
     const days = L.daysToFinal({ date: FINAL_DAY });
+    // dias de calendário até a data (no fuso de quem vê)
+    const calDays = (dt) => {
+      const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+      return Math.round((day(dt) - day(new Date())) / 864e5);
+    };
+    const left = (n) =>
+      n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
+    // CM: antes de abrir, quando começa; durante, a fase aberta; LoH: a final, como antes
+    const ph = !isLoh(cm.id) && !CONF.manual ? pvpPhases(cm.id) : null;
+    const now = ph && L.phaseNow(ph.phases);
+    const start = ph && L.phaseOpen(ph.phases[0].from);
+    const est = ph && ph.est ? " (estimated)" : "";
     const when = passed
       ? `Final on ${finalLabel()} · done`
-      : days != null
-        ? `Final on ${finalLabel()} · ${days <= 0 ? "today" : days === 1 ? "tomorrow" : `${days} days left`}`
-        : "Final date not set";
+      : ph && new Date() < start
+        ? `Starts ${phaseWhen(ph.phases[0].from)}${est} · ${left(calDays(start))}`
+        : now && now.k !== "Final"
+          ? `${now.k} now · final ${phaseWhen(ph.phases[4].from)}${est}`
+          : days != null
+            ? `Final on ${finalLabel()} · ${days <= 0 ? "today" : days === 1 ? "tomorrow" : `${days} days left`}`
+            : "Final date not set";
     const team = d
       ? L.finalTeam(d)
           .map((k) => d.team[k])
@@ -3130,6 +3163,17 @@
         fact("Position keep ends", `${Math.round((5 * d) / 12)}m`) +
         fact("Spurt starts", `${Math.round((2 * d) / 3)}m`);
     }
+    // datas de cada fase (CM): oficiais ou estimadas pelo calendário
+    const ph = pvpPhases(cm.id);
+    const now = ph && L.phaseNow(ph.phases);
+    const sched = ph
+      ? `<div class="cosched"><div class="label">Schedule${ph.est ? " · estimated" : ""}</div><div class="cofacts">${ph.phases
+          .map((p) => {
+            const done = new Date() >= L.phaseOpen(p.to);
+            return `<div class="cof ${now === p ? "now" : done ? "done" : ""}"><small>${p.k}${now === p ? " · now" : ""}</small><b>${phaseWhen(p.from)}</b></div>`;
+          })
+          .join("")}</div></div>`
+      : "";
     const slug = (cm.tr || "")
       .toLowerCase()
       .replace(/ /g, "_")
@@ -3139,6 +3183,7 @@
         ${fact("Track", cm.tr)}${fact("Distance", d ? `${d}m · ${distOf(cm)}` : distOf(cm))}${fact("Surface", cm.su)}${fact("Direction", cm.dir)}
         ${fact("Season", cm.se)}${fact("Weather", cm.we)}${fact("Ground", cm.gr)}${extra}
       </div>
+      ${sched}
       ${
         cd
           ? `<figure class="coimg"><a href="https://gametora.com/umamusume/racetracks/${esc(slug)}" target="_blank" rel="noopener"><img src="${COURSE_IMG(cd)}" alt="Map of ${esc(cm.tr)} ${d}m" loading="lazy" data-alt="https://media.gametora.com/umamusume/racetrack/simple/en/${cd[9]}/${cd[8]}.png" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.closest('figure').hidden=true"></a><figcaption class="muted">Course map: GameTora</figcaption></figure>

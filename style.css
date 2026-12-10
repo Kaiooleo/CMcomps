@@ -6417,3 +6417,22 @@ button.cc-sk {
     padding-right: 4px;
   }
 }
+/* datas de cada fase do CM (aba Course) */
+.cosched {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.cosched .cofacts {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.cosched .cof.now {
+  outline: 1.5px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+}
+.cosched .cof.now small {
+  color: var(--accent);
+}
+.cosched .cof.done {
+  opacity: 0.55;
+}

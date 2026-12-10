@@ -172,6 +172,36 @@
   }
 
   /**
+   * Fases de um CM a partir do último dia (`end`), como no calendário oficial do Global:
+   * League Selection 10 dias antes, Round 1 (2 dias), Round 2 (2 dias), inscrição da final
+   * (1 dia) e a final no último dia. Cada fase abre às 22:00 UTC da data `from` e vai até
+   * a abertura da seguinte (a final vai até 21:59 UTC de `end`).
+   */
+  const CM_PHASES = [
+    ["League Selection", -10],
+    ["Round 1", -6],
+    ["Round 2", -4],
+    ["Final entry", -2],
+    ["Final", -1],
+  ];
+  function cmPhases(end) {
+    if (!validDate(end)) return [];
+    return CM_PHASES.map(([k, off], i) => ({
+      k,
+      from: addDays(end, off),
+      to: i + 1 < CM_PHASES.length ? addDays(end, CM_PHASES[i + 1][1]) : end,
+    }));
+  }
+  /** Momento em que uma fase abre: 22:00 UTC do dia. */
+  const phaseOpen = (d) => new Date(Date.parse(d + "T22:00:00Z"));
+  /** A fase aberta agora (null antes de começar ou depois do fim). */
+  function phaseNow(phases, now = new Date()) {
+    const at = (d) => phaseOpen(d).getTime();
+    for (const p of phases) if (now >= at(p.from) && now < at(p.to)) return p;
+    return null;
+  }
+
+  /**
    * Qual é o Current PvP hoje: o primeiro PvP cuja final ainda não passou.
    * `config.cur` força um PvP manualmente (com `config.date` opcional).
    * Retorna { cur, date, est, manual }; `cur` null = todos já passaram.
@@ -1679,6 +1709,9 @@
     effectiveSp,
     finalTeam,
     otherUmas,
+    cmPhases,
+    phaseNow,
+    phaseOpen,
     insights,
     removeUma,
     statRating,

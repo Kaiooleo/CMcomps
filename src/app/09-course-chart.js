@@ -279,6 +279,17 @@ function courseOverviewHtml(cm) {
       fact("Position keep ends", `${Math.round((5 * d) / 12)}m`) +
       fact("Spurt starts", `${Math.round((2 * d) / 3)}m`);
   }
+  // datas de cada fase (CM): oficiais ou estimadas pelo calendário
+  const ph = pvpPhases(cm.id);
+  const now = ph && L.phaseNow(ph.phases);
+  const sched = ph
+    ? `<div class="cosched"><div class="label">Schedule${ph.est ? " · estimated" : ""}</div><div class="cofacts">${ph.phases
+        .map((p) => {
+          const done = new Date() >= L.phaseOpen(p.to);
+          return `<div class="cof ${now === p ? "now" : done ? "done" : ""}"><small>${p.k}${now === p ? " · now" : ""}</small><b>${phaseWhen(p.from)}</b></div>`;
+        })
+        .join("")}</div></div>`
+    : "";
   const slug = (cm.tr || "")
     .toLowerCase()
     .replace(/ /g, "_")
@@ -288,6 +299,7 @@ function courseOverviewHtml(cm) {
       ${fact("Track", cm.tr)}${fact("Distance", d ? `${d}m · ${distOf(cm)}` : distOf(cm))}${fact("Surface", cm.su)}${fact("Direction", cm.dir)}
       ${fact("Season", cm.se)}${fact("Weather", cm.we)}${fact("Ground", cm.gr)}${extra}
     </div>
+    ${sched}
     ${
       cd
         ? `<figure class="coimg"><a href="https://gametora.com/umamusume/racetracks/${esc(slug)}" target="_blank" rel="noopener"><img src="${COURSE_IMG(cd)}" alt="Map of ${esc(cm.tr)} ${d}m" loading="lazy" data-alt="https://media.gametora.com/umamusume/racetrack/simple/en/${cd[9]}/${cd[8]}.png" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.closest('figure').hidden=true"></a><figcaption class="muted">Course map: GameTora</figcaption></figure>

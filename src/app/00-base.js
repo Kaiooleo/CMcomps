@@ -10,6 +10,23 @@ const CONF = L.resolveCurrent(
 // As datas do calendário (GameTora) são o último dia do PvP; a final em si
 // começa na véspera (às 19h de Brasília) e fica aberta até esse último dia.
 const FINAL_DAY = CONF.date ? L.addDays(CONF.date, -1) : null;
+// calendário completo (datas oficiais e estimadas) e as fases de cada CM
+const SCHED_FULL = L.fillSchedule(CAT.cms, window.CM_SCHEDULE || {});
+/** Fases do CM (LoH: null), com `est` quando as datas são estimadas. */
+function pvpPhases(id) {
+  const e = SCHED_FULL[id];
+  if (!e || /^LOH/.test(id)) return null;
+  const phases = L.cmPhases(e.end);
+  return phases.length ? { phases, est: e.est } : null;
+}
+/** Data e hora em que a fase abre, no fuso de quem vê ("Dec 18, 7:00 PM"). */
+const phaseWhen = (d) =>
+  L.phaseOpen(d).toLocaleString("en", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 const finalLabel = () =>
   FINAL_DAY ? fmtDate(FINAL_DAY) + (CONF.est ? " (estimated)" : "") : "";
 

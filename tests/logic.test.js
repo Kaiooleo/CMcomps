@@ -884,3 +884,23 @@ test("Summary: debuffer e combinação de estilos", () => {
     ["Front · Pace · Late", "2 Pace"],
   );
 });
+
+test("Fases do CM batem com o calendário oficial (CM22 e CM23)", () => {
+  const cm22 = L.cmPhases("2026-11-27");
+  assert.deepEqual(
+    cm22.map((p) => [p.k, p.from]),
+    [
+      ["League Selection", "2026-11-17"],
+      ["Round 1", "2026-11-21"],
+      ["Round 2", "2026-11-23"],
+      ["Final entry", "2026-11-25"],
+      ["Final", "2026-11-26"],
+    ],
+  );
+  const cm23 = L.cmPhases("2026-12-24");
+  assert.equal(cm23[0].from, "2026-12-14");
+  assert.equal(L.phaseNow(cm23, new Date("2026-12-19T12:00:00Z")).k, "Round 1");
+  assert.equal(L.phaseNow(cm23, new Date("2026-12-24T21:30:00Z")).k, "Final");
+  assert.equal(L.phaseNow(cm23, new Date("2026-12-24T22:00:00Z")), null);
+  assert.equal(L.phaseNow(cm23, new Date("2026-12-14T21:59:00Z")), null);
+});

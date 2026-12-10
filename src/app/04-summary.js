@@ -5,11 +5,27 @@ function currentHero() {
   const d = DATA[cm.id];
   const passed = statsOpen();
   const days = L.daysToFinal({ date: FINAL_DAY });
+  // dias de calendário até a data (no fuso de quem vê)
+  const calDays = (dt) => {
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+    return Math.round((day(dt) - day(new Date())) / 864e5);
+  };
+  const left = (n) =>
+    n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
+  // CM: antes de abrir, quando começa; durante, a fase aberta; LoH: a final, como antes
+  const ph = !isLoh(cm.id) && !CONF.manual ? pvpPhases(cm.id) : null;
+  const now = ph && L.phaseNow(ph.phases);
+  const start = ph && L.phaseOpen(ph.phases[0].from);
+  const est = ph && ph.est ? " (estimated)" : "";
   const when = passed
     ? `Final on ${finalLabel()} · done`
-    : days != null
-      ? `Final on ${finalLabel()} · ${days <= 0 ? "today" : days === 1 ? "tomorrow" : `${days} days left`}`
-      : "Final date not set";
+    : ph && new Date() < start
+      ? `Starts ${phaseWhen(ph.phases[0].from)}${est} · ${left(calDays(start))}`
+      : now && now.k !== "Final"
+        ? `${now.k} now · final ${phaseWhen(ph.phases[4].from)}${est}`
+        : days != null
+          ? `Final on ${finalLabel()} · ${days <= 0 ? "today" : days === 1 ? "tomorrow" : `${days} days left`}`
+          : "Final date not set";
   const team = d
     ? L.finalTeam(d)
         .map((k) => d.team[k])
