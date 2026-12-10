@@ -1070,7 +1070,7 @@
         ${v.nick ? `<span class="nick">${esc(v.nick)}</span>` : ""}
         <span class="tags">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${vetRateChip(v)}</span>
         <span class="vstats">${v.st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="num">${x || "–"}</b></span>`).join("")}</span>
-        <small class="muted">${esc(vetDate(v))}${v.sk.length ? ` · ${v.sk.length} skills` : ""}</small>
+        <small class="muted">${esc(vetDate(v))}${v.sk.length ? ` · ${v.sk.filter(([id]) => id >= 200000).length} skills · ${L.effectiveSp(v, SKILLS).toLocaleString("en")} SP` : ""}</small>
       </span>
     </a>`;
     };
