@@ -515,8 +515,8 @@ function skillDetailHtml(id) {
   if (st && st.twice != null)
     facts.push(
       st.twice
-        ? `Activates again in <b>${Math.round(st.twice * 100)}%</b> of races${st.at2 != null ? ` · usually at <b>${Math.round(st.at2)}m</b>` : ""} <span class="muted">(${def && def.alternatives[0].cooldown}s cooldown after the effect ends, × distance/1000)</span>`
-        : `Never activates twice here <span class="muted">(${def && def.alternatives[0].cooldown}s cooldown after the effect ends, × distance/1000)</span>`,
+        ? `Activates again in <b>${Math.round(st.twice * 100)}%</b> of races${st.at2 != null ? ` · usually at <b>${Math.round(st.at2)}m</b>` : ""}`
+        : `Never activates twice here`,
     );
   if (chk && chk.used.length > 1)
     facts.push(
