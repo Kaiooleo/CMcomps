@@ -843,7 +843,7 @@ test("Time da final: escolha, extras vazias saindo e Uma removida", () => {
   assert.deepEqual(L.finalTeam(L.blankRecord()), [0, 1, 2]);
 });
 
-test("More stats: debuffer, terreno e combinação de estilos", () => {
+test("Summary: debuffer e combinação de estilos", () => {
   const mk = (rat, pl, roles) => {
     const r = L.blankRecord();
     r.rat = rat;
@@ -882,12 +882,5 @@ test("More stats: debuffer, terreno e combinação de estilos", () => {
   assert.deepEqual(
     ins.mix.map((g) => g.k),
     ["Front · Pace · Late", "2 Pace"],
-  );
-  assert.deepEqual(
-    ins.surface.map((g) => [g.k, g.n]),
-    [
-      ["Turf", 2],
-      ["Dirt", 1],
-    ],
   );
 });

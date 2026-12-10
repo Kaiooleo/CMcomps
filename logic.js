@@ -697,8 +697,8 @@
   }
 
   /**
-   * Comparações do histórico (bloco "More stats" do Summary), pelo time em destaque de cada PvP:
-   * com e sem debuffer, terreno, direção e a combinação de estilos das Aces.
+   * Comparações do histórico (Summary), pelo time em destaque de cada PvP:
+   * com e sem debuffer e a combinação de estilos das Aces.
    * Cada grupo: { k, n (PvPs), wr (média), won (finais vencidas / finais, só CM), ls (média, só LoH) }.
    */
   function insights(cms, data, isCounted = () => true) {
@@ -727,8 +727,6 @@
         won: !loh && d.pl ? d.pl === "1st" : null,
         ls: loh ? d.ls : null,
         deb: team.some((t) => t.ro === "Debuffer"),
-        su: c.su,
-        dir: c.dir,
         mix: styles.length ? styleMix(styles) : null,
       });
     }
@@ -763,8 +761,6 @@
         (r) => (r.deb ? "With debuffer" : "Aces only"),
         ["Aces only", "With debuffer"],
       ),
-      surface: group((r) => r.su || null, ["Turf", "Dirt"]),
-      direction: group((r) => r.dir || null, ["Right", "Left"]),
       mix: group((r) => r.mix).slice(0, 5),
     };
   }
