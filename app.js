@@ -1409,7 +1409,8 @@
     return `<div class="podium${wrap ? " wrap" : ""}">${entries
       .map(([k, n], i) => {
         const c = CARD.get(k);
-        return `<div class="pc ${borrowed ? "borrow" : ""}"><div class="art">${cardImg(k)}<span class="rk">${i + 1}</span><span class="ct num">${n}×</span></div><div class="nm">${esc(c ? c.n : k.split("\n")[0])}${c ? `<small>${esc(c.t)}</small>` : ""}</div></div>`;
+        // posição só na lista completa (como as Umas); no Summary, sem número
+        return `<div class="pc ${borrowed ? "borrow" : ""}"><div class="art">${cardImg(k)}${wrap ? `<span class="rk">${i + 1}</span>` : ""}<span class="ct num">${n}×</span></div><div class="nm">${esc(c ? c.n : k.split("\n")[0])}${c ? `<small>${esc(c.t)}</small>` : ""}</div></div>`;
       })
       .join("")}</div>`;
   }
