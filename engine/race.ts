@@ -168,6 +168,8 @@ export interface SimInput {
   debuffs?: string[];
   /** troca de faixa: contar as skills de faixa como se a Uma estivesse sempre mudando de faixa (teto) */
   assumeLane?: boolean;
+  /** false: toda skill ativa sem a chance pela Wit (como o padrão do Umalator) */
+  witChecks?: boolean;
   uniqueLv?: number;
   samples?: number;
   seed?: number;
@@ -277,7 +279,7 @@ export function simulate(o: SimInput) {
   b0.withAsiwotameru();
   b0.useDefaultPacer();
   b0.withItidoriarasoi();
-  b0.withWisdomChecks(wisdomSeeds);
+  if (o.witChecks !== false) b0.withWisdomChecks(wisdomSeeds);
   const b1 = b0.fork().hpPolicyFactory((c, p, r) => new RequiredHp(c, p.groundCondition, r));
   b0.hpPolicyFactory((c, p, r) => new TrackedHp(c, p.groundCondition, r));
 
@@ -491,7 +493,7 @@ function gainBetween(o: SimInput, A: [string[], string[]], B: [string[], string[
     b.withAsiwotameru();
     b.useDefaultPacer();
     b.withItidoriarasoi();
-    b.withWisdomChecks(ws);
+    if (o.witChecks !== false) b.withWisdomChecks(ws);
     const g = b.build();
     const out: [number, number][] = [];
     for (let i = 0; i < n; ++i) {

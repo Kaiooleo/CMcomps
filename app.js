@@ -2702,7 +2702,14 @@
           /* sem localStorage */
         }
       } else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
-      else if (el.matches("[data-cmp]")) raceCmp = el.value;
+      else if (el.matches("[data-rwit]")) {
+        raceWit = !!el.value;
+        try {
+          localStorage.setItem("cmcomps:wit", raceWit ? "1" : "0");
+        } catch {
+          /* sem localStorage */
+        }
+      } else if (el.matches("[data-cmp]")) raceCmp = el.value;
       else if (el.matches("[data-cmpadd]") && el.value)
         raceCmpMore = [...raceCmpMore, el.value].slice(0, 2);
       else if (el.matches("[data-rview]")) raceView = el.value;
@@ -3450,11 +3457,21 @@
       sc.onload = sc.onerror = () => res();
       document.head.append(sc);
     }));
-  /* Simulações num Web Worker (raceworker.js), uma por vez, sem travar a tela. A fila dá
-     prioridade às corridas (o gráfico) sobre o ganho de cada skill; pedidos de ganho de uma
-     build que já mudou são descartados. Sem Worker, roda na própria página. */
-  let raceWorker = null;
-  let raceJob = null; // o que está rodando agora
+  /* Simulações em Web Workers (raceworker.js), sem travar a tela: até 4 ao mesmo tempo,
+     conforme os núcleos do aparelho. A fila dá prioridade às corridas (o gráfico) sobre o
+     ganho de cada skill; pedidos de ganho de uma build que já mudou são descartados. Sem
+     Worker, roda na própria página, um por vez. */
+  const RACE_POOL = Math.max(
+    1,
+    Math.min(
+      4,
+      ((typeof navigator !== "undefined" && navigator.hardwareConcurrency) ||
+        2) - 1,
+    ),
+  );
+  const raceSlots = []; // { w, job }: um por Worker
+  let raceNoWorker = typeof window.Worker !== "function";
+  let racePageBusy = false; // sem Worker: o que roda na página
   const raceJobs = []; // { pri, fn, args, tag, res }
   let raceJobId = 0;
   let gainTag = ""; // build atual dos ganhos (os de outras builds saem da fila)
@@ -3465,8 +3482,38 @@
       racePump();
     });
   }
-  function racePump() {
-    if (raceJob) return;
+  function raceSlot() {
+    const free = raceSlots.find((s) => !s.job);
+    if (free || raceNoWorker || raceSlots.length >= RACE_POOL) return free;
+    try {
+      const s = { w: new window.Worker("raceworker.js"), job: null };
+      s.w.onmessage = (e) => {
+        const job = s.job;
+        s.job = null;
+        if (e.data.err) console.error(e.data.err);
+        if (job) job.res(e.data.err ? null : e.data.r);
+        racePump();
+      };
+      s.w.onerror = (e) => {
+        console.error(e.message || e);
+        // sem Worker: os pedidos voltam para a fila e rodam na própria página
+        raceNoWorker = true;
+        raceSlots.forEach((x) => {
+          if (x.job) raceJobs.push(x.job);
+          x.job = null;
+          x.w.terminate();
+        });
+        raceSlots.length = 0;
+        racePump();
+      };
+      raceSlots.push(s);
+      return s;
+    } catch {
+      raceNoWorker = true;
+      return undefined;
+    }
+  }
+  function raceNext() {
     // descarta ganhos de builds antigas
     for (let i = raceJobs.length; --i >= 0; )
       if (
@@ -3477,55 +3524,45 @@
         raceJobs[i].res(undefined);
         raceJobs.splice(i, 1);
       }
-    if (!raceJobs.length) return;
+    if (!raceJobs.length) return null;
     let k = 0;
     raceJobs.forEach((j, i) => {
       if (j.pri > raceJobs[k].pri) k = i;
     });
-    const job = (raceJob = raceJobs.splice(k, 1)[0]);
-    const done = (r) => {
-      raceJob = null;
-      job.res(r);
-      racePump();
-    };
-    if (!raceWorker && typeof window.Worker === "function") {
-      try {
-        raceWorker = new window.Worker("raceworker.js");
-        raceWorker.onmessage = (e) => {
-          const f = raceWorker._done;
-          raceWorker._done = null;
-          if (e.data.err) console.error(e.data.err);
-          if (f) f(e.data.err ? null : e.data.r);
-        };
-        raceWorker.onerror = (e) => {
-          console.error(e.message || e);
-          // sem Worker: o pedido volta para a fila e roda na própria página
-          const j = raceWorker && raceWorker._job;
-          raceWorker = false;
-          raceJob = null;
-          if (j) raceJobs.push(j);
-          racePump();
-        };
-      } catch {
-        raceWorker = false;
+    return raceJobs.splice(k, 1)[0];
+  }
+  function racePump() {
+    for (;;) {
+      if (raceNoWorker) {
+        if (racePageBusy) return;
+        const job = raceNext();
+        if (!job) return;
+        racePageBusy = true;
+        loadRaceEngine().then(() =>
+          setTimeout(() => {
+            let r = null;
+            try {
+              r = window.CMRace[job.fn](...job.args);
+            } catch (e) {
+              console.error(e);
+            }
+            racePageBusy = false;
+            job.res(r);
+            racePump();
+          }, 0),
+        );
+        return;
       }
+      const s = raceSlot();
+      if (!s) {
+        if (raceNoWorker) continue;
+        return;
+      }
+      const job = raceNext();
+      if (!job) return;
+      s.job = job;
+      s.w.postMessage({ id: ++raceJobId, fn: job.fn, args: job.args });
     }
-    if (raceWorker) {
-      raceWorker._done = done;
-      raceWorker._job = job;
-      raceWorker.postMessage({ id: ++raceJobId, fn: job.fn, args: job.args });
-    } else
-      loadRaceEngine().then(() =>
-        setTimeout(() => {
-          let r = null;
-          try {
-            r = window.CMRace[job.fn](...job.args);
-          } catch (e) {
-            console.error(e);
-          }
-          done(r);
-        }, 0),
-      );
   }
   // corridas por simulação (escolha da pessoa) e semente ("Rerun" sorteia outra)
   const RUN_OPTS = [200, 500, 1000, 2000];
@@ -3561,6 +3598,13 @@
   }
   // troca de faixa: contar as skills de faixa como se a Uma estivesse sempre mudando de faixa
   let raceAssumeLane = false;
+  // chance de a skill não ativar pela Wit (como no jogo); desligada = como o padrão do Umalator
+  let raceWit = true;
+  try {
+    raceWit = localStorage.getItem("cmcomps:wit") !== "0";
+  } catch {
+    /* sem localStorage */
+  }
   const raceCache = new Map(); // entrada (JSON) → resultado
   const raceQueue = new Map(); // entrada (JSON) → [abas esperando]
   // nível da única: guardado em cada Uma do time (t.ulv); sem escolha, o último usado
@@ -3623,6 +3667,7 @@
       ...(raceSeed ? { seed: raceSeed } : {}),
       ...(debuffsOf(cm).length ? { debuffs: debuffsOf(cm).map(String) } : {}),
       ...(raceAssumeLane ? { assumeLane: true } : {}),
+      ...(raceWit ? {} : { witChecks: false }),
     };
   }
   /** Resultado do motor para essa entrada; null enquanto calcula (redesenha a aba ao terminar). */
@@ -3716,7 +3761,7 @@
   const gainPending = new Set(); // ganhos na fila
   /** Ganho de cada skill (corpos); calcula aos poucos, uma skill por vez, e redesenha. */
   function gainsOf(inp, redraw) {
-    const n = Math.min(500, inp.samples / 2);
+    const n = Math.max(300, Math.min(500, inp.samples / 2));
     // debuffs: "d:<id>" = quanto aquele custa; "d:*" = todos juntos
     const jobs = [
       ...inp.skills.map((id) => [id, "skillGain", [inp, id, n]]),
@@ -3990,6 +4035,7 @@
             : ""
         }
         ${inp && inp.skills.some((id) => skillKind(+id).lane) ? `<label title="Lane skills only give speed while moving sideways. Off: only the moves the simulator can see (Dodging Danger out and back in). On: as if always moving while the skill lasts (the most it can give).">Lane moves <select data-rlane><option value="" ${raceAssumeLane ? "" : "selected"}>Simulated</option><option value="1" ${raceAssumeLane ? "selected" : ""}>Always (max)</option></select></label>` : ""}
+        <label title="On: skills can fail to activate depending on Wit, like in the game. Off: they always activate (Umalator's default).">Wit checks <select data-rwit><option value="1" ${raceWit ? "selected" : ""}>On</option><option value="" ${raceWit ? "" : "selected"}>Off</option></select></label>
         <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <button type="button" class="btn sm" data-rerun title="Run again with new random races">↻ Rerun</button>
         ${sim ? "" : '<button type="button" class="btn sm" data-tosim title="Open in Simulator">Simulator ↗</button>'}
@@ -4368,7 +4414,7 @@
   let finderSort = "len"; // len (corpos) ou sp (corpos por 100 SP)
   let finderInh = false; // true: só as únicas herdadas (dos pais)
   let finderAll = false;
-  const FINDER_RUNS = 100;
+  const FINDER_RUNS = 300;
   function finderCandidates(t, b) {
     const sk = b.sk;
     const have = new Set(sk.map(([x]) => x));
@@ -4380,7 +4426,12 @@
         return false;
       if (!skillOk(id) || L.skillBlocker(id, sk, SKILLS)) return false;
       // só as que o motor conhece
-      if (window.CMRace && !window.CMRace.skill(String(id))) return false;
+      const eng = window.CMRace && window.CMRace.skill(String(id));
+      if (window.CMRace && !eng) return false;
+      // debuffs, roxas e as que só miram as outras não ajudam a própria Uma
+      const effs = eng ? eng.alternatives.flatMap((a) => a.effects) : [];
+      if (effs.length && effs.every((e) => e.modifier < 0 || e.target !== 1))
+        return false;
       return !(window.CM_SKILL_INFO && skillMisfit(id, t));
     });
   }

@@ -484,7 +484,14 @@ function bindRaceEvents(card, t, persist) {
         /* sem localStorage */
       }
     } else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
-    else if (el.matches("[data-cmp]")) raceCmp = el.value;
+    else if (el.matches("[data-rwit]")) {
+      raceWit = !!el.value;
+      try {
+        localStorage.setItem("cmcomps:wit", raceWit ? "1" : "0");
+      } catch {
+        /* sem localStorage */
+      }
+    } else if (el.matches("[data-cmp]")) raceCmp = el.value;
     else if (el.matches("[data-cmpadd]") && el.value)
       raceCmpMore = [...raceCmpMore, el.value].slice(0, 2);
     else if (el.matches("[data-rview]")) raceView = el.value;

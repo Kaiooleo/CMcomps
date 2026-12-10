@@ -251,7 +251,8 @@ function simulate(o) {
     b0.withAsiwotameru();
     b0.useDefaultPacer();
     b0.withItidoriarasoi();
-    b0.withWisdomChecks(wisdomSeeds);
+    if (o.witChecks !== false)
+        b0.withWisdomChecks(wisdomSeeds);
     const b1 = b0.fork().hpPolicyFactory((c, p, r) => new RequiredHp(c, p.groundCondition, r));
     b0.hpPolicyFactory((c, p, r) => new TrackedHp(c, p.groundCondition, r));
     // skills que ativaram nesta corrida: id → [início, fim]
@@ -471,7 +472,8 @@ function gainBetween(o, A, B, samples) {
         b.withAsiwotameru();
         b.useDefaultPacer();
         b.withItidoriarasoi();
-        b.withWisdomChecks(ws);
+        if (o.witChecks !== false)
+            b.withWisdomChecks(ws);
         const g = b.build();
         const out = [];
         for (let i = 0; i < n; ++i) {
