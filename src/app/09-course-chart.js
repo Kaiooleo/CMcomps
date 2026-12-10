@@ -277,6 +277,10 @@ function courseSkillIds(cm) {
   for (const id of ids) {
     const x = SKILLS[id];
     if (!x || x[1] !== 1 || /×$/.test(x[0])) continue;
+    // sem as que só atrapalham (as roxas, como ♡ 3D Nail Art: −Speed em pista Firm)
+    const eng = window.CMRace.skill(String(id));
+    const effs = eng ? eng.alternatives.flatMap((a) => a.effects) : [];
+    if (effs.length && effs.every((e) => e.modifier < 0)) continue;
     const g = Math.floor(id / 10);
     const cur = best.get(g);
     if (!cur || (id % 10 === 2 && cur % 10 !== 2)) best.set(g, id);
