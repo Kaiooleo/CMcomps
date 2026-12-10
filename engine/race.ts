@@ -10,7 +10,7 @@
  * Baseado em uma-skill-tools / uma-tools (alpha123) e na adaptação ao Global de
  * uma-course-skill-ranker (thdabezt). GPL-3.0-or-later.
  */
-import { RaceSolverBuilder } from './vendor/RaceSolverBuilder';
+import { RaceSolverBuilder, uniqueLevelModifier } from './vendor/RaceSolverBuilder';
 import { registerCourses, registerSkills } from './vendor/data';
 import { GameHpPolicy, type HpPolicy, type HpStatus } from './vendor/HpPolicy';
 import { CourseHelpers, type CourseData, type Phase } from './vendor/CourseData';
@@ -209,6 +209,11 @@ export function courseSkills(courseId: string, ground: number, weather: number, 
 }
 
 /** Dados da skill no motor (condições, efeitos, duração), para a tela de detalhes. */
+/** Quanto o nível da única multiplica um efeito (tipo do efeito, nível 1–10). */
+export function uniqueScale(type: number, lv: number) {
+  return uniqueLevelModifier(type, Math.max(1, Math.min(10, lv || 1)));
+}
+
 export function skill(id: string) {
   return SKILL_DATA[id] || null;
 }
@@ -285,6 +290,8 @@ export function simulate(o: SimInput) {
 
   // skills que ativaram nesta corrida: id → [início, fim]
   let acts = new Map<string, [number, number]>();
+  // e quando (segundos): id → [início, fim]; fim -1 = ainda ativa na chegada
+  let secs = new Map<string, [number, number]>();
   let flags = { kakari: false, downhill: false, charged: false, struggle: false };
   b0.onSkillActivate((s: RaceSolver, id: string, p: Perspective) => {
     if (p !== Perspective.Self) {
@@ -297,11 +304,16 @@ export function simulate(o: SimInput) {
     else if (id === 'downhill') flags.downhill = true;
     else if (id === 'asitame') flags.charged = true;
     else if (id === 'itidoriarasoi') flags.struggle = true;
-    else if (!acts.has(id)) acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
+    else if (!acts.has(id)) {
+      acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
+      if (timed.has(id)) secs.set(id, [s.accumulatetime.t, -1]);
+    }
   });
   b0.onSkillDeactivate((s: RaceSolver, id: string, p: Perspective) => {
     const a = acts.get(p === Perspective.Self ? id : 'd:' + id.slice(1));
     if (a && a[1] < 0) a[1] = Math.min(s.pos, d);
+    const t = p === Perspective.Self ? secs.get(id) : undefined;
+    if (t && t[1] < 0 && s.pos < d) t[1] = s.accumulatetime.t;
   });
 
   const g0 = b0.build();
@@ -311,6 +323,7 @@ export function simulate(o: SimInput) {
   let maxHp = 0;
   for (let i = 0; i < n; ++i) {
     acts = new Map();
+    secs = new Map();
     flags = { kakari: false, downhill: false, charged: false, struggle: false };
     const s = g0.next().value as RaceSolver;
     const hp = s.hp as TrackedHp;
@@ -348,6 +361,7 @@ export function simulate(o: SimInput) {
       vEnd: s.currentSpeed,
       toTop: tTop,
       acts,
+      secs,
       ...flags,
       curve,
     });
@@ -364,7 +378,7 @@ export function simulate(o: SimInput) {
   const req = sorted(required);
   const median = pct(times, 0.5);
   const typical = runs.reduce((a, b) => (Math.abs(b.time - median) < Math.abs(a.time - median) ? b : a));
-  const skillStats: Record<string, { rate: number; at: number; end: number }> = {};
+  const skillStats: Record<string, { rate: number; at: number; end: number; dur?: number; cut?: number }> = {};
   for (const id of [...known, ...debuffs.map((x) => 'd:' + x.slice(1))]) {
     const hits = runs.map((r) => r.acts.get(id)).filter(Boolean) as [number, number][];
     skillStats[id] = {
@@ -372,6 +386,12 @@ export function simulate(o: SimInput) {
       at: hits.length ? pct(sorted(hits.map((h) => h[0])), 0.5) : -1,
       end: hits.length ? pct(sorted(hits.map((h) => (h[1] < 0 ? d : h[1]))), 0.5) : -1,
     };
+    // tempo em que a skill ficou ativa de verdade (cortada pela chegada ou não)
+    const ts = runs.map((r) => [r.secs.get(id), r.time]).filter(([x]) => x) as [[number, number], number][];
+    if (ts.length) {
+      skillStats[id].dur = avg(ts.map(([[a, b], fin]) => (b < 0 ? Math.max(0, fin - a) : b - a)));
+      skillStats[id].cut = ts.filter(([[, b]]) => b < 0).length / ts.length;
+    }
   }
   const pack = (x: any) => ({
     time: x.time,
@@ -383,8 +403,11 @@ export function simulate(o: SimInput) {
     acts: [...x.acts].map(([id, [a, b]]: [string, [number, number]]) => [id, Math.round(a), Math.round(b < 0 ? d : b)]),
   });
   const rate = (k: string) => runs.filter((r) => r[k]).length / n;
+  // chance de passar na checagem de Wit (com mood; acima de 1200 conta metade)
+  const wit = (o.st[4] > 1200 ? 1200 + (o.st[4] - 1200) / 2 : o.st[4] || 1) * (1 + 0.02 * o.mood);
   return {
     samples: n,
+    witChance: o.witChecks === false ? 1 : Math.max(1 - 90 / wit, 0.2),
     maxHp,
     balance: { median: pct(bal, 0.5), worst: pct(bal, 0.1), min: bal[0], max: bal[bal.length - 1] },
     fullSpurt: rate('full'),

@@ -305,7 +305,12 @@ function skillDetailHtml(id) {
   const cm = pickerPvp;
   const d = (cm && cm.m) || 0;
   const last = [...raceCache.values()].pop();
+  const lastKey = [...raceCache.keys()].pop();
+  const inp = lastKey ? JSON.parse(lastKey) : null;
   const st = last && last.skills && last.skills[id];
+  // única: os valores mudam com o nível (Unique Lv)
+  const ulv =
+    def && def.rarity >= 3 && def.rarity <= 5 && inp ? inp.uniqueLv || 1 : 1;
   const cond = (c) =>
     c
       .split("@")
@@ -325,7 +330,9 @@ function skillDetailHtml(id) {
                 `Effect ${e.type}`,
                 (v) => `${v}`,
               ];
-              return `<li>${n} <b>${f(+(e.modifier / 10000).toFixed(4))}</b>${e.target !== 1 ? ' <small class="muted">(others)</small>' : ""}</li>`;
+              const v = e.modifier / 10000;
+              const sc = ulv > 1 ? R.uniqueScale(e.type, ulv) : 1;
+              return `<li>${n} <b>${f(+v.toFixed(4))}</b>${sc !== 1 ? ` <span class="muted">· at Lv ${ulv}</span> <b>${f(+(v * sc).toFixed(4))}</b>` : ""}${e.target !== 1 ? ' <small class="muted">(others)</small>' : ""}</li>`;
             })
             .join("");
           const base = a.baseDuration > 0 ? a.baseDuration / 10000 : 0;
@@ -336,13 +343,50 @@ function skillDetailHtml(id) {
         })
         .join('<hr class="skalt">')
     : '<p class="muted">No race data for this skill.</p>';
+  const legOf = (m) =>
+    m < d / 6
+      ? "Opening leg"
+      : m < (2 * d) / 3
+        ? "Middle leg"
+        : m < (5 * d) / 6
+          ? "Final leg"
+          : "Last spurt";
   const when = st
     ? st.rate
-      ? `Activates in <b>${Math.round(st.rate * 100)}%</b> of races · usually at <b>${Math.round(st.at)}m</b>${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
+      ? `Activates in <b>${Math.round(st.rate * 100)}%</b> of races · usually at <b>${Math.round(st.at)}m</b>${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""} <span class="muted">(${legOf(st.at)})</span>`
       : "Never activates on this course"
     : "";
+  // números da corrida: tempo ativa de verdade, chance pela Wit e quanto vale
+  const facts = [];
+  if (st && st.rate && st.dur != null) {
+    const full = def
+      ? Math.max(
+          ...def.alternatives.map((a) =>
+            a.baseDuration > 0 ? ((a.baseDuration / 10000) * d) / 1000 : 0,
+          ),
+        )
+      : 0;
+    facts.push(
+      `Active for <b>${st.dur.toFixed(1)}s</b> on average${full > st.dur + 0.05 ? ` <span class="muted">of ${+full.toFixed(2)}s</span>` : ""}${st.cut >= 0.01 ? ` · cut short by the finish in <b>${Math.round(st.cut * 100)}%</b>` : ""}`,
+    );
+  }
+  if (def && last && last.witChance != null)
+    facts.push(
+      def.wisdomCheck
+        ? `Wit check <b>${Math.round(last.witChance * 100)}%</b>`
+        : "No Wit check",
+    );
+  const g = gainCache.get(gainTag + "|" + id);
+  if (g) {
+    const cost = SKILLS[id] ? SKILLS[id][3] || 0 : 0;
+    facts.push(
+      `Worth <b>${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b> lengths${cost ? ` · ${((g.mean / cost) * 100).toFixed(2)} per 100 SP` : ""} <span class="muted">(${g.min.toFixed(2)} to ${g.max.toFixed(2)})</span>`,
+    );
+  }
+  if (def && def.jp) facts.push('<span class="rjp">JP values</span>');
   return `<div class="skhead"><span class="skill ${skillClass(id)}">${skillIcon(id)}${esc(skillName(id))}</span><small class="muted">ID ${id}</small><button type="button" class="x" data-skclose aria-label="Close">×</button></div>
     ${when ? `<p class="skwhen">${when}</p>` : ""}
+    ${facts.length ? `<ul class="skfacts">${facts.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}
     ${alts}`;
 }
 const gainCache = new Map(); // entrada + skill → ganho em corpos

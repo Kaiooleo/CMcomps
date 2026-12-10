@@ -11,6 +11,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.debuffList = void 0;
 exports.courseSkills = courseSkills;
+exports.uniqueScale = uniqueScale;
 exports.skill = skill;
 exports.simulate = simulate;
 exports.skillGain = skillGain;
@@ -183,6 +184,10 @@ function courseSkills(courseId, ground, weather, season) {
     });
 }
 /** Dados da skill no motor (condições, efeitos, duração), para a tela de detalhes. */
+/** Quanto o nível da única multiplica um efeito (tipo do efeito, nível 1–10). */
+function uniqueScale(type, lv) {
+    return (0, RaceSolverBuilder_1.uniqueLevelModifier)(type, Math.max(1, Math.min(10, lv || 1)));
+}
 function skill(id) {
     return SKILL_DATA[id] || null;
 }
@@ -259,6 +264,8 @@ function simulate(o) {
     b0.hpPolicyFactory((c, p, r) => new TrackedHp(c, p.groundCondition, r));
     // skills que ativaram nesta corrida: id → [início, fim]
     let acts = new Map();
+    // e quando (segundos): id → [início, fim]; fim -1 = ainda ativa na chegada
+    let secs = new Map();
     let flags = { kakari: false, downhill: false, charged: false, struggle: false };
     b0.onSkillActivate((s, id, p) => {
         if (p !== RaceSolver_1.Perspective.Self) {
@@ -275,13 +282,19 @@ function simulate(o) {
             flags.charged = true;
         else if (id === 'itidoriarasoi')
             flags.struggle = true;
-        else if (!acts.has(id))
+        else if (!acts.has(id)) {
             acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
+            if (timed.has(id))
+                secs.set(id, [s.accumulatetime.t, -1]);
+        }
     });
     b0.onSkillDeactivate((s, id, p) => {
         const a = acts.get(p === RaceSolver_1.Perspective.Self ? id : 'd:' + id.slice(1));
         if (a && a[1] < 0)
             a[1] = Math.min(s.pos, d);
+        const t = p === RaceSolver_1.Perspective.Self ? secs.get(id) : undefined;
+        if (t && t[1] < 0 && s.pos < d)
+            t[1] = s.accumulatetime.t;
     });
     const g0 = b0.build();
     const g1 = b1.build();
@@ -290,6 +303,7 @@ function simulate(o) {
     let maxHp = 0;
     for (let i = 0; i < n; ++i) {
         acts = new Map();
+        secs = new Map();
         flags = { kakari: false, downhill: false, charged: false, struggle: false };
         const s = g0.next().value;
         const hp = s.hp;
@@ -327,6 +341,7 @@ function simulate(o) {
             vEnd: s.currentSpeed,
             toTop: tTop,
             acts,
+            secs,
             ...flags,
             curve,
         });
@@ -351,6 +366,12 @@ function simulate(o) {
             at: hits.length ? pct(sorted(hits.map((h) => h[0])), 0.5) : -1,
             end: hits.length ? pct(sorted(hits.map((h) => (h[1] < 0 ? d : h[1]))), 0.5) : -1,
         };
+        // tempo em que a skill ficou ativa de verdade (cortada pela chegada ou não)
+        const ts = runs.map((r) => [r.secs.get(id), r.time]).filter(([x]) => x);
+        if (ts.length) {
+            skillStats[id].dur = avg(ts.map(([[a, b], fin]) => (b < 0 ? Math.max(0, fin - a) : b - a)));
+            skillStats[id].cut = ts.filter(([[, b]]) => b < 0).length / ts.length;
+        }
     }
     const pack = (x) => ({
         time: x.time,
@@ -362,8 +383,11 @@ function simulate(o) {
         acts: [...x.acts].map(([id, [a, b]]) => [id, Math.round(a), Math.round(b < 0 ? d : b)]),
     });
     const rate = (k) => runs.filter((r) => r[k]).length / n;
+    // chance de passar na checagem de Wit (com mood; acima de 1200 conta metade)
+    const wit = (o.st[4] > 1200 ? 1200 + (o.st[4] - 1200) / 2 : o.st[4] || 1) * (1 + 0.02 * o.mood);
     return {
         samples: n,
+        witChance: o.witChecks === false ? 1 : Math.max(1 - 90 / wit, 0.2),
         maxHp,
         balance: { median: pct(bal, 0.5), worst: pct(bal, 0.1), min: bal[0], max: bal[bal.length - 1] },
         fullSpurt: rate('full'),
