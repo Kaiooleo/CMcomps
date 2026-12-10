@@ -6544,3 +6544,11 @@ select.rwit.off {
   border-color: #e5484d;
   background-color: color-mix(in srgb, #e5484d 14%, transparent);
 }
+/* Finder: condições que dependem das outras Umas (o ganho vale "se" acontecer) */
+.rfind .fsit {
+  display: block;
+  margin: 3px 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #d9a21b;
+}

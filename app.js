@@ -4438,6 +4438,53 @@
       return !(window.CM_SKILL_INFO && skillMisfit(id, t));
     });
   }
+  /* Condições que o simulador não vê (dependem das outras Umas): ele supõe que acontecem em
+     algum momento sorteado. O Finder mostra quais são, para ler o ganho como "se". */
+  const SITUATIONS = [
+    [/^blocked_front/, "if blocked"],
+    [/^blocked_side/, "if blocked at the side"],
+    [/^blocked_all/, "if boxed in"],
+    [/^is_surrounded$/, "if surrounded"],
+    [/^infront_near_lane_time/, "if right behind another Uma"],
+    [/^behind_near_lane_time/, "if another Uma is right behind"],
+    [/^(near_count|near_infront_count)$/, "if close to others"],
+    [/^bashin_diff_/, "depends on gaps"],
+    [/^change_order_onetime$/, "if it changes position"],
+    [/^change_order_up_/, "if it moves up"],
+    [/^is_overtake$/, "if passing"],
+    [/^overtake_target/, "if being passed"],
+    [/^is_move_lane$/, "if changing lanes"],
+    [/temptation_count/, "if others get rushed"],
+    [/^distance_diff_/, "depends on gap to the leader"],
+    [/^running_style_count_same/, "depends on styles in the race"],
+    [/^is_behind_in$/, "if behind on the inside"],
+    [/^visiblehorse$/, "depends on Umas in view"],
+    [/character_activate_advantage_skill$/, "if others use skills"],
+    [/^same_skill_horse_count$/, "depends on others with it"],
+    [/^lane_type$/, "depends on its lane"],
+  ];
+  function sitHtml(id) {
+    const sit = situationsOf(id);
+    return sit.length
+      ? `<span class="fsit" title="The simulator can't see other Umas, so it assumes this happens at some point in every race">${esc(sit.join(" · "))}</span>`
+      : "";
+  }
+  function situationsOf(id) {
+    const eng = window.CMRace && window.CMRace.skill(String(id));
+    if (!eng) return [];
+    const out = new Set();
+    for (const a of eng.alternatives)
+      for (const [
+        ,
+        k,
+      ] of `${a.precondition || ""}&${a.condition || ""}`.matchAll(
+        /([a-z_0-9]+)\s*(?:==|!=|>=|<=|>|<)/g,
+      )) {
+        const hit = SITUATIONS.find(([re]) => re.test(k));
+        if (hit) out.add(hit[1]);
+      }
+    return [...out];
+  }
   /** SP para comprar (sem dica): dourada inclui a branca que ainda não está no plano. */
   function finderCost(b, id) {
     const cost = (x) => (SKILLS[x] ? SKILLS[x][3] || 0 : 0);
@@ -4519,7 +4566,7 @@
     const rows = shown
       .map(([id, v]) => {
         const c = finderCost(b, id);
-        return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(inhCard(id) ? SKILLS[id][0] : skillName(id))}</button></td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td>${canAdd ? `<td><button type="button" class="btn sm" data-fadd="${id}" aria-label="Add">+<span class="nmob"> Add</span></button></td>` : ""}</tr>`;
+        return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(inhCard(id) ? SKILLS[id][0] : skillName(id))}</button>${sitHtml(id)}</td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td>${canAdd ? `<td><button type="button" class="btn sm" data-fadd="${id}" aria-label="Add">+<span class="nmob"> Add</span></button></td>` : ""}</tr>`;
       })
       .join("");
     const done = cands.length - pending;
