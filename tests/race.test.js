@@ -300,3 +300,21 @@ test("rival rushed: ativa no Simulator, chance estimada no Finder", () => {
   );
   assert.strictEqual(g.chance, c);
 });
+
+test("skill que só quebra em outro estilo sai da corrida (Circulating Love, Late Surger)", () => {
+  const o = {
+    courseId: 10606,
+    ground: 0,
+    mood: 2,
+    style: "Late Surger",
+    st: [1200, 1000, 1000, 800, 1000],
+    distApt: "A",
+    surfApt: "A",
+    styleApt: "A",
+    skills: ["200331", "101321"],
+    samples: 10,
+  };
+  const r = R.simulate(o);
+  assert.ok(r.time.median > 0);
+  assert.ok(r.skills["200331"]);
+});

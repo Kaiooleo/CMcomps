@@ -190,9 +190,11 @@ const COURSE_KEYS = ['track_id', 'rotation', 'season', 'weather', 'ground_condit
  * saem da simulação em vez de derrubar a corrida inteira. Testa cada uma sozinha, uma vez.
  */
 const okCache = new Map();
-function supported(id, courseId, other = false) {
+function supported(id, courseId, other = false, style) {
     const sid = other ? 'x' + id : id;
     if (!(sid in SKILL_DATA))
+        return false;
+    if (style && badFor.has(sid + '|' + courseId + '|' + style))
         return false;
     const k = sid + '|' + courseId;
     let ok = okCache.get(k);
@@ -216,9 +218,47 @@ function supported(id, courseId, other = false) {
     }
     return ok;
 }
+// skills que derrubaram uma corrida com esta entrada (estilo etc.): id|pista|estilo
+const badFor = new Set();
+const badKey = (id, o) => id + '|' + o.courseId + '|' + o.style;
+/**
+ * Roda `run`; se uma skill derrubar a corrida numa situação que o teste de supported() não pegou
+ * (outro estilo, outra posição), acha qual foi testando cada uma com esta entrada, tira e roda de novo.
+ */
+function guard(o, run) {
+    try {
+        return run(o);
+    }
+    catch (e) {
+        const q = { ...o, samples: Math.min(o.samples ?? 200, 30) };
+        let found = false;
+        for (const id of o.skills) {
+            try {
+                simulate0({ ...q, skills: [id], debuffs: [] });
+            }
+            catch {
+                badFor.add(badKey(id, o));
+                found = true;
+            }
+        }
+        for (const id of o.debuffs || []) {
+            try {
+                simulate0({ ...q, skills: [], debuffs: [id] });
+            }
+            catch {
+                badFor.add(badKey('x' + id, o));
+                found = true;
+            }
+        }
+        if (!found)
+            throw e;
+        return run(clean(o));
+    }
+}
 const clean = (o) => {
-    const skills = o.skills.filter((id) => !(id in SKILL_DATA) || supported(id, o.courseId));
-    const debuffs = o.debuffs && o.debuffs.filter((id) => !('x' + id in SKILL_DATA) || supported(id, o.courseId, true));
+    const skills = o.skills.filter((id) => !(id in SKILL_DATA) || (supported(id, o.courseId) && !badFor.has(badKey(id, o))));
+    const debuffs = o.debuffs &&
+        o.debuffs.filter((id) => !('x' + id in SKILL_DATA) || (supported(id, o.courseId, true) && !badFor.has(badKey('x' + id, o))));
     return skills.length === o.skills.length && (debuffs || []).length === (o.debuffs || []).length ? o : { ...o, skills, debuffs };
 };
 function courseSkills(courseId, ground, weather, season) {
@@ -308,7 +348,9 @@ function hpToStamina(strategy, hp, d, mood) {
     return Math.max(0, Math.ceil(s));
 }
 function simulate(o) {
-    o = clean(o);
+    return guard(clean(o), simulate0);
+}
+function simulate0(o) {
     const n = o.samples ?? 200;
     const strategy = STRATEGY[o.style] || 'Senkou';
     const course = CourseData_1.CourseHelpers.getCourse(o.courseId);
@@ -578,11 +620,14 @@ function simulate(o) {
 function skillGain(o, id, samples = 100) {
     if (!supported(id, o.courseId))
         return null;
-    o = clean(o);
     if (!(id in SKILL_DATA))
         return null;
-    const others = o.skills.filter((x) => x !== id);
-    return gainBetween(o, [others, o.debuffs || []], [[...others, id], o.debuffs || []], samples);
+    return guard(clean(o), (o) => {
+        if (badFor.has(badKey(id, o)))
+            return null;
+        const others = o.skills.filter((x) => x !== id);
+        return gainBetween(o, [others, o.debuffs || []], [[...others, id], o.debuffs || []], samples);
+    });
 }
 /**
  * Quanto um debuff recebido custa (corpos, negativo = perde): com todos os debuffs contra
@@ -591,10 +636,13 @@ function skillGain(o, id, samples = 100) {
 function debuffGain(o, id, samples = 100) {
     if (id != null && !supported(id, o.courseId, true))
         return null;
-    o = clean(o);
-    const all = o.debuffs || [];
-    const without = id == null ? [] : all.filter((x) => x !== id);
-    return gainBetween(o, [o.skills, without], [o.skills, all], samples);
+    return guard(clean(o), (o) => {
+        const all = o.debuffs || [];
+        if (id != null && badFor.has(badKey('x' + id, o)))
+            return null;
+        const without = id == null ? [] : all.filter((x) => x !== id);
+        return gainBetween(o, [o.skills, without], [o.skills, all], samples);
+    });
 }
 /**
  * Tempo e velocidade na chegada de cada corrida. As sementes da Wit saem da ordem de
@@ -696,17 +744,21 @@ function gainBetween(o, A, B, samples) {
  * as skills testadas com o mesmo número de corridas).
  */
 function baseRuns(o, samples = 100) {
-    o = clean(o);
-    return finishRuns(o, o.skills, o.debuffs || [], [o.skills, o.debuffs || []], samples);
+    return guard(clean(o), (o) => finishRuns(o, o.skills, o.debuffs || [], [o.skills, o.debuffs || []], samples));
 }
 /** Ganho da skill `id` (já em o.skills, no fim) contra as corridas de baseRuns. */
 function skillGainVs(o, id, base) {
     if (!supported(id, o.courseId))
         return null;
-    o = clean(o);
-    const others = [...o.skills.filter((x) => x !== id), id];
-    const debs = o.debuffs || [];
-    const g = gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));
+    const g = guard(clean(o), (o) => {
+        if (badFor.has(badKey(id, o)))
+            return null;
+        const others = [...o.skills.filter((x) => x !== id), id];
+        const debs = o.debuffs || [];
+        return gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));
+    });
+    if (!g)
+        return null;
     const c = rivalChance(o, id);
     return c == null ? g : { mean: g.mean * c, median: g.median * c, min: g.min * c, max: g.max * c, chance: c };
 }
@@ -3511,6 +3563,11 @@ class RaceSolver {
                 else
                     n = 3;
                 return base * n;
+            }
+            // CMCOMPS: GameTora: each uphill section completed before activation adds 0.5s, up to 4 times
+            case 8: {
+                const done = this.course.slopes.filter(h => h.slope > 0 && h.start + h.length <= this.pos).length;
+                return base + 0.5 * Math.min(4, done);
             }
             case exports.FUNC_SCALING:
                 return ef.durationScalingFunc(this, base, this.skillRngs.get(skillId));

@@ -222,9 +222,10 @@ const COURSE_KEYS = ['track_id', 'rotation', 'season', 'weather', 'ground_condit
  * saem da simulação em vez de derrubar a corrida inteira. Testa cada uma sozinha, uma vez.
  */
 const okCache = new Map<string, boolean>();
-export function supported(id: string, courseId: number, other = false): boolean {
+export function supported(id: string, courseId: number, other = false, style?: string): boolean {
   const sid = other ? 'x' + id : id;
   if (!(sid in SKILL_DATA)) return false;
+  if (style && badFor.has(sid + '|' + courseId + '|' + style)) return false;
   const k = sid + '|' + courseId;
   let ok = okCache.get(k);
   if (ok == null) {
@@ -245,9 +246,48 @@ export function supported(id: string, courseId: number, other = false): boolean 
   }
   return ok;
 }
+// skills que derrubaram uma corrida com esta entrada (estilo etc.): id|pista|estilo
+const badFor = new Set<string>();
+const badKey = (id: string, o: SimInput) => id + '|' + o.courseId + '|' + o.style;
+/**
+ * Roda `run`; se uma skill derrubar a corrida numa situação que o teste de supported() não pegou
+ * (outro estilo, outra posição), acha qual foi testando cada uma com esta entrada, tira e roda de novo.
+ */
+function guard<T>(o: SimInput, run: (o: SimInput) => T): T {
+  try {
+    return run(o);
+  } catch (e) {
+    const q = { ...o, samples: Math.min(o.samples ?? 200, 30) };
+    let found = false;
+    for (const id of o.skills) {
+      try {
+        simulate0({ ...q, skills: [id], debuffs: [] });
+      } catch {
+        badFor.add(badKey(id, o));
+        found = true;
+      }
+    }
+    for (const id of o.debuffs || []) {
+      try {
+        simulate0({ ...q, skills: [], debuffs: [id] });
+      } catch {
+        badFor.add(badKey('x' + id, o));
+        found = true;
+      }
+    }
+    if (!found) throw e;
+    return run(clean(o));
+  }
+}
 const clean = (o: SimInput): SimInput => {
-  const skills = o.skills.filter((id) => !(id in SKILL_DATA) || supported(id, o.courseId));
-  const debuffs = o.debuffs && o.debuffs.filter((id) => !('x' + id in SKILL_DATA) || supported(id, o.courseId, true));
+  const skills = o.skills.filter(
+    (id) => !(id in SKILL_DATA) || (supported(id, o.courseId) && !badFor.has(badKey(id, o))),
+  );
+  const debuffs =
+    o.debuffs &&
+    o.debuffs.filter(
+      (id) => !('x' + id in SKILL_DATA) || (supported(id, o.courseId, true) && !badFor.has(badKey('x' + id, o))),
+    );
   return skills.length === o.skills.length && (debuffs || []).length === (o.debuffs || []).length ? o : { ...o, skills, debuffs };
 };
 
@@ -339,7 +379,9 @@ function hpToStamina(strategy: string, hp: number, d: number, mood: number) {
 }
 
 export function simulate(o: SimInput) {
-  o = clean(o);
+  return guard(clean(o), simulate0);
+}
+function simulate0(o: SimInput) {
   const n = o.samples ?? 200;
   const strategy = STRATEGY[o.style] || 'Senkou';
   const course = CourseHelpers.getCourse(o.courseId);
@@ -597,10 +639,12 @@ export function simulate(o: SimInput) {
  */
 export function skillGain(o: SimInput, id: string, samples = 100) {
   if (!supported(id, o.courseId)) return null;
-  o = clean(o);
   if (!(id in SKILL_DATA)) return null;
-  const others = o.skills.filter((x) => x !== id);
-  return gainBetween(o, [others, o.debuffs || []], [[...others, id], o.debuffs || []], samples);
+  return guard(clean(o), (o) => {
+    if (badFor.has(badKey(id, o))) return null;
+    const others = o.skills.filter((x) => x !== id);
+    return gainBetween(o, [others, o.debuffs || []], [[...others, id], o.debuffs || []], samples);
+  });
 }
 
 /**
@@ -609,10 +653,12 @@ export function skillGain(o: SimInput, id: string, samples = 100) {
  */
 export function debuffGain(o: SimInput, id: string | null, samples = 100) {
   if (id != null && !supported(id, o.courseId, true)) return null;
-  o = clean(o);
-  const all = o.debuffs || [];
-  const without = id == null ? [] : all.filter((x) => x !== id);
-  return gainBetween(o, [o.skills, without], [o.skills, all], samples);
+  return guard(clean(o), (o) => {
+    const all = o.debuffs || [];
+    if (id != null && badFor.has(badKey('x' + id, o))) return null;
+    const without = id == null ? [] : all.filter((x) => x !== id);
+    return gainBetween(o, [o.skills, without], [o.skills, all], samples);
+  });
 }
 
 /**
@@ -713,17 +759,19 @@ function gainBetween(o: SimInput, A: [string[], string[]], B: [string[], string[
  * as skills testadas com o mesmo número de corridas).
  */
 export function baseRuns(o: SimInput, samples = 100) {
-  o = clean(o);
-  return finishRuns(o, o.skills, o.debuffs || [], [o.skills, o.debuffs || []], samples);
+  return guard(clean(o), (o) => finishRuns(o, o.skills, o.debuffs || [], [o.skills, o.debuffs || []], samples));
 }
 
 /** Ganho da skill `id` (já em o.skills, no fim) contra as corridas de baseRuns. */
 export function skillGainVs(o: SimInput, id: string, base: [number, number][]) {
   if (!supported(id, o.courseId)) return null;
-  o = clean(o);
-  const others = [...o.skills.filter((x) => x !== id), id];
-  const debs = o.debuffs || [];
-  const g = gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));
+  const g = guard(clean(o), (o) => {
+    if (badFor.has(badKey(id, o))) return null;
+    const others = [...o.skills.filter((x) => x !== id), id];
+    const debs = o.debuffs || [];
+    return gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));
+  });
+  if (!g) return null;
   const c = rivalChance(o, id);
   return c == null ? g : { mean: g.mean * c, median: g.median * c, min: g.min * c, max: g.max * c, chance: c };
 }

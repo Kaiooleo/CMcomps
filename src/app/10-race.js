@@ -1247,7 +1247,7 @@ function engineNoteHtml(inp) {
     if (!e) none.push(name(+id));
     else if (
       window.CMRace.supported &&
-      !window.CMRace.supported(String(id), inp.courseId) &&
+      !window.CMRace.supported(String(id), inp.courseId, false, inp.style) &&
       e.alternatives.some((a) => a.effects.some((f) => f.target === 1))
     )
       none.push(name(+id));
@@ -1385,7 +1385,7 @@ function finderHtml(t, b, inp, redraw) {
     // versões que encadeiam em outra skill somam, não competem
     if (
       chk.used.some((i) =>
-        /is_activate_other_skill_detail|is_used_skill_id/.test(
+        /is_activate_other_skill_detail|is_used_skill_id(?!_with)/.test(
           def.alternatives[i].condition,
         ),
       )

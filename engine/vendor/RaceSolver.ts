@@ -1039,6 +1039,11 @@ export class RaceSolver {
 			else n = 3;
 			return base * n;
 		}
+		// CMCOMPS: GameTora: each uphill section completed before activation adds 0.5s, up to 4 times
+		case 8: {
+			const done = this.course.slopes.filter(h => h.slope > 0 && h.start + h.length <= this.pos).length;
+			return base + 0.5 * Math.min(4, done);
+		}
 		case FUNC_SCALING:
 			return ef.durationScalingFunc!(this, base, this.skillRngs.get(skillId)!);
 		default:
