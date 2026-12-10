@@ -4421,7 +4421,12 @@
   function finderCandidates(t, b) {
     const sk = b.sk;
     const have = new Set(sk.map(([x]) => x));
+    // a própria personagem não pode ser mãe/avó: sem as únicas dela (de qualquer versão)
+    const myCard = CARD_OF_NAME.get(t.n);
+    const myChara = myCard ? Math.floor(myCard / 100) : 0;
     return SKILL_LIST.map(([id]) => id).filter((id) => {
+      const owner = inhCard(id);
+      if (owner && myChara && Math.floor(owner / 100) === myChara) return false;
       const x = SKILLS[id];
       // herdadas (únicas de outras Umas, 9xxxxx) só no filtro "Inherited"
       const inh = id >= 900000;
