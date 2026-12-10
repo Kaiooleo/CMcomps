@@ -226,6 +226,8 @@ const racePins = new WeakMap();
 // true (ou o redesenho pendente) enquanto uma caixa está sendo arrastada
 let raceHold = false;
 const pinsOf = (t) => (t && racePins.get(t)) || {};
+// ponto médio de ativação (mediana das corridas) de cada skill sem estar presa
+const pinAvg = new WeakMap();
 function setPin(t, id, m) {
   const p = { ...pinsOf(t) };
   if (m == null) delete p[id];
@@ -621,6 +623,18 @@ function raceTabHtml(t) {
   const f = L.raceSim(raceInput(t, b, cm));
   const inp = engineInput(t, b, cm);
   const r = inp && engineRun(inp, redraw);
+  // ponto médio de cada skill no sorteio normal (para o botão "Average" das skills presas)
+  if (r && r.skills) {
+    const avg = { ...(pinAvg.get(t) || {}) };
+    for (const id of inp.skills)
+      if (
+        !(inp.fixedAt && inp.fixedAt[id] != null) &&
+        r.skills[id] &&
+        r.skills[id].at >= 0
+      )
+        avg[id] = Math.round(r.skills[id].at);
+    pinAvg.set(t, avg);
+  }
   // build para comparar
   const team = pickerPvpId && !sim ? record(pickerPvpId).team : [];
   const planB = t.vet && t.plan && t.plan.st.some(Boolean) ? t.plan : null;
@@ -1200,6 +1214,7 @@ function finderCandidates(t, b) {
     return !(window.CM_SKILL_INFO && skillMisfit(id, t));
   });
 }
+const avgOf = (t, id) => (pinAvg.get(t) || {})[id];
 /** Skills presas: onde estão e como soltar. */
 function pinChipsHtml(t, inp) {
   const p = (inp && inp.fixedAt) || {};
@@ -1208,7 +1223,7 @@ function pinChipsHtml(t, inp) {
   return `<p class="rpins">${ids
     .map(
       (id) =>
-        `<span class="rpin">📌 ${esc(skillName(+id))} at <b>${p[id].toLocaleString("en")}m</b><button type="button" class="x" data-unpin="${id}" aria-label="Back to random">×</button></span>`,
+        `<span class="rpin">📌 ${esc(skillName(+id))} at <b>${p[id].toLocaleString("en")}m</b>${avgOf(t, id) != null && avgOf(t, id) !== p[id] ? `<button type="button" class="lnk" data-pinavg="${id}" title="Put it at its average point (${avgOf(t, id).toLocaleString("en")}m)">↺ Average</button>` : ""}<button type="button" class="x" data-unpin="${id}" aria-label="Back to random" title="Back to random">×</button></span>`,
     )
     .join("")}</p>`;
 }
