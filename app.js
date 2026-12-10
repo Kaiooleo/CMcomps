@@ -1008,7 +1008,26 @@
     const s = SKILLS[id] || SKILLS[id - 800000];
     const i = s ? SKILL_ICON_IDX.get(s[2]) : undefined;
     if (i == null) return "";
-    return `<i class="skico" style="background-position:${((i % 15) * 100) / 14}% ${(Math.floor(i / 15) * 100) / 8}%" aria-hidden="true"></i>`;
+    return `<i class="skico" style="background-position:${((i % 15) * 100) / 14}% ${(Math.floor(i / 15) * 100) / 8}%" aria-hidden="true"></i>${inhFace(id)}`;
+  }
+  // única herdada (9xxxxx) → a carta dona dela: 900041 é a única 100041 (Maruzensky)
+  const UNIQUE_CARD = new Map();
+  for (const [card, u] of Object.entries(window.CM_UNIQUE_SKILL || {})) {
+    UNIQUE_CARD.set(u, +card);
+    // carta de 1–2★: a herdada sai da versão de 3★ (id + 90000)
+    if (u < 100000 && !UNIQUE_CARD.has(u + 90000))
+      UNIQUE_CARD.set(u + 90000, +card);
+  }
+  /** Carta de onde vem uma única herdada (null nas outras skills). */
+  const inhCard = (id) =>
+    id >= 900000 && id < 1000000 ? UNIQUE_CARD.get(id - 800000) || null : null;
+  /** Rostinho da Uma dona da única herdada, ao lado do ícone da skill. */
+  function inhFace(id) {
+    const c = inhCard(id);
+    const n = c && CARD_NAME[c];
+    return n
+      ? `<span class="inhface" title="From ${esc(n)}">${charImg(n)}</span>`
+      : "";
   }
   const skillClass = (id) => {
     const r = skillRarity(id);
@@ -2632,6 +2651,7 @@
       else if (el.matches("[data-rview]")) raceView = el.value;
       else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
       else if (el.matches("[data-fsort]")) finderSort = el.value;
+      else if (el.matches("[data-finh]")) finderInh = !!el.value;
       else if (el.matches("[data-cst]") && raceCopy)
         raceCopy.st[+el.dataset.cst] = Math.max(
           1,
@@ -4215,6 +4235,7 @@
      douradas que servem para o estilo, a distância e o piso) e ordena pelo ganho. */
   const finderOn = new Set(); // builds em que a busca foi pedida
   let finderSort = "len"; // len (corpos) ou sp (corpos por 100 SP)
+  let finderInh = false; // true: só as únicas herdadas (dos pais)
   let finderAll = false;
   const FINDER_RUNS = 100;
   function finderCandidates(t, b) {
@@ -4222,7 +4243,9 @@
     const have = new Set(sk.map(([x]) => x));
     return SKILL_LIST.map(([id]) => id).filter((id) => {
       const x = SKILLS[id];
-      if (!x || x[1] < 1 || x[1] > 2 || id >= 900000 || have.has(id))
+      // herdadas (únicas de outras Umas, 9xxxxx) só no filtro "Inherited"
+      const inh = id >= 900000;
+      if (!x || x[1] < 1 || x[1] > 2 || inh !== finderInh || have.has(id))
         return false;
       if (!skillOk(id) || L.skillBlocker(id, sk, SKILLS)) return false;
       // só as que o motor conhece
@@ -4286,12 +4309,12 @@
     const rows = shown
       .map(([id, v]) => {
         const c = finderCost(b, id);
-        return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td>${canAdd ? `<td><button type="button" class="btn sm" data-fadd="${id}">+ Add</button></td>` : ""}</tr>`;
+        return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(inhCard(id) ? SKILLS[id][0] : skillName(id))}</button></td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td>${canAdd ? `<td><button type="button" class="btn sm" data-fadd="${id}" aria-label="Add">+<span class="nmob"> Add</span></button></td>` : ""}</tr>`;
       })
       .join("");
     const done = cands.length - pending;
     return `<div class="${foldCls(open)} rfold">${foldHead("race-finder", "Skills to buy", pending ? `testing ${done}/${cands.length}…` : `${cands.length} skills tested`, open)}<div class="foldb">
-      <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<label>Sort <select data-fsort><option value="len" ${finderSort === "len" ? "selected" : ""}>Lengths</option><option value="sp" ${finderSort === "sp" ? "selected" : ""}>Lengths per 100 SP</option></select></label><small class="muted">${FINDER_RUNS * 2} races each · white and gold skills that fit this style, distance and surface</small></div>
+      <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<label>Show <select data-finh><option value="">Skills</option><option value="1" ${finderInh ? "selected" : ""}>Inherited uniques</option></select></label><label>Sort <select data-fsort><option value="len" ${finderSort === "len" ? "selected" : ""}>Lengths</option><option value="sp" ${finderSort === "sp" ? "selected" : ""}>Lengths per 100 SP</option></select></label><small class="muted">${FINDER_RUNS * 2} races each · ${finderInh ? "uniques from parents that fit" : "white and gold skills that fit"} this style, distance and surface</small></div>
       ${rows ? `<table class="rsktab rfind"><thead><tr><th>Skill</th><th>SP</th><th>Lengths</th><th class="nw">/100 SP</th>${canAdd ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` : ""}
       ${res.length > 25 ? `<button type="button" class="btn sm" data-fall>${finderAll ? "Show top 25" : `Show all ${res.length}`}</button>` : ""}
     </div></div>`;

@@ -490,6 +490,7 @@ function bindRaceEvents(card, t, persist) {
     else if (el.matches("[data-rview]")) raceView = el.value;
     else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
     else if (el.matches("[data-fsort]")) finderSort = el.value;
+    else if (el.matches("[data-finh]")) finderInh = !!el.value;
     else if (el.matches("[data-cst]") && raceCopy)
       raceCopy.st[+el.dataset.cst] = Math.max(
         1,

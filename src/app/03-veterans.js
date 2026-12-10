@@ -46,7 +46,26 @@ function skillIcon(id) {
   const s = SKILLS[id] || SKILLS[id - 800000];
   const i = s ? SKILL_ICON_IDX.get(s[2]) : undefined;
   if (i == null) return "";
-  return `<i class="skico" style="background-position:${((i % 15) * 100) / 14}% ${(Math.floor(i / 15) * 100) / 8}%" aria-hidden="true"></i>`;
+  return `<i class="skico" style="background-position:${((i % 15) * 100) / 14}% ${(Math.floor(i / 15) * 100) / 8}%" aria-hidden="true"></i>${inhFace(id)}`;
+}
+// única herdada (9xxxxx) → a carta dona dela: 900041 é a única 100041 (Maruzensky)
+const UNIQUE_CARD = new Map();
+for (const [card, u] of Object.entries(window.CM_UNIQUE_SKILL || {})) {
+  UNIQUE_CARD.set(u, +card);
+  // carta de 1–2★: a herdada sai da versão de 3★ (id + 90000)
+  if (u < 100000 && !UNIQUE_CARD.has(u + 90000))
+    UNIQUE_CARD.set(u + 90000, +card);
+}
+/** Carta de onde vem uma única herdada (null nas outras skills). */
+const inhCard = (id) =>
+  id >= 900000 && id < 1000000 ? UNIQUE_CARD.get(id - 800000) || null : null;
+/** Rostinho da Uma dona da única herdada, ao lado do ícone da skill. */
+function inhFace(id) {
+  const c = inhCard(id);
+  const n = c && CARD_NAME[c];
+  return n
+    ? `<span class="inhface" title="From ${esc(n)}">${charImg(n)}</span>`
+    : "";
 }
 const skillClass = (id) => {
   const r = skillRarity(id);
