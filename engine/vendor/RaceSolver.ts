@@ -1103,6 +1103,10 @@ export class RaceSolver {
 		case 31:
 		case 37:
 			return base * 1.2;
+		// CMCOMPS: 30 (Circulating Love): 1x to 3x by Love received from fans (GameTora), which the
+		// simulator does not track: taken at the top tier like the scenario ones
+		case 30:
+			return base * 3;
 		case 34:
 			return base;
 		// CMCOMPS: GameTora's effect notes, added to the effect's base value (base here is already the

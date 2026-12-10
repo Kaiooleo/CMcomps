@@ -3007,6 +3007,17 @@
   // mapas das pistas (GameTora), guardados no site: img/courses/<id do curso>.webp
   const COURSE_IMG = (cd) => `img/courses/${cd[8]}.webp`;
   /** Números das curvas como no jogo: contando da chegada para trás, a última é a 4. */
+  /** Partes de [0, d] fora de todos os trechos dados (pelo menos 5 m). */
+  function gapsOf(spans, d) {
+    const out = [];
+    let at = 0;
+    for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) {
+      if (a - at >= 5) out.push([at, a]);
+      at = Math.max(at, b);
+    }
+    if (d - at >= 5) out.push([at, d]);
+    return out;
+  }
   const cornerNums = (cd) =>
     cd[5].map((_, i) => 4 - ((cd[5].length - 1 - i) % 4));
   /**
@@ -3119,6 +3130,17 @@
       ...cd[5].map(
         ([s0, len], i) =>
           `<span class="cc-co" style="left:${X(s0)}%;width:${W(s0, s0 + len)}%" title="Corner ${nums[i]} · ${s0}–${s0 + len}m"><b><span class="lbf">Corner ${nums[i]}</span><span class="lbs">C${nums[i]}</span></b></span>`,
+      ),
+      // trechos que não são reta nem curva (a largada em algumas pistas): uma faixa neutra
+      ...gapsOf(
+        [
+          ...cd[6].map(([a, b]) => [a, b]),
+          ...cd[5].map(([a, len]) => [a, a + len]),
+        ],
+        d,
+      ).map(
+        ([a, b]) =>
+          `<span class="cc-gap" style="left:${X(a)}%;width:${W(a, b)}%" title="${a === 0 ? "Start" : "Neither straight nor corner"} · ${Math.round(a)}–${Math.round(b)}m"><b>${a === 0 ? '<span class="lbf">Start</span><span class="lbs">St</span>' : ""}</b></span>`,
       ),
     ].join("");
     const ph = [

@@ -4427,6 +4427,14 @@ button.skill {
   background: #f8cfa8;
   color: #9a5413;
 }
+.cc-gap {
+  background: repeating-linear-gradient(
+    135deg,
+    #dde3ea 0 6px,
+    #eef1f5 6px 12px
+  );
+  color: #5b6573;
+}
 .cc-ph.op {
   background: #2fa36b;
   color: #fff;
