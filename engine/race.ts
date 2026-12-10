@@ -209,6 +209,38 @@ export function courseSkills(courseId: string, ground: number, weather: number, 
 }
 
 /** Dados da skill no motor (condições, efeitos, duração), para a tela de detalhes. */
+/**
+ * Cada condição da skill nesta pista e com esta Uma: onde pode valer (metros) e se ainda
+ * depende da corrida; e quais versões (alternatives) da skill a corrida usa.
+ */
+export function skillCheck(o: SimInput, id: string) {
+  if (!(id in SKILL_DATA)) return null;
+  const strategy = STRATEGY[o.style] || 'Senkou';
+  const mood = o.mood as Mood;
+  const horse = {
+    speed: o.st[0] || 1,
+    stamina: o.st[1] || 1,
+    power: o.st[2] || 1,
+    guts: o.st[3] || 1,
+    wisdom: o.st[4] || 1,
+    strategy,
+    distanceAptitude: o.distApt,
+    surfaceAptitude: o.surfApt,
+    strategyAptitude: o.styleApt,
+    mood,
+  };
+  const b = new RaceSolverBuilder(1)
+    .course(o.courseId)
+    .ground((o.ground + 1) as GroundCondition)
+    .mood(mood)
+    .weather((o.weather || 1) as any)
+    .season((o.season || 1) as any)
+    .order(...ORDER[strategy])
+    .numUmas(9);
+  b.horse(horse as any).otherHorse(horse as any);
+  return b.checkSkill(id);
+}
+
 /** Quanto o nível da única multiplica um efeito (tipo do efeito, nível 1–10). */
 export function uniqueScale(type: number, lv: number) {
   return uniqueLevelModifier(type, Math.max(1, Math.min(10, lv || 1)));

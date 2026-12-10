@@ -3723,19 +3723,66 @@
     // única: os valores mudam com o nível (Unique Lv)
     const ulv =
       def && def.rarity >= 3 && def.rarity <= 5 && inp ? inp.uniqueLv || 1 : 1;
-    const cond = (c) =>
+    // cada condição nesta pista e com esta Uma (✓ vale, ✗ nunca, ~ só na corrida, ? depende
+    // das outras Umas) e qual versão da skill a corrida usa
+    const realId = R && R.skill(String(id)) ? String(id) : String(id - 800000);
+    let chk = null;
+    try {
+      chk = R && inp && R.skillCheck ? R.skillCheck(inp, realId) : null;
+    } catch {
+      chk = null;
+    }
+    const fmtAt = (at) =>
+      at
+        .slice(0, 3)
+        .map(([a, b]) => (b - a <= 1 ? `${a}m` : `${a}–${b}m`))
+        .join(", ") + (at.length > 3 ? "…" : "");
+    const isect = (A, B) =>
+      A.flatMap(([a, b]) =>
+        B.map(([c, e]) => [Math.max(a, c), Math.min(b, e)]).filter(
+          ([x, y]) => y > x,
+        ),
+      );
+    const term = (t, r) => {
+      if (!r) return `<code>${esc(t)}</code>`;
+      const key = (/^[a-z_0-9]+/.exec(t) || [""])[0];
+      const full = r.at.length === 1 && r.at[0][0] <= 0 && r.at[0][1] >= d;
+      let cls = "ok";
+      let sym = "✓";
+      let tip = full ? "Always true here" : `True at ${fmtAt(r.at)}`;
+      if (!r.at.length) {
+        cls = "no";
+        sym = "✗";
+        tip = "Never true on this course with this Uma";
+      } else if (SITUATIONS.some(([re]) => re.test(key))) {
+        cls = "maybe";
+        sym = "?";
+        tip = "Depends on the other Umas (the simulator assumes it happens)";
+      } else if (!r.fixed) {
+        cls = "maybe";
+        sym = "~";
+        tip = "Checked during the race";
+      } else if (/^(order|order_rate|popularity)$/.test(key))
+        tip += ` (assuming the usual ${inp.style} position)`;
+      return `<code class="ck ${cls}" title="${esc(tip)}">${sym} ${esc(t)}${cls === "ok" && !full ? ` <small>${fmtAt(r.at)}</small>` : ""}</code>`;
+    };
+    const cond = (c, groups) =>
       c
         .split("@")
-        .map((alt) =>
-          alt
+        .map((alt, gi) => {
+          const g = groups && groups[gi];
+          const terms = alt
             .split("&")
-            .map((x) => `<code>${esc(x)}</code>`)
-            .join('<span class="amp">&amp;</span>'),
-        )
+            .map((x, ti) => term(x.trim(), g && g[ti] && g[ti].r))
+            .join('<span class="amp">&amp;</span>');
+          if (!g || g.some((x) => !x.r)) return terms;
+          const at = g.reduce((acc, x) => isect(acc, x.r.at), [[0, d]]);
+          return `${terms}<span class="ckat ${at.length ? "ok" : "no"}">${at.length ? `→ ${fmtAt(at)}` : "→ never"}</span>`;
+        })
         .join('<div class="or">or</div>');
     const alts = def
       ? def.alternatives
-          .map((a) => {
+          .map((a, i) => {
             const effs = a.effects
               .map((e) => {
                 const [n, f] = EFFECT_NAMES[e.type] || [
@@ -3748,10 +3795,29 @@
               })
               .join("");
             const base = a.baseDuration > 0 ? a.baseDuration / 10000 : 0;
-            return `${a.precondition ? `<div class="sklab">Precondition</div><div class="skcond">${cond(a.precondition)}</div>` : ""}
-              <div class="sklab">Conditions</div><div class="skcond">${cond(a.condition)}</div>
+            const ca = chk && chk.alts[i];
+            const used = chk ? chk.used.includes(i) : null;
+            // dá para valer aqui? (alguma combinação das condições tem um trecho da pista)
+            const can = (groups) =>
+              groups.some(
+                (g) =>
+                  g.every((x) => x.r) &&
+                  g.reduce((acc, x) => isect(acc, x.r.at), [[0, d]]).length > 0,
+              );
+            const possible =
+              ca && (!ca.pre.length || can(ca.pre)) && can(ca.cond);
+            const head =
+              used == null
+                ? ""
+                : used
+                  ? '<div class="skver ok">✓ Applies on this course</div>'
+                  : possible && chk.used.length
+                    ? '<div class="skver maybe">~ Can apply here too, depending on the race (the simulator uses the version above)</div>'
+                    : `<div class="skver no">✗ Doesn't apply on this course</div>`;
+            return `<div class="${used === false ? "skoff" : ""}">${head}${a.precondition ? `<div class="sklab">Precondition</div><div class="skcond">${cond(a.precondition, ca && ca.pre)}</div>` : ""}
+              <div class="sklab">Conditions</div><div class="skcond">${cond(a.condition, ca && ca.cond)}</div>
               <div class="sklab">Effects</div><ul class="skeff">${effs}</ul>
-              ${base ? `<div class="skdur">Duration <b>${base}s</b> · on ${d}m <b>${+((base * d) / 1000).toFixed(2)}s</b></div>` : ""}`;
+              ${base ? `<div class="skdur">Duration <b>${base}s</b> · on ${d}m <b>${+((base * d) / 1000).toFixed(2)}s</b></div>` : ""}</div>`;
           })
           .join('<hr class="skalt">')
       : '<p class="muted">No race data for this skill.</p>';

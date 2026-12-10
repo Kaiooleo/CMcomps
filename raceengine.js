@@ -11,6 +11,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.debuffList = void 0;
 exports.courseSkills = courseSkills;
+exports.skillCheck = skillCheck;
 exports.uniqueScale = uniqueScale;
 exports.skill = skill;
 exports.simulate = simulate;
@@ -184,6 +185,38 @@ function courseSkills(courseId, ground, weather, season) {
     });
 }
 /** Dados da skill no motor (condições, efeitos, duração), para a tela de detalhes. */
+/**
+ * Cada condição da skill nesta pista e com esta Uma: onde pode valer (metros) e se ainda
+ * depende da corrida; e quais versões (alternatives) da skill a corrida usa.
+ */
+function skillCheck(o, id) {
+    if (!(id in SKILL_DATA))
+        return null;
+    const strategy = STRATEGY[o.style] || 'Senkou';
+    const mood = o.mood;
+    const horse = {
+        speed: o.st[0] || 1,
+        stamina: o.st[1] || 1,
+        power: o.st[2] || 1,
+        guts: o.st[3] || 1,
+        wisdom: o.st[4] || 1,
+        strategy,
+        distanceAptitude: o.distApt,
+        surfaceAptitude: o.surfApt,
+        strategyAptitude: o.styleApt,
+        mood,
+    };
+    const b = new RaceSolverBuilder_1.RaceSolverBuilder(1)
+        .course(o.courseId)
+        .ground((o.ground + 1))
+        .mood(mood)
+        .weather((o.weather || 1))
+        .season((o.season || 1))
+        .order(...ORDER[strategy])
+        .numUmas(9);
+    b.horse(horse).otherHorse(horse);
+    return b.checkSkill(id);
+}
 /** Quanto o nível da única multiplica um efeito (tipo do efeito, nível 1–10). */
 function uniqueScale(type, lv) {
     return (0, RaceSolverBuilder_1.uniqueLevelModifier)(type, Math.max(1, Math.min(10, lv || 1)));
@@ -550,6 +583,7 @@ function skillGainVs(o, id, base) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Conditions = exports.noopUniformRandom = exports.uniformRandom = exports.erlangRandom = exports.logNormalRandom = exports.noopRandom = exports.noopImmediate = exports.OrOperator = exports.AndOperator = exports.GteOperator = exports.GtOperator = exports.LteOperator = exports.LtOperator = exports.NeqOperator = exports.EqOperator = void 0;
+exports.kTrue = kTrue;
 exports.immediate = immediate;
 exports.random = random;
 exports.noopLogNormalRandom = noopLogNormalRandom;
@@ -560,6 +594,7 @@ const HorseTypes_1 = require("./HorseTypes");
 const Region_1 = require("./Region");
 const ActivationSamplePolicy_1 = require("./ActivationSamplePolicy");
 // K as in SKI combinators
+// CMCOMPS: exported so the skill checker can tell fixed conditions from race-time ones
 function kTrue(_) {
     return true;
 }
@@ -3843,6 +3878,43 @@ class RaceSolverBuilder {
     assumeLaneMove(on) {
         this._assumeLane = on;
         return this;
+    }
+    /**
+     * CMCOMPS: each condition of a skill on its own, on this course and runner: where on the
+     * course it can hold (start, end in meters; empty = never) and whether it is also checked
+     * during the race (fixed = only the course/runner decide). `used` = the alternatives the
+     * race actually uses (the first ones whose conditions can hold, as in buildSkillData).
+     */
+    checkSkill(skillId) {
+        const horse = buildBaseStats(this._horse, this._raceParams.mood);
+        const otherBase = buildBaseStats(this._otherHorse || this._horse, this._raceParams.mood);
+        const course = this._course;
+        const whole = new Region_1.RegionList();
+        whole.push(new Region_1.Region(0, course.distance));
+        const extra = Object.assign({ skillId, otherHorse: otherBase }, this._raceParams);
+        const term = (src) => {
+            try {
+                const op = this._parser.parse(this._parser.tokenize(src.trim()));
+                const [r, dyn] = op.apply(whole, course, horse, extra);
+                return { at: r.map((x) => [Math.round(x.start), Math.round(x.end)]), fixed: dyn === ActivationConditions_1.kTrue };
+            }
+            catch {
+                return null;
+            }
+        };
+        const groups = (c) => (c ? c.split('@').map(g => g.split('&').map(t => ({ t: t.trim(), r: term(t) }))) : []);
+        const alts = data_1.skills[skillId].alternatives.map((a) => ({ pre: groups(a.precondition), cond: groups(a.condition) }));
+        let used = [];
+        try {
+            used = buildSkillData(horse, otherBase, this._raceParams, course, whole, this._parser, skillId, RaceSolver_1.Perspective.Self, 1, true)
+                .filter(sd => sd.regions.length > 0 && sd.regions[0].start < course.distance)
+                .map(sd => sd.alternative)
+                .filter((x) => x != null);
+        }
+        catch {
+            used = [];
+        }
+        return { alts, used };
     }
     addSkill(skillId, perspective = RaceSolver_1.Perspective.Self, uniqueLv = 1, samplePolicy) {
         this._skills.push({ id: skillId, p: perspective, lv: uniqueLv });

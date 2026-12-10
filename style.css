@@ -6580,3 +6580,47 @@ select.rwit.off {
 .skp .inhface span {
   flex: none;
 }
+/* detalhes da skill: cada condição nesta pista */
+.skcond code.ck.ok {
+  color: #2f9e57;
+}
+.skcond code.ck.no {
+  color: #e5484d;
+}
+.skcond code.ck.maybe {
+  color: #d9a21b;
+}
+.skcond code.ck small {
+  opacity: 0.8;
+  font-size: 11px;
+}
+.skcond .ckat {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.skcond .ckat.ok {
+  color: #2f9e57;
+}
+.skcond .ckat.no {
+  color: #e5484d;
+}
+.skver {
+  margin-top: 6px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.skver.ok {
+  color: #2f9e57;
+}
+.skver.no {
+  color: #e5484d;
+}
+.skoff .skcond,
+.skoff .skeff,
+.skoff .skdur {
+  opacity: 0.55;
+}
+.skver.maybe {
+  color: #d9a21b;
+}

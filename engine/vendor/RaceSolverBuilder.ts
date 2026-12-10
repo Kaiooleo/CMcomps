@@ -2,7 +2,7 @@ import { HorseParameters, Strategy, Aptitude } from './HorseTypes';
 import { CourseData, CourseHelpers, DistanceType } from './CourseData';
 import { Region, RegionList } from './Region';
 import { PRNG, Rule30CARng } from './Random';
-import { Conditions, random, immediate, noopRandom } from './ActivationConditions';
+import { Conditions, random, immediate, noopRandom, kTrue } from './ActivationConditions';
 import { ActivationSamplePolicy, ImmediatePolicy, RandomPolicy } from './ActivationSamplePolicy';
 import { getParser } from './ConditionParser';
 import {
@@ -725,6 +725,42 @@ export class RaceSolverBuilder {
 	assumeLaneMove(on: boolean) {
 		this._assumeLane = on;
 		return this;
+	}
+
+	/**
+	 * CMCOMPS: each condition of a skill on its own, on this course and runner: where on the
+	 * course it can hold (start, end in meters; empty = never) and whether it is also checked
+	 * during the race (fixed = only the course/runner decide). `used` = the alternatives the
+	 * race actually uses (the first ones whose conditions can hold, as in buildSkillData).
+	 */
+	checkSkill(skillId: string) {
+		const horse = buildBaseStats(this._horse!, this._raceParams.mood);
+		const otherBase = buildBaseStats(this._otherHorse || this._horse!, this._raceParams.mood);
+		const course = this._course!;
+		const whole = new RegionList();
+		whole.push(new Region(0, course.distance));
+		const extra: RaceParameters = Object.assign({skillId, otherHorse: otherBase}, this._raceParams) as any;
+		const term = (src: string) => {
+			try {
+				const op = this._parser.parse(this._parser.tokenize(src.trim()));
+				const [r, dyn] = op.apply(whole, course, horse, extra);
+				return {at: r.map((x: Region) => [Math.round(x.start), Math.round(x.end)]), fixed: dyn === kTrue};
+			} catch {
+				return null;
+			}
+		};
+		const groups = (c: string) => (c ? c.split('@').map(g => g.split('&').map(t => ({t: t.trim(), r: term(t)}))) : []);
+		const alts = skills[skillId].alternatives.map((a: EngineSkillAlternative) => ({pre: groups(a.precondition), cond: groups(a.condition)}));
+		let used: number[] = [];
+		try {
+			used = buildSkillData(horse, otherBase, this._raceParams, course, whole, this._parser, skillId, Perspective.Self, 1, true)
+				.filter(sd => sd.regions.length > 0 && sd.regions[0].start < course.distance)
+				.map(sd => sd.alternative)
+				.filter((x): x is number => x != null);
+		} catch {
+			used = [];
+		}
+		return {alts, used};
 	}
 
 	addSkill(skillId: string, perspective: Perspective = Perspective.Self, uniqueLv: number = 1, samplePolicy?: ActivationSamplePolicy) {

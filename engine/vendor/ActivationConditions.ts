@@ -13,7 +13,8 @@ import {
 } from './ActivationSamplePolicy';
 
 // K as in SKI combinators
-function kTrue(_: RaceState) {
+// CMCOMPS: exported so the skill checker can tell fixed conditions from race-time ones
+export function kTrue(_: RaceState) {
 	return true;
 }
 
