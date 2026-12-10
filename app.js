@@ -7124,19 +7124,36 @@
     return "cms";
   }
   $("#back").addEventListener("click", () => {
-    location.hash = parentRoute(location.hash);
+    const up = parentRoute(location.hash);
+    // se a tela de cima é a anterior no histórico, volta de verdade (recupera a rolagem)
+    if (history.state && history.state.from === "#" + up) history.back();
+    else location.hash = up;
   });
-  // Volta para o mesmo ponto da página: guarda a rolagem de cada tela ao sair
-  // e a recupera ao voltar (telas novas abrem no topo).
+  // Voltar (botão ← ou o do navegador) recupera a rolagem da tela; abrir uma tela
+  // por um link (Current PvP, lista de PvPs…) sempre começa no topo.
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   const scrollMem = new Map();
-  let curHash = location.hash;
+  // cada entrada do histórico ganha um número (history.state.i): entrada nova = link aberto;
+  // entrada que já tem número = voltar/avançar do navegador
+  let navN = Date.now();
+  if (!(history.state && history.state.i))
+    history.replaceState({ i: navN }, "", location.href);
+  let curEntry = history.state.i;
+  let prevHash = location.hash;
   window.addEventListener("hashchange", () => {
     if ($("#picker").open) $("#picker").close();
-    scrollMem.set(curHash, window.scrollY);
-    curHash = location.hash;
+    scrollMem.set(curEntry, window.scrollY);
+    const st = history.state;
+    const known = !!(st && st.i);
+    if (!known)
+      history.replaceState({ i: ++navN, from: prevHash }, "", location.href);
+    curEntry = history.state.i;
+    prevHash = location.hash;
     route();
-    window.scrollTo(0, scrollMem.get(curHash) || 0);
+    const y = known ? scrollMem.get(curEntry) || 0 : 0;
+    window.scrollTo(0, y);
+    // imagens ainda carregando podem encurtar a página: tenta de novo logo depois
+    if (y) setTimeout(() => window.scrollTo(0, y), 150);
   });
 
   /* ---------- início ---------- */
