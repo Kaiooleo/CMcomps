@@ -332,6 +332,7 @@ function simulate(o) {
             50: hpToStamina(strategy, pct(req, 0.5), d, o.mood),
             80: hpToStamina(strategy, pct(req, 0.8), d, o.mood),
             90: hpToStamina(strategy, pct(req, 0.9), d, o.mood),
+            95: hpToStamina(strategy, pct(req, 0.95), d, o.mood),
             100: hpToStamina(strategy, req[req.length - 1], d, o.mood),
         },
         time: { median, best: times[0], worst: times[times.length - 1] },

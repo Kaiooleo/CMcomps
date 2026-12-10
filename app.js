@@ -3947,7 +3947,7 @@
     // resumo: só o que importa (velocidade do spurt e HP); o resto aparece no gráfico
     const stats = `<div class="rsimsum">
       <span><small>Spurt speed</small><b class="num">${f.spurt}</b> m/s</span>
-      <span><small>HP left</small><b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> <small class="muted">full spurt ${full}% · ${r.staminaFor[90].toLocaleString("en")} Stamina for 90%</small></span>
+      <span><small>HP left</small><b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> <small class="muted">full spurt ${full}% · ${r.staminaFor[95].toLocaleString("en")} Stamina for 95%</small></span>
       <span><small>Time</small><b class="num">${fmtTime(r.time.median)}</b>${r.rushed >= 0.005 ? ` <small class="muted">${Math.round(r.rushed * 100)}% rushed</small>` : ""}</span>
     </div>`;
     // gráfico: uma corrida típica (tempo mediano) e onde cada skill costuma ativar
