@@ -6200,10 +6200,17 @@ button.cc-sk {
   width: 16px;
   height: 16px;
 }
-/* condições no título do gráfico: ícone pequeno antes da estação e do clima */
-.rccond .condi {
+/* condições em texto (título do gráfico, PvPs, Summary, Course): ícone pequeno antes */
+.rccond .condi,
+.cnd .condi {
   display: inline;
   color: inherit;
+}
+.cnd .cimg {
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.2em;
+  vertical-align: -0.15em;
 }
 .rccond .cimg {
   width: 15px;

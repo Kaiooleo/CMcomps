@@ -148,7 +148,13 @@ function condChip(x) {
   const html = condHtml(x);
   return `<span class="chip${html.startsWith("<") ? " cchip" : ""}">${html}</span>`;
 }
-const cond = (c) => [c.se, c.we, c.gr].filter(Boolean).map(esc).join(" · ");
+/** "Spring · Sunny · Firm", com o ícone do jogo na estação e no clima. */
+const cond = (c) => {
+  const xs = [c.se, c.we, c.gr].filter(Boolean);
+  return xs.length
+    ? `<span class="cnd">${xs.map(condHtml).join(" · ")}</span>`
+    : "";
+};
 const isLoh = (id) => id.startsWith("LOH");
 // distância: pelos metros; sem metros ainda (PvP só anunciado), pela categoria "dc"
 const distOf = (c) => L.dist(c.m) || c.dc || "";

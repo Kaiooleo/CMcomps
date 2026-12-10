@@ -267,6 +267,11 @@ function courseOverviewHtml(cm) {
     v
       ? `<div class="cof"><small>${k}</small><b>${esc(String(v))}</b></div>`
       : "";
+  // estação e clima com o ícone do jogo
+  const factIco = (k, v) =>
+    v
+      ? `<div class="cof"><small>${k}</small><b class="cnd">${condHtml(v)}</b></div>`
+      : "";
   let extra = "";
   if (cd && d) {
     const lastSt = cd[6].length ? cd[6][cd[6].length - 1] : null;
@@ -297,7 +302,7 @@ function courseOverviewHtml(cm) {
   return `<section class="panel covw">
     <div class="cofacts">
       ${fact("Track", cm.tr)}${fact("Distance", d ? `${d}m · ${distOf(cm)}` : distOf(cm))}${fact("Surface", cm.su)}${fact("Direction", cm.dir)}
-      ${fact("Season", cm.se)}${fact("Weather", cm.we)}${fact("Ground", cm.gr)}${extra}
+      ${factIco("Season", cm.se)}${factIco("Weather", cm.we)}${fact("Ground", cm.gr)}${extra}
     </div>
     ${sched}
     ${
