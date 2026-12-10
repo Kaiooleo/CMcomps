@@ -3483,6 +3483,19 @@ class RaceSolver {
                 return base * 1.2;
             case 34:
                 return base;
+            // CMCOMPS: GameTora's effect notes, added to the effect's base value (base here is already the
+            // value / 10000 with the unique level, so the bonus goes in as a ratio of the base).
+            // 35 (Ashen Trail, base 0.35): +0.1 in Mile races, +0.2 on the Arima Kinen course (Nakayama
+            // 2500) with 146,738+ fans (fans are not tracked: taken as met)
+            case 35:
+                if (this.course.distanceType == 2)
+                    return base * (0.45 / 0.35);
+                if (this.course.raceTrackId == 10005 && this.course.distance == 2500)
+                    return base * (0.55 / 0.35);
+                return base;
+            // 36 (Peerless Heroine, base 0.45): +0.2 in Medium races
+            case 36:
+                return this.course.distanceType == 3 ? base * (0.65 / 0.45) : base;
             case exports.FUNC_SCALING:
                 return ef.modifierScalingFunc(this, base, this.skillRngs.get(skillId));
             default:

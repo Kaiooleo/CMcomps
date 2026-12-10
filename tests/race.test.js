@@ -252,3 +252,26 @@ test("dueling: ligado, ela duela na reta final e chega antes", () => {
   assert.ok(on.dueling > 0.9);
   assert.ok(on.time.median < off.time.median);
 });
+
+test("escalas 35 e 36 (GameTora): Ashen Trail e Peerless Heroine", () => {
+  const b = {
+    ground: 0,
+    mood: 2,
+    style: "Pace Chaser",
+    st: [1200, 1000, 1000, 600, 1000],
+    distApt: "A",
+    surfApt: "A",
+    styleApt: "A",
+    witChecks: false,
+  };
+  for (const c of [10611, 10506, 10606]) {
+    assert.ok(R.supported("120061", c));
+    assert.ok(R.supported("101291", c));
+  }
+  const g = R.skillGain(
+    { ...b, courseId: 10606, skills: ["101291"] },
+    "101291",
+    30,
+  );
+  assert.ok(g.mean > 0 && g.mean < 10, String(g.mean));
+});
