@@ -216,8 +216,12 @@ export const AllCornerRandomPolicy = Object.freeze({
 			candidates.splice(0, ci);  // everything before this corner in the array is guaranteed to be before it in distance
 			triggers.push(start);
 		}
-		// TODO support multiple triggers for skills with cooldown
-		return new Region(triggers[0], triggers[0] + 10);  // guaranteed to be the earliest trigger since each trigger is placed after the last one
+		// guaranteed to be the earliest trigger since each trigger is placed after the last one
+		const first = new Region(triggers[0], triggers[0] + 10);
+		// CMCOMPS: the later triggers (up to 4 in all), for skills with a short cooldown that can
+		// activate again on one of them; drawing them consumed the same rng as before
+		(first as any).spares = triggers.slice(1).map(t => new Region(t, t + 10));
+		return first;
 	},
 	sample(regions: RegionList, nsamples: number, rng: PRNG) {
 		const samples = [];

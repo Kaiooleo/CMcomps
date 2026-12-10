@@ -220,6 +220,11 @@ export interface PendingSkill {
 	exclusive?: boolean
 	/** CMCOMPS: which alternative of the skill this is (for the activation stats). */
 	alternative?: number
+	/** CMCOMPS: base cooldown (s) of a skill that can activate again, and its later trigger points. */
+	cooldown?: number
+	spares?: Region[]
+	/** CMCOMPS: race time (s) before which the skill is still cooling down. */
+	readyAt?: number
 }
 
 interface ActiveSkill {
@@ -787,15 +792,29 @@ export class RaceSolver {
 		this.activateCountHealThisFrame = 0;
 		for (let i = this.pendingSkills.length; --i >= 0;) {
 			const s = this.pendingSkills[i];
-			if (this.pos >= s.trigger.end || this.pendingRemoval.has(s.skillId + s.perspective) || (s.exclusive && this.exclusiveDone.has(s.skillId + s.perspective))) {  // NB. `Region`s are half-open [start,end) intervals. If pos == end we are out of the trigger.
+			const dropped = this.pendingRemoval.has(s.skillId + s.perspective) || (s.exclusive && this.exclusiveDone.has(s.skillId + s.perspective));
+			if (!dropped && this.pos >= s.trigger.end && s.spares && s.spares.length > 0) {
+				// CMCOMPS: trigger passed (still cooling down, or conditions not met): on to the next one
+				s.trigger = s.spares.shift()!;
+				continue;
+			}
+			if (this.pos >= s.trigger.end || dropped) {  // NB. `Region`s are half-open [start,end) intervals. If pos == end we are out of the trigger.
 				// skill failed to activate
 				// FIXME removing from pendingSkills here means that 564 will never pick a skill that already passed its chance to activate
 				// (and failed) before 564 procced, which is wrong
 				this.pendingSkills.splice(i,1);
 				this.pendingRemoval.delete(s.skillId + s.perspective);
-			} else if (this.pos >= s.trigger.start && s.extraCondition(this)) {
+			} else if (this.pos >= s.trigger.start && (s.readyAt == null || this.accumulatetime.t >= s.readyAt) && s.extraCondition(this)) {
 				this.activateSkill(s);
 				this.pendingSkills.splice(i,1);
+				// CMCOMPS: a skill with a short cooldown waits on its later trigger points; the cooldown
+				// starts on activation and scales with the course: base * distance / 1000
+				if (s.cooldown != null && s.spares && s.spares.length > 0) {
+					const next = s.spares.filter(r => r.start > this.pos);
+					if (next.length > 0) this.pendingSkills.push(Object.assign({}, s, {
+						trigger: next[0], spares: next.slice(1), readyAt: this.accumulatetime.t + s.cooldown * this.course.distance / 1000
+					}));
+				}
 				// CMCOMPS: the other alternatives of this skill drop out of this race
 				if (s.exclusive) this.exclusiveDone.add(s.skillId + s.perspective);
 			}

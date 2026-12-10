@@ -245,6 +245,8 @@ export interface SkillData {
 	alternative?: number
 	/** CMCOMPS: one of several alternatives of which only one may activate per race. */
 	exclusive?: boolean
+	/** CMCOMPS: base cooldown (s) when the skill can activate again (GameTora data). */
+	cooldown?: number
 }
 
 /**
@@ -340,7 +342,8 @@ export function buildSkillData(
 				effects: effects,
 				tags: skills[skillId].tags,
 				alternative: i,
-				exclusive
+				exclusive,
+				cooldown: skill.cooldown
 			});
 		}
 	}
@@ -887,7 +890,10 @@ export class RaceSolverBuilder {
 					effects: sd.effects,
 					tags: sd.tags,
 					exclusive: sd.exclusive,
-					alternative: sd.alternative
+					alternative: sd.alternative,
+					// CMCOMPS: later trigger points (all_corner_random) for a skill with a short cooldown
+					cooldown: sd.cooldown,
+					spares: sd.cooldown != null ? (((triggers[sdi][i % triggers[sdi].length] as any) || {}).spares || []).slice() : undefined
 				})).filter(sk => sk.trigger != null);  // CMCOMPS: a skill pinned to a point where it can't hold has no trigger
 				// CMCOMPS: one Wit check per skill and race, shared by all its alternatives
 				const witPass = new Map<string, boolean>();

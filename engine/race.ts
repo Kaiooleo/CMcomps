@@ -350,6 +350,8 @@ export function simulate(o: SimInput) {
   let secs = new Map<string, [number, number]>();
   // versão (alternative) que ativou: id → índice
   let altOf = new Map<string, number>();
+  // ativações seguintes (skills com recarga curta): id → [[início, fim], ...]
+  let again = new Map<string, [number, number][]>();
   let flags = { kakari: false, downhill: false, charged: false, struggle: false };
   b0.onSkillActivate((s: RaceSolver, id: string, p: Perspective, alt?: number) => {
     if (p !== Perspective.Self) {
@@ -366,9 +368,19 @@ export function simulate(o: SimInput) {
       acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
       if (timed.has(id)) secs.set(id, [s.accumulatetime.t, -1]);
       if (alt != null) altOf.set(id, alt);
+    } else {
+      const l = again.get(id) || [];
+      l.push([s.pos, timed.has(id) ? -1 : s.pos]);
+      again.set(id, l);
     }
   });
   b0.onSkillDeactivate((s: RaceSolver, id: string, p: Perspective) => {
+    const l = p === Perspective.Self ? again.get(id) : undefined;
+    const open = l && l.find((x) => x[1] < 0);
+    if (open) {
+      open[1] = Math.min(s.pos, d);
+      return;
+    }
     const a = acts.get(p === Perspective.Self ? id : 'd:' + id.slice(1));
     if (a && a[1] < 0) a[1] = Math.min(s.pos, d);
     const t = p === Perspective.Self ? secs.get(id) : undefined;
@@ -384,6 +396,7 @@ export function simulate(o: SimInput) {
     acts = new Map();
     secs = new Map();
     altOf = new Map();
+    again = new Map();
     flags = { kakari: false, downhill: false, charged: false, struggle: false };
     const s = g0.next().value as RaceSolver;
     const hp = s.hp as TrackedHp;
@@ -423,6 +436,7 @@ export function simulate(o: SimInput) {
       acts,
       secs,
       altOf,
+      again,
       ...flags,
       curve,
     });
@@ -439,7 +453,7 @@ export function simulate(o: SimInput) {
   const req = sorted(required);
   const median = pct(times, 0.5);
   const typical = runs.reduce((a, b) => (Math.abs(b.time - median) < Math.abs(a.time - median) ? b : a));
-  const skillStats: Record<string, { rate: number; at: number; end: number; dur?: number; cut?: number; alts?: Record<number, number> }> = {};
+  const skillStats: Record<string, { rate: number; at: number; end: number; dur?: number; cut?: number; alts?: Record<number, number>; twice?: number; at2?: number }> = {};
   for (const id of [...known, ...debuffs.map((x) => 'd:' + x.slice(1))]) {
     const hits = runs.map((r) => r.acts.get(id)).filter(Boolean) as [number, number][];
     skillStats[id] = {
@@ -447,6 +461,12 @@ export function simulate(o: SimInput) {
       at: hits.length ? pct(sorted(hits.map((h) => h[0])), 0.5) : -1,
       end: hits.length ? pct(sorted(hits.map((h) => (h[1] < 0 ? d : h[1]))), 0.5) : -1,
     };
+    // skills com recarga curta: em quantas corridas ativaram de novo, e onde (mediana)
+    if (SKILL_DATA[id] && SKILL_DATA[id].alternatives.some((a: any) => a.cooldown != null)) {
+      const seconds = runs.map((r) => r.again.get(id)).filter(Boolean) as [number, number][][];
+      skillStats[id].twice = seconds.length / n;
+      if (seconds.length) skillStats[id].at2 = pct(sorted(seconds.map((l) => l[0][0])), 0.5);
+    }
     // quantas corridas ativou cada versão (skills com mais de uma)
     if (SKILL_DATA[id] && SKILL_DATA[id].alternatives.length > 1) {
       const alts: Record<number, number> = {};
@@ -470,7 +490,13 @@ export function simulate(o: SimInput) {
     toTop: x.toTop,
     rushed: x.kakari,
     curve: x.curve.map(([m, h, v]: number[]) => [Math.round(m), Math.round(h), Math.round(v * 100) / 100]),
-    acts: [...x.acts].map(([id, [a, b]]: [string, [number, number]]) => [id, Math.round(a), Math.round(b < 0 ? d : b)]),
+    acts: [
+      ...[...x.acts].map(([id, [a, b]]: [string, [number, number]]) => [id, Math.round(a), Math.round(b < 0 ? d : b)]),
+      // ativações seguintes como "id#2", "id#3"…
+      ...[...x.again].flatMap(([id, l]: [string, [number, number][]]) =>
+        l.map(([a, b], j) => [`${id}#${j + 2}`, Math.round(a), Math.round(b < 0 ? d : b)]),
+      ),
+    ],
   });
   const rate = (k: string) => runs.filter((r) => r[k]).length / n;
   // chance de passar na checagem de Wit (com mood; acima de 1200 conta metade)

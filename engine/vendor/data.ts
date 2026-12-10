@@ -25,6 +25,8 @@ export interface EngineSkillAlternative {
   /** Duration-scaling mode (1 = fixed); see RaceSolver.getScaledDuration. */
   durationScaling: number;
   effects: EngineSkillEffect[];
+  /** CMCOMPS: base cooldown in seconds when shorter than the game default (GameTora data). */
+  cooldown?: number;
 }
 
 export interface EngineSkill {

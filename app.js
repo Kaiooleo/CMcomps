@@ -4017,6 +4017,12 @@
         `Worth <b>${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b> lengths${cost ? ` · ${((g.mean / cost) * 100).toFixed(2)} per 100 SP` : ""} <span class="muted">(${g.min.toFixed(2)} to ${g.max.toFixed(2)})</span>`,
       );
     }
+    if (st && st.twice != null)
+      facts.push(
+        st.twice
+          ? `Activates again in <b>${Math.round(st.twice * 100)}%</b> of races${st.at2 != null ? ` · usually at <b>${Math.round(st.at2)}m</b>` : ""} <span class="muted">(${def && def.alternatives[0].cooldown}s cooldown × distance/1000)</span>`
+          : `Never activates twice here <span class="muted">(${def && def.alternatives[0].cooldown}s cooldown × distance/1000)</span>`,
+      );
     if (chk && chk.used.length > 1)
       facts.push(
         '<span class="muted">Either version can activate, depending on the race</span>',
@@ -4475,6 +4481,15 @@
         .map((id) => [id, res.skills[id]])
         .filter(([, s]) => s && s.at >= 0)
         .map(([id, s]) => item(id, String(id), s));
+      // skills com recarga curta que ativaram de novo nesta corrida ("id#2"…)
+      for (const key of typ.keys()) {
+        const m = /^(\d+)#(\d+)$/.exec(key);
+        if (!m || !sk.includes(+m[1]) || !res.skills[m[1]]) continue;
+        items.push({
+          ...item(+m[1], key, res.skills[m[1]]),
+          name: `${skillName(+m[1])} (${m[2] === "2" ? "2nd" : m[2] + "th"})`,
+        });
+      }
       const deb = (dbs || [])
         .map(Number)
         .map((id) => [id, res.skills["d:" + id]])

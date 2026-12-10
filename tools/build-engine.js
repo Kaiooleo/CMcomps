@@ -54,6 +54,19 @@ const skills = () => {
   const jp = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : {};
   for (const [id, sk] of Object.entries(jp))
     if (!g[id]) g[id] = { ...sk, jp: 1 };
+  // recarga curta (dados do GameTora): skill → versão → segundos base
+  const cf = path.join(dir, "data", "skill_cooldown.json");
+  const cds = fs.existsSync(cf)
+    ? JSON.parse(fs.readFileSync(cf, "utf8")).cooldown
+    : {};
+  for (const [id, alts] of Object.entries(cds))
+    if (g[id])
+      g[id] = {
+        ...g[id],
+        alternatives: g[id].alternatives.map((a, i) =>
+          alts[i] != null ? { ...a, cooldown: alts[i] } : a,
+        ),
+      };
   return JSON.stringify(g);
 };
 const bundle = `/*! Motor de corrida: uma-skill-tools / uma-tools (alpha123) e uma-course-skill-ranker (thdabezt),
