@@ -250,7 +250,10 @@ test("dados da versão antiga do site são convertidos ao abrir", async () => {
     await page.getAttribute('[data-pl="3rd"]', "aria-pressed"),
     "true",
   );
-  const keys = await page.evaluate(() => Object.keys(localStorage));
+  // só as chaves de dados (a aba aberta de cada PvP também fica guardada)
+  const keys = await page.evaluate(() =>
+    Object.keys(localStorage).filter((k) => k.startsWith("cmcomps:data")),
+  );
   assert.deepEqual(
     keys,
     ["cmcomps:data"],

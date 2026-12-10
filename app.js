@@ -2082,6 +2082,18 @@
   }
 
   let pvpTab = { id: null, tab: "course" }; // aba aberta na página do PvP
+  // última aba aberta em cada PvP (fica no navegador)
+  const pvpTabOf = new Map(
+    (() => {
+      try {
+        return Object.entries(
+          JSON.parse(localStorage.getItem("cmcomps:pvptab") || "{}"),
+        );
+      } catch {
+        return [];
+      }
+    })(),
+  );
   function viewCM(id) {
     setNav("cms");
     const cm = CM_BY_ID.get(id);
@@ -2089,11 +2101,8 @@
     const total = L.ratingScore(d.rat);
     // abas: "Course" (página inicial) | "My team" | "JP meta" (quando houver)
     const extra = metaHtml(id);
-    if (pvpTab.id !== id)
-      pvpTab = {
-        id,
-        tab: d.team.some((t) => t.n) ? "team" : "course",
-      };
+    // abre no Overview; volta em outra aba só se ela foi a última aberta neste PvP
+    if (pvpTab.id !== id) pvpTab = { id, tab: pvpTabOf.get(id) || "course" };
     const tab = pvpTab.tab === "meta" && !extra ? "team" : pvpTab.tab;
     const resOpen = foldOpen("pvp-result");
     const tabs = `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="course" aria-pressed="${tab === "course"}">Overview</button><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button>${extra ? `<button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button>` : ""}</nav>`;
@@ -2143,6 +2152,15 @@
       b.addEventListener("click", () => {
         const v = b.dataset.tab;
         pvpTab.tab = v;
+        pvpTabOf.set(id, v);
+        try {
+          localStorage.setItem(
+            "cmcomps:pvptab",
+            JSON.stringify(Object.fromEntries(pvpTabOf)),
+          );
+        } catch {
+          /* sem armazenamento: vale só nesta sessão */
+        }
         document
           .querySelectorAll(".pvptabs [data-tab]")
           .forEach((x) => x.setAttribute("aria-pressed", x === b));
