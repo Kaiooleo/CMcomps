@@ -134,6 +134,7 @@ export interface RaceState {
 	readonly startDelay: number
 	readonly gateRoll: number
 	readonly usedSkills: ReadonlySet<string>
+	rivalsRushed?(ahead: boolean, order: number, wit: number): number
 	readonly horse: Readonly<HorseParameters>
 	readonly course: CourseData
 }
@@ -594,6 +595,35 @@ export class RaceSolver {
 			this.modifiers.accel.add(-24.0);
 		}
 		this.modifiers.oneFrameAccel = 0.0;
+	}
+
+	/**
+	 * CMCOMPS: estimate for "a rival is rushed behind / ahead": 8 rivals with the given Wit, each with
+	 * the game's rush roll (chance from Wit, start in sections 2-9, length from the 3s exit rolls,
+	 * covered at the course's base speed), placed ahead or behind by this Uma's assumed order.
+	 * Rolled once per race, only when a skill asks.
+	 */
+	rivalRush: [number, number][] | null = null
+	rivalsRushed(ahead: boolean, order: number, wit: number): number {
+		if (this.rivalRush == null) {
+			const rng = new Rule30CARng(this.rng.int32());
+			const chance = Math.pow(0.65 / Math.log10(0.1 * wit + 1), 2);
+			const v = 20.0 - (this.course.distance - 2000) / 1000.0;
+			this.rivalRush = [];
+			for (let i = 0; i < 8; ++i) {
+				const start = (2 + rng.uniform(7)) * this.sectionLength;
+				const rushed = rng.random() <= chance;
+				const secs = 3.0 * ([0.0, rng.random(), rng.random(), rng.random(), 1.0] as number[]).findIndex(x => x > 0.45);
+				this.rivalRush.push(rushed ? [start, start + secs * v] : [-1, -1]);
+			}
+		}
+		// rivals 0..order-2 are ahead, the rest behind
+		const nAhead = Math.max(0, Math.min(8, Math.round(order) - 1));
+		let n = 0;
+		this.rivalRush.forEach(([a, b], i) => {
+			if ((i < nAhead) == ahead && this.pos >= a && this.pos < b) ++n;
+		});
+		return n;
 	}
 
 	/**

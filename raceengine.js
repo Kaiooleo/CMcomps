@@ -20,6 +20,7 @@ exports.skillGain = skillGain;
 exports.debuffGain = debuffGain;
 exports.baseRuns = baseRuns;
 exports.skillGainVs = skillGainVs;
+exports.rivalChance = rivalChance;
 /**
  * Ponte entre o site e o motor de corrida do Umalator (versão Global).
  *
@@ -39,6 +40,7 @@ const CourseData_1 = require("./vendor/CourseData");
 const RaceSolver_1 = require("./vendor/RaceSolver");
 const Random_1 = require("./vendor/Random");
 const Region_1 = require("./vendor/Region");
+const ActivationConditions_1 = require("./vendor/ActivationConditions");
 /**
  * Skill presa num ponto (metros) em vez do sorteio: só vale se as condições fixas da skill
  * podem valer ali (dentro de um dos trechos possíveis); fora deles a skill não ativa.
@@ -188,15 +190,9 @@ const COURSE_KEYS = ['track_id', 'rotation', 'season', 'weather', 'ground_condit
  * saem da simulação em vez de derrubar a corrida inteira. Testa cada uma sozinha, uma vez.
  */
 const okCache = new Map();
-const UNSURE = /temptation_opponent_count/;
 function supported(id, courseId, other = false) {
     const sid = other ? 'x' + id : id;
     if (!(sid in SKILL_DATA))
-        return false;
-    // Condições que o motor já entende mas cuja leitura ainda não está confirmada: a skill fica
-    // de fora quando mexe na própria Uma (rival rushed)
-    if (!other &&
-        SKILL_DATA[sid].alternatives.some((a) => UNSURE.test(a.condition + '&' + a.precondition) && a.effects.some((e) => e.target === 1)))
         return false;
     const k = sid + '|' + courseId;
     let ok = okCache.get(k);
@@ -710,7 +706,37 @@ function skillGainVs(o, id, base) {
     o = clean(o);
     const others = [...o.skills.filter((x) => x !== id), id];
     const debs = o.debuffs || [];
-    return gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));
+    const g = gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));
+    const c = rivalChance(o, id);
+    return c == null ? g : { mean: g.mean * c, median: g.median * c, min: g.min * c, max: g.max * c, chance: c };
+}
+/**
+ * Skills que dependem de uma rival rushed (temptation_opponent_count_*): o simulador supõe que
+ * acontece; para o Finder, a chance de acontecer, pela estimativa com 8 rivais de Wit 1200 (~10%
+ * de rushed cada, como nos replays): ativações com a estimativa / ativações supondo.
+ */
+const RIVAL_WIT = 1200;
+const rivalCache = new Map();
+function rivalChance(o, id) {
+    const def = SKILL_DATA[id];
+    if (!def || !def.alternatives.some((a) => /temptation_opponent_count/.test(a.condition + '&' + a.precondition)))
+        return null;
+    const k = [id, o.courseId, o.style, o.ground, o.weather, o.season, o.st.join(','), o.distApt, o.surfApt, o.styleApt].join('|');
+    if (rivalCache.has(k))
+        return rivalCache.get(k);
+    const q = { ...o, skills: [id], debuffs: [], fixedAt: undefined, onlyAlt: undefined, witChecks: false, samples: 300 };
+    let c = null;
+    try {
+        const plain = (simulate(q).skills[id] || {}).rate || 0;
+        (0, ActivationConditions_1.setRivalEstimate)(RIVAL_WIT);
+        const est = (simulate(q).skills[id] || {}).rate || 0;
+        c = plain > 0 ? Math.min(1, est / plain) : 0;
+    }
+    finally {
+        (0, ActivationConditions_1.setRivalEstimate)(null);
+    }
+    rivalCache.set(k, c);
+    return c;
 }
 
 },
@@ -723,6 +749,7 @@ exports.immediate = immediate;
 exports.random = random;
 exports.noopLogNormalRandom = noopLogNormalRandom;
 exports.noopErlangRandom = noopErlangRandom;
+exports.setRivalEstimate = setRivalEstimate;
 const assert_1 = require("./assert");
 const CourseData_1 = require("./CourseData");
 const HorseTypes_1 = require("./HorseTypes");
@@ -1053,6 +1080,34 @@ function orderOutFilter(rate) {
     running_style_temptation_count_senko, same_skill_horse_count, season, slope, straight_front_type, straight_random, temptation_count,
     temptation_count_behind, temptation_count_infront, track_id, up_slope_random, weather
 */
+/**
+ * CMCOMPS: "a rival is rushed behind / ahead" (temptation_opponent_count_*). Normally like the
+ * temptation_count_* ones: assumed to happen at a random point of sections 2-9, where rushing
+ * starts. With setRivalEstimate(wit) (the Finder's chance), an estimate instead: see
+ * RaceSolver.rivalsRushed.
+ */
+let rivalEstimateWit = null;
+function setRivalEstimate(wit) {
+    rivalEstimateWit = wit;
+}
+function rivalRushCond(ahead) {
+    const plain = noopSectionRandom(2, 9);
+    const est = (cmp) => (regions, n, _0, _1, extra) => {
+        const order = extra.orderRange ? (extra.orderRange[0] + extra.orderRange[1]) / 2 : 5;
+        const wit = rivalEstimateWit;
+        return [regions, (s) => cmp(s.rivalsRushed ? s.rivalsRushed(ahead, order, wit) : 0, n)];
+    };
+    const pick = (k, cmp) => (...a) => rivalEstimateWit == null ? plain[k](...a) : est(cmp)(...a);
+    return {
+        get samplePolicy() { return rivalEstimateWit == null ? plain.samplePolicy : ActivationSamplePolicy_1.ImmediatePolicy; },
+        filterEq: pick('filterEq', (a, b) => a == b),
+        filterNeq: pick('filterNeq', (a, b) => a != b),
+        filterLt: pick('filterLt', (a, b) => a < b),
+        filterLte: pick('filterLte', (a, b) => a <= b),
+        filterGt: pick('filterGt', (a, b) => a > b),
+        filterGte: pick('filterGte', (a, b) => a >= b)
+    };
+}
 exports.Conditions = Object.freeze({
     accumulatetime: immediate({
         filterGte(regions, t, course, _, extra) {
@@ -1829,10 +1884,10 @@ exports.Conditions = Object.freeze({
     // see TODO for running_style_temptation_count_* above
     // these also have _opponent variants
     temptation_count_behind: noopSectionRandom(2, 9),
-    // CMCOMPS: rivals rushed (behind / ahead / of a style): the simulator has no rivals, so like
-    // temptation_count_* above (as the mackoz fork does for the running_style_* ones)
-    temptation_opponent_count_behind: noopSectionRandom(2, 9),
-    temptation_opponent_count_infront: noopSectionRandom(2, 9),
+    // CMCOMPS: rivals rushed behind / ahead: see rivalRushCond. Of a style: like temptation_count_*
+    // above, as the mackoz fork does (those skills only act on others)
+    temptation_opponent_count_behind: rivalRushCond(false),
+    temptation_opponent_count_infront: rivalRushCond(true),
     running_style_temptation_opponent_count_nige: noopSectionRandom(2, 9),
     running_style_temptation_opponent_count_senko: noopSectionRandom(2, 9),
     running_style_temptation_opponent_count_sashi: noopSectionRandom(2, 9),
@@ -2763,6 +2818,13 @@ function skillIdHash(skillId) {
 const CMCOMPS_TWICE_OK = (distance) => distance > 1800;
 class RaceSolver {
     constructor(params) {
+        /**
+         * CMCOMPS: estimate for "a rival is rushed behind / ahead": 8 rivals with the given Wit, each with
+         * the game's rush roll (chance from Wit, start in sections 2-9, length from the 3s exit rolls,
+         * covered at the course's base speed), placed ahead or behind by this Uma's assumed order.
+         * Rolled once per race, only when a skill asks.
+         */
+        this.rivalRush = null;
         // clone since green skills may modify the stat values
         this.horse = Object.assign({}, params.horse);
         this.course = params.course;
@@ -2993,6 +3055,28 @@ class RaceSolver {
             this.modifiers.accel.add(-24.0);
         }
         this.modifiers.oneFrameAccel = 0.0;
+    }
+    rivalsRushed(ahead, order, wit) {
+        if (this.rivalRush == null) {
+            const rng = new Random_1.Rule30CARng(this.rng.int32());
+            const chance = Math.pow(0.65 / Math.log10(0.1 * wit + 1), 2);
+            const v = 20.0 - (this.course.distance - 2000) / 1000.0;
+            this.rivalRush = [];
+            for (let i = 0; i < 8; ++i) {
+                const start = (2 + rng.uniform(7)) * this.sectionLength;
+                const rushed = rng.random() <= chance;
+                const secs = 3.0 * [0.0, rng.random(), rng.random(), rng.random(), 1.0].findIndex(x => x > 0.45);
+                this.rivalRush.push(rushed ? [start, start + secs * v] : [-1, -1]);
+            }
+        }
+        // rivals 0..order-2 are ahead, the rest behind
+        const nAhead = Math.max(0, Math.min(8, Math.round(order) - 1));
+        let n = 0;
+        this.rivalRush.forEach(([a, b], i) => {
+            if ((i < nAhead) == ahead && this.pos >= a && this.pos < b)
+                ++n;
+        });
+        return n;
     }
     /**
      * CMCOMPS: dueling | compete fight (KuromiAK's race mechanics reference): on the final straight,

@@ -4823,11 +4823,13 @@
     if (a.weak != null) parts.push(`weaker version ${f(a.weak)}`);
     return `<span class="falt" title="The value above uses the version most likely to activate in each race; these are the values if only that version activates">${parts.join(" · ")}</span>`;
   }
-  function sitHtml(id) {
+  function sitHtml(id, chance) {
     const sit = situationsOf(id);
-    return sit.length
-      ? `<span class="fsit" title="The simulator can't see other Umas, so it assumes this happens at some point in every race">${esc(sit.join(" · "))}</span>`
-      : "";
+    if (!sit.length) return "";
+    // rival rushed: o valor já vem pesado pela chance estimada (rivais com Wit 1200)
+    return chance != null
+      ? `<span class="fsit" title="Estimated chance that a rival is rushed where this skill can activate (8 rivals with 1200 Wit); the value above is weighted by it">${esc(sit.join(" · "))} · ~${Math.round(chance * 100)}%</span>`
+      : `<span class="fsit" title="The simulator can't see other Umas, so it assumes this happens at some point in every race">${esc(sit.join(" · "))}</span>`;
   }
   function situationsOf(id) {
     const eng = window.CMRace && window.CMRace.skill(String(id));
@@ -4961,7 +4963,7 @@
       if (gainCache.has(k)) {
         const g = gainCache.get(k);
         if (g) {
-          res.push([id, g.mean]);
+          res.push([id, g.mean, g.chance]);
           versions(id, g);
         }
         continue;
@@ -4971,7 +4973,7 @@
       if (gainCache.has(k1)) {
         // vale mais corridas: fica com o número da rodada rápida até chegar o final
         const g = gainCache.get(k1);
-        if (g) res.push([id, g.mean]);
+        if (g) res.push([id, g.mean, g.chance]);
         if (b2) test(k, id, b2, true);
       } else if (b1) test(k1, id, b1, false);
     }
@@ -4984,9 +4986,9 @@
     );
     const shown = finderAll ? res : res.slice(0, 25);
     const rows = shown
-      .map(([id, v]) => {
+      .map(([id, v, ch]) => {
         const c = finderCost(b, id);
-        return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(inhCard(id) ? SKILLS[id][0] : skillName(id))}</button>${sitHtml(id)}${altNoteHtml(altNote[id])}</td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td>${canAdd ? `<td><button type="button" class="btn sm" data-fadd="${id}" aria-label="Add">+<span class="nmob"> Add</span></button></td>` : ""}</tr>`;
+        return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(inhCard(id) ? SKILLS[id][0] : skillName(id))}</button>${sitHtml(id, ch)}${altNoteHtml(altNote[id])}</td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td>${canAdd ? `<td><button type="button" class="btn sm" data-fadd="${id}" aria-label="Add">+<span class="nmob"> Add</span></button></td>` : ""}</tr>`;
       })
       .join("");
     const done = cands.length - pending;

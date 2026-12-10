@@ -21,6 +21,7 @@ import { Perspective } from './vendor/RaceSolver';
 import { Rule30CARng, type PRNG } from './vendor/Random';
 import { Region, type RegionList } from './vendor/Region';
 import type { ActivationSamplePolicy } from './vendor/ActivationSamplePolicy';
+import { setRivalEstimate } from './vendor/ActivationConditions';
 
 /**
  * Skill presa num ponto (metros) em vez do sorteio: só vale se as condições fixas da skill
@@ -221,20 +222,9 @@ const COURSE_KEYS = ['track_id', 'rotation', 'season', 'weather', 'ground_condit
  * saem da simulação em vez de derrubar a corrida inteira. Testa cada uma sozinha, uma vez.
  */
 const okCache = new Map<string, boolean>();
-const UNSURE = /temptation_opponent_count/;
 export function supported(id: string, courseId: number, other = false): boolean {
   const sid = other ? 'x' + id : id;
   if (!(sid in SKILL_DATA)) return false;
-  // Condições que o motor já entende mas cuja leitura ainda não está confirmada: a skill fica
-  // de fora quando mexe na própria Uma (rival rushed)
-  if (
-    !other &&
-    SKILL_DATA[sid].alternatives.some(
-      (a: any) =>
-        UNSURE.test(a.condition + '&' + a.precondition) && a.effects.some((e: any) => e.target === 1),
-    )
-  )
-    return false;
   const k = sid + '|' + courseId;
   let ok = okCache.get(k);
   if (ok == null) {
@@ -733,5 +723,33 @@ export function skillGainVs(o: SimInput, id: string, base: [number, number][]) {
   o = clean(o);
   const others = [...o.skills.filter((x) => x !== id), id];
   const debs = o.debuffs || [];
-  return gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));
+  const g = gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));
+  const c = rivalChance(o, id);
+  return c == null ? g : { mean: g.mean * c, median: g.median * c, min: g.min * c, max: g.max * c, chance: c };
+}
+
+/**
+ * Skills que dependem de uma rival rushed (temptation_opponent_count_*): o simulador supõe que
+ * acontece; para o Finder, a chance de acontecer, pela estimativa com 8 rivais de Wit 1200 (~10%
+ * de rushed cada, como nos replays): ativações com a estimativa / ativações supondo.
+ */
+const RIVAL_WIT = 1200;
+const rivalCache = new Map<string, number | null>();
+export function rivalChance(o: SimInput, id: string): number | null {
+  const def = SKILL_DATA[id];
+  if (!def || !def.alternatives.some((a: any) => /temptation_opponent_count/.test(a.condition + '&' + a.precondition))) return null;
+  const k = [id, o.courseId, o.style, o.ground, o.weather, o.season, o.st.join(','), o.distApt, o.surfApt, o.styleApt].join('|');
+  if (rivalCache.has(k)) return rivalCache.get(k)!;
+  const q = { ...o, skills: [id], debuffs: [], fixedAt: undefined, onlyAlt: undefined, witChecks: false, samples: 300 };
+  let c: number | null = null;
+  try {
+    const plain = (simulate(q).skills[id] || {}).rate || 0;
+    setRivalEstimate(RIVAL_WIT);
+    const est = (simulate(q).skills[id] || {}).rate || 0;
+    c = plain > 0 ? Math.min(1, est / plain) : 0;
+  } finally {
+    setRivalEstimate(null);
+  }
+  rivalCache.set(k, c);
+  return c;
 }

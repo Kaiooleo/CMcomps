@@ -275,3 +275,28 @@ test("escalas 35 e 36 (GameTora): Ashen Trail e Peerless Heroine", () => {
   );
   assert.ok(g.mean > 0 && g.mean < 10, String(g.mean));
 });
+
+test("rival rushed: ativa no Simulator, chance estimada no Finder", () => {
+  const o = {
+    courseId: 10606,
+    ground: 0,
+    mood: 2,
+    style: "Pace Chaser",
+    st: [1200, 1000, 1000, 600, 1000],
+    distApt: "A",
+    surfApt: "A",
+    styleApt: "A",
+    skills: [],
+    samples: 40,
+  };
+  assert.ok(R.supported("100502111", 10606));
+  const c = R.rivalChance(o, "100502111");
+  assert.ok(c > 0.1 && c < 0.9, String(c));
+  assert.strictEqual(R.rivalChance(o, "200331"), null);
+  const g = R.skillGainVs(
+    { ...o, skills: ["100502111"] },
+    "100502111",
+    R.baseRuns(o, 40),
+  );
+  assert.strictEqual(g.chance, c);
+});

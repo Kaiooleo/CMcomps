@@ -386,6 +386,37 @@ function orderOutFilter(rate: number) {
 	temptation_count_behind, temptation_count_infront, track_id, up_slope_random, weather
 */
 
+/**
+ * CMCOMPS: "a rival is rushed behind / ahead" (temptation_opponent_count_*). Normally like the
+ * temptation_count_* ones: assumed to happen at a random point of sections 2-9, where rushing
+ * starts. With setRivalEstimate(wit) (the Finder's chance), an estimate instead: see
+ * RaceSolver.rivalsRushed.
+ */
+let rivalEstimateWit: number | null = null;
+export function setRivalEstimate(wit: number | null) {
+	rivalEstimateWit = wit;
+}
+function rivalRushCond(ahead: boolean): Condition {
+	const plain = noopSectionRandom(2, 9);
+	const est = (cmp: (a: number, b: number) => boolean) =>
+		(regions: RegionList, n: number, _0: CourseData, _1: HorseParameters, extra: RaceParameters) => {
+			const order = extra.orderRange ? (extra.orderRange[0] + extra.orderRange[1]) / 2 : 5;
+			const wit = rivalEstimateWit!;
+			return [regions, (s: RaceState) => cmp(s.rivalsRushed ? s.rivalsRushed(ahead, order, wit) : 0, n)] as [RegionList, DynamicCondition];
+		};
+	const pick = (k: keyof Condition, cmp: (a: number, b: number) => boolean) =>
+		(...a: any[]) => rivalEstimateWit == null ? (plain[k] as any)(...a) : (est(cmp) as any)(...a);
+	return {
+		get samplePolicy() { return rivalEstimateWit == null ? plain.samplePolicy : ImmediatePolicy; },
+		filterEq: pick('filterEq', (a, b) => a == b),
+		filterNeq: pick('filterNeq', (a, b) => a != b),
+		filterLt: pick('filterLt', (a, b) => a < b),
+		filterLte: pick('filterLte', (a, b) => a <= b),
+		filterGt: pick('filterGt', (a, b) => a > b),
+		filterGte: pick('filterGte', (a, b) => a >= b)
+	} as Condition;
+}
+
 export const Conditions: {[cond: string]: Condition} = Object.freeze({
 	accumulatetime: immediate({
 		filterGte(regions: RegionList, t: number, course: CourseData, _: HorseParameters, extra: RaceParameters) {
@@ -1156,10 +1187,10 @@ export const Conditions: {[cond: string]: Condition} = Object.freeze({
 	// see TODO for running_style_temptation_count_* above
 	// these also have _opponent variants
 	temptation_count_behind: noopSectionRandom(2,9),
-	// CMCOMPS: rivals rushed (behind / ahead / of a style): the simulator has no rivals, so like
-	// temptation_count_* above (as the mackoz fork does for the running_style_* ones)
-	temptation_opponent_count_behind: noopSectionRandom(2,9),
-	temptation_opponent_count_infront: noopSectionRandom(2,9),
+	// CMCOMPS: rivals rushed behind / ahead: see rivalRushCond. Of a style: like temptation_count_*
+	// above, as the mackoz fork does (those skills only act on others)
+	temptation_opponent_count_behind: rivalRushCond(false),
+	temptation_opponent_count_infront: rivalRushCond(true),
 	running_style_temptation_opponent_count_nige: noopSectionRandom(2,9),
 	running_style_temptation_opponent_count_senko: noopSectionRandom(2,9),
 	running_style_temptation_opponent_count_sashi: noopSectionRandom(2,9),
