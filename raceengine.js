@@ -2541,6 +2541,7 @@ class RaceSolver {
         this.pacer = params.pacer || null;
         this.rng = params.rng;
         this.pendingSkills = params.skills.slice(); // copy since we remove from it
+        this.exclusiveDone = new Set();
         this.pendingRemoval = new Set();
         this.usedSkills = new Set();
         // GLOBAL BUNDLE: per-skill RNG streams derived from one seed pair
@@ -2969,7 +2970,7 @@ class RaceSolver {
         this.activateCountHealThisFrame = 0;
         for (let i = this.pendingSkills.length; --i >= 0;) {
             const s = this.pendingSkills[i];
-            if (this.pos >= s.trigger.end || this.pendingRemoval.has(s.skillId + s.perspective)) { // NB. `Region`s are half-open [start,end) intervals. If pos == end we are out of the trigger.
+            if (this.pos >= s.trigger.end || this.pendingRemoval.has(s.skillId + s.perspective) || (s.exclusive && this.exclusiveDone.has(s.skillId + s.perspective))) { // NB. `Region`s are half-open [start,end) intervals. If pos == end we are out of the trigger.
                 // skill failed to activate
                 // FIXME removing from pendingSkills here means that 564 will never pick a skill that already passed its chance to activate
                 // (and failed) before 564 procced, which is wrong
@@ -2979,6 +2980,9 @@ class RaceSolver {
             else if (this.pos >= s.trigger.start && s.extraCondition(this)) {
                 this.activateSkill(s);
                 this.pendingSkills.splice(i, 1);
+                // CMCOMPS: the other alternatives of this skill drop out of this race
+                if (s.exclusive)
+                    this.exclusiveDone.add(s.skillId + s.perspective);
             }
         }
         this.activateCountLastFrame = this.activateCountThisFrame;
@@ -3513,17 +3517,11 @@ function buildSkillData(horse, otherHorse, raceParams, course, wholeCourse, pars
         if (regions.length == 0) {
             continue;
         }
-        if (triggers.length > 0 && !/is_activate_other_skill_detail|is_used_skill_id/.test(skill.condition)) {
-            // i don't like this at all. the problem is some skills with two triggers (for example all the is_activate_other_skill_detail ones)
-            // need to place two triggers so the second effect can activate, however, some other skills with two triggers only ever activate one
-            // even if they have non-mutually-exclusive conditions (for example Jungle Pocket unique). i am not currently sure what distinguishes
-            // them in the game implementation. it's pretty inconsistent about whether double-trigger skills force the conditions to be mutually
-            // exclusive or not even if it only wants one of them to activate; for example Daitaku Helios unique ensures the distance conditions
-            // are mutually exclusive for both triggers but Jungle Pocket doesn't. for the time being we're only going to place the first trigger
-            // unless the second one is explicitly is_activate_other_skill_detail or is_used_skill_id (need this for NY Ace).
-            // !!! FIXME this is actually bugged for NY Ace unique since she'll get both effects if she uses oonige.
-            continue;
-        }
+        // CMCOMPS: every alternative that can hold on this course is placed. Plain alternatives are
+        // exclusive (only one of them activates per race, the first whose conditions hold, as in the
+        // game); the ones that chain off another skill (is_activate_other_skill_detail /
+        // is_used_skill_id, e.g. NY Ace) still stack, as upstream did.
+        const exclusive = !/is_activate_other_skill_detail|is_used_skill_id/.test(skill.condition);
         const effects = buildSkillEffects(skill, perspective, uniqueLv);
         if (effects.length > 0 || ignoreNullEffects) {
             const rarity = data_1.skills[skillId].rarity;
@@ -3538,12 +3536,22 @@ function buildSkillData(horse, otherHorse, raceParams, course, wholeCourse, pars
                 extraCondition: extraCondition,
                 effects: effects,
                 tags: data_1.skills[skillId].tags,
-                alternative: i
+                alternative: i,
+                exclusive
             });
         }
     }
-    if (triggers.length > 0)
-        return triggers;
+    if (triggers.length > 0) {
+        // one exclusive alternative alone needs no grouping
+        const ex = triggers.filter(t => t.exclusive);
+        if (ex.length < 2) {
+            triggers.forEach(t => t.exclusive = false);
+            return triggers;
+        }
+        // the solver walks its pending list from the end: put the first alternative last so it wins
+        // when two of them could activate on the same frame
+        return [...triggers.filter(t => !t.exclusive), ...ex.reverse()];
+    }
     // if we get here, it means that no alternatives have their conditions satisfied for this course/horse.
     // however, for purposes of summer goldship unique (Adventure of 564), we still have to add something, since
     // that could still cause them to activate. so just add the first alternative at a location after the course
@@ -4012,8 +4020,19 @@ class RaceSolverBuilder {
                     trigger: triggers[sdi][i % triggers[sdi].length],
                     extraCondition: sd.extraCondition,
                     effects: sd.effects,
-                    tags: sd.tags
-                })).filter(sd => !this._useWisdomChecks || !sd.wisdomCheck || wisdomRngs.get(sd.skillId).random() < skillActivationChance[sd.perspective]);
+                    tags: sd.tags,
+                    exclusive: sd.exclusive
+                }));
+                // CMCOMPS: one Wit check per skill and race, shared by all its alternatives
+                const witPass = new Map();
+                skills = skills.filter(sd => {
+                    if (!this._useWisdomChecks || !sd.wisdomCheck)
+                        return true;
+                    const k = sd.skillId + sd.perspective;
+                    if (!witPass.has(k))
+                        witPass.set(k, wisdomRngs.get(sd.skillId).random() < skillActivationChance[sd.perspective]);
+                    return witPass.get(k);
+                });
             }
             const backupPacerRng = new Random_1.Rule30CARng(pacerRng.lo, pacerRng.hi);
             const backupSolverRng = new Random_1.Rule30CARng(solverRng.lo, solverRng.hi);

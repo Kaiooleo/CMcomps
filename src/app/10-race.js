@@ -398,9 +398,11 @@ function skillDetailHtml(id) {
             used == null
               ? ""
               : used
-                ? '<div class="skver ok">✓ Applies on this course</div>'
+                ? i > Math.min(...chk.used)
+                  ? '<div class="skver ok">✓ Applies on this course when the version above doesn\'t</div>'
+                  : '<div class="skver ok">✓ Applies on this course</div>'
                 : possible && chk.used.length
-                  ? '<div class="skver maybe">~ Can apply here too, depending on the race (the simulator uses the version above)</div>'
+                  ? '<div class="skver maybe">~ Can apply here too, depending on the race</div>'
                   : `<div class="skver no">✗ Doesn't apply on this course</div>`;
           return `<div class="${used === false ? "skoff" : ""}">${head}${a.precondition ? `<div class="sklab">Precondition</div><div class="skcond">${cond(a.precondition, ca && ca.pre)}</div>` : ""}
             <div class="sklab">Conditions</div><div class="skcond">${cond(a.condition, ca && ca.cond)}</div>

@@ -216,6 +216,8 @@ export interface PendingSkill {
 	effects: SkillEffect[]
 	/** Game tag ids. Only tagged (real) skills count towards activation counters. */
 	tags: number[]
+	/** CMCOMPS: alternative of a skill of which only one may activate per race. */
+	exclusive?: boolean
 }
 
 interface ActiveSkill {
@@ -272,6 +274,8 @@ export class RaceSolver {
 	laneReturn: boolean
 	assumeLaneMove: boolean
 	pendingSkills: PendingSkill[]
+	/** CMCOMPS: skills (id + perspective) whose exclusive alternative already activated. */
+	exclusiveDone: Set<string>
 	pendingRemoval: Set<string>
 	usedSkills: Set<string>
 	nHills!: number
@@ -337,6 +341,7 @@ export class RaceSolver {
 		this.pacer = params.pacer || null;
 		this.rng = params.rng;
 		this.pendingSkills = params.skills.slice();  // copy since we remove from it
+		this.exclusiveDone = new Set();
 		this.pendingRemoval = new Set();
 		this.usedSkills = new Set();
 		// GLOBAL BUNDLE: per-skill RNG streams derived from one seed pair
@@ -780,7 +785,7 @@ export class RaceSolver {
 		this.activateCountHealThisFrame = 0;
 		for (let i = this.pendingSkills.length; --i >= 0;) {
 			const s = this.pendingSkills[i];
-			if (this.pos >= s.trigger.end || this.pendingRemoval.has(s.skillId + s.perspective)) {  // NB. `Region`s are half-open [start,end) intervals. If pos == end we are out of the trigger.
+			if (this.pos >= s.trigger.end || this.pendingRemoval.has(s.skillId + s.perspective) || (s.exclusive && this.exclusiveDone.has(s.skillId + s.perspective))) {  // NB. `Region`s are half-open [start,end) intervals. If pos == end we are out of the trigger.
 				// skill failed to activate
 				// FIXME removing from pendingSkills here means that 564 will never pick a skill that already passed its chance to activate
 				// (and failed) before 564 procced, which is wrong
@@ -789,6 +794,8 @@ export class RaceSolver {
 			} else if (this.pos >= s.trigger.start && s.extraCondition(this)) {
 				this.activateSkill(s);
 				this.pendingSkills.splice(i,1);
+				// CMCOMPS: the other alternatives of this skill drop out of this race
+				if (s.exclusive) this.exclusiveDone.add(s.skillId + s.perspective);
 			}
 		}
 		this.activateCountLastFrame = this.activateCountThisFrame;
