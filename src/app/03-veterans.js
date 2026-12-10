@@ -278,7 +278,6 @@ function viewVet(id) {
 <section class="panel rvet">
   <div class="label">Build</div>
   ${buildSummaryHtml(v.st, v.apt, v.sk)}
-  ${vetSpHtml(v)}
 </section>
 ${
   v.fac.length
