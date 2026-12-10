@@ -1203,9 +1203,26 @@ exports.Conditions = Object.freeze({
             }
         },
         filterNeq(regions, cornerNum, course, _, extra) {
-            (0, assert_1.assert)(cornerNum == 0, 'only supports corner!=0');
-            const corners = course.corners.map(c => new Region_1.Region(c.start, c.start + c.length));
-            return regions.rmap(r => corners.map(c => r.intersect(c)));
+            if (cornerNum == 0) {
+                const corners = course.corners.map(c => new Region_1.Region(c.start, c.start + c.length));
+                return regions.rmap(r => corners.map(c => r.intersect(c)));
+            }
+            // CMCOMPS: corner!=N = everywhere except the corners that count as corner N (same numbering as corner==N)
+            const skip = new Set();
+            for (let idx = course.corners.length + cornerNum - 5; idx >= 0 && cornerNum > 0; idx -= 4)
+                skip.add(idx);
+            const keep = [];
+            let at = 0;
+            course.corners.forEach((c, idx) => {
+                if (!skip.has(idx))
+                    return;
+                if (c.start > at)
+                    keep.push(new Region_1.Region(at, c.start));
+                at = c.start + c.length;
+            });
+            if (at < course.distance)
+                keep.push(new Region_1.Region(at, course.distance));
+            return regions.rmap(r => keep.map(k => r.intersect(k)));
         }
     }),
     corner_count: valueFilter((course, _, extra) => course.corners.length),
@@ -1446,6 +1463,21 @@ exports.Conditions = Object.freeze({
         }
     }),
     lane_type: exports.noopImmediate,
+    // CMCOMPS: from the mackoz fork of uma-skill-tools
+    last_straight_random: {
+        samplePolicy: ActivationSamplePolicy_1.StraightRandomPolicy,
+        filterEq(regions, one, course, _, extra) {
+            (0, assert_1.assert)(one == 1, 'must be last_straight_random==1');
+            (0, assert_1.assert)(CourseData_1.CourseHelpers.isSortedByStart(course.straights), 'course straights must be sorted by start');
+            const lastStraight = course.straights[course.straights.length - 1];
+            return regions.rmap(r => r.intersect(lastStraight));
+        },
+        filterNeq: notSupported,
+        filterLt: notSupported,
+        filterLte: notSupported,
+        filterGt: notSupported,
+        filterGte: notSupported
+    },
     lastspurt: immediate({
         filterEq(regions, case_, course, _, extra) {
             // NB. not entirely sure these are correct, based on some vague remarks made by kuromi once
@@ -1751,6 +1783,14 @@ exports.Conditions = Object.freeze({
     // see TODO for running_style_temptation_count_* above
     // these also have _opponent variants
     temptation_count_behind: noopSectionRandom(2, 9),
+    // CMCOMPS: rivals rushed (behind / ahead / of a style): the simulator has no rivals, so like
+    // temptation_count_* above (as the mackoz fork does for the running_style_* ones)
+    temptation_opponent_count_behind: noopSectionRandom(2, 9),
+    temptation_opponent_count_infront: noopSectionRandom(2, 9),
+    running_style_temptation_opponent_count_nige: noopSectionRandom(2, 9),
+    running_style_temptation_opponent_count_senko: noopSectionRandom(2, 9),
+    running_style_temptation_opponent_count_sashi: noopSectionRandom(2, 9),
+    running_style_temptation_opponent_count_oikomi: noopSectionRandom(2, 9),
     temptation_count_infront: noopSectionRandom(2, 9),
     time: valueFilter((_0, _1, extra) => extra.time),
     track_id: valueFilter((course, _, extra) => course.raceTrackId),
@@ -2097,6 +2137,10 @@ operators = {
         var i = 0;
         while (i < s.length) {
             var c = s.charCodeAt(i);
+            // CMCOMPS: negative numbers (e.g. ==-1 in some JP skill conditions)
+            var neg = s[i] == '-' && '0'.charCodeAt(0) <= s.charCodeAt(i + 1) && s.charCodeAt(i + 1) <= '9'.charCodeAt(0);
+            if (neg)
+                c = s.charCodeAt(++i);
             if ('0'.charCodeAt(0) <= c && c <= '9'.charCodeAt(0)) {
                 var n = 0;
                 while ('0'.charCodeAt(0) <= c && c <= '9'.charCodeAt(0)) {
@@ -2104,7 +2148,7 @@ operators = {
                     n += c - '0'.charCodeAt(0);
                     c = s.charCodeAt(++i);
                 }
-                yield new IntValue(n);
+                yield new IntValue(neg ? -n : n);
             }
             else if (isId(c)) {
                 var idstart = i;

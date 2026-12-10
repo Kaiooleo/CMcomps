@@ -4800,7 +4800,7 @@
     [/^is_overtake$/, "if passing"],
     [/^overtake_target/, "if being passed"],
     [/^is_move_lane$/, "if changing lanes"],
-    [/temptation_count/, "if others get rushed"],
+    [/temptation_(opponent_)?count/, "if others get rushed"],
     [/^distance_diff_/, "depends on gap to the leader"],
     [/^running_style_count_same/, "depends on styles in the race"],
     [/^is_behind_in$/, "if behind on the inside"],

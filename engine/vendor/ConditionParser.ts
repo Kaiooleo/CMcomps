@@ -131,6 +131,9 @@ export function getParser<ConditionT = Condition, OperatorT = Operator>(
 		var i = 0;
 		while (i < s.length) {
 			var c = s.charCodeAt(i);
+			// CMCOMPS: negative numbers (e.g. ==-1 in some JP skill conditions)
+			var neg = s[i] == '-' && '0'.charCodeAt(0) <= s.charCodeAt(i + 1) && s.charCodeAt(i + 1) <= '9'.charCodeAt(0);
+			if (neg) c = s.charCodeAt(++i);
 			if ('0'.charCodeAt(0) <= c && c <= '9'.charCodeAt(0)) {
 				var n = 0;
 				while ('0'.charCodeAt(0) <= c && c <= '9'.charCodeAt(0)) {
@@ -138,7 +141,7 @@ export function getParser<ConditionT = Condition, OperatorT = Operator>(
 					n += c - '0'.charCodeAt(0);
 					c = s.charCodeAt(++i);
 				}
-				yield new IntValue<ConditionT,OperatorT>(n);
+				yield new IntValue<ConditionT,OperatorT>(neg ? -n : n);
 			} else if (isId(c)) {
 				var idstart = i;
 				while (isId(c)) {
