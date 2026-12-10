@@ -809,7 +809,9 @@ export class RaceSolver {
 				this.pendingSkills.splice(i,1);
 				// CMCOMPS: a skill with a short cooldown waits on its later trigger points; the cooldown
 				// starts on activation and scales with the course: base * distance / 1000
-				if (s.cooldown != null && s.spares && s.spares.length > 0) {
+				// Only in Medium and Long races (over 1800m): players report no second activation in
+				// Sprint and Mile, so it is left out there (a CMComps choice, not from the game data)
+				if (s.cooldown != null && s.spares && s.spares.length > 0 && this.course.distance > 1800) {
 					const next = s.spares.filter(r => r.start > this.pos);
 					if (next.length > 0) this.pendingSkills.push(Object.assign({}, s, {
 						trigger: next[0], spares: next.slice(1), readyAt: this.accumulatetime.t + s.cooldown * this.course.distance / 1000
