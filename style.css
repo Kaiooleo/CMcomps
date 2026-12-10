@@ -6552,3 +6552,9 @@ select.rwit.off {
   font-weight: 600;
   color: #d9a21b;
 }
+/* aviso: skill sem dados do Global no simulador */
+.rjp {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: #d9a21b;
+}

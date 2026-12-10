@@ -29,10 +29,6 @@ const mods = files.map((f) => {
   const id = f.replace(/\.ts$/, "");
   return `${JSON.stringify(id)}: function (require, module, exports) {\n${out}\n}`;
 });
-const json = (f) =>
-  JSON.stringify(
-    JSON.parse(fs.readFileSync(path.join(dir, "data", f), "utf8")),
-  );
 // Pistas: as do Umalator Global e, das que só existem no japonês (Santa Anita Park, Del Mar),
 // as de course_data_jp.json; pista do Global sem subidas cadastradas pega as do japonês.
 const courses = () => {
@@ -48,13 +44,25 @@ const courses = () => {
   }
   return JSON.stringify(g);
 };
+// Skills: as do Umalator Global e, das que ele ainda não tem (Umas recém-chegadas), as do
+// japonês (skill_data_jp.json), marcadas com jp: 1 para o site avisar.
+const skills = () => {
+  const g = JSON.parse(
+    fs.readFileSync(path.join(dir, "data", "skill_data.json"), "utf8"),
+  );
+  const f = path.join(dir, "data", "skill_data_jp.json");
+  const jp = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : {};
+  for (const [id, sk] of Object.entries(jp))
+    if (!g[id]) g[id] = { ...sk, jp: 1 };
+  return JSON.stringify(g);
+};
 const bundle = `/*! Motor de corrida: uma-skill-tools / uma-tools (alpha123) e uma-course-skill-ranker (thdabezt),
  * adaptado para este site. GPL-3.0-or-later: veja LICENSE e engine/.
  * Arquivo gerado por tools/build-engine.js a partir de engine/ — não edite à mão. */
 (function () {
   "use strict";
   var COURSE_DATA = ${courses()};
-  var SKILL_DATA = ${json("skill_data.json")};
+  var SKILL_DATA = ${skills()};
   var defs = {
 ${mods.join(",\n")}
   };

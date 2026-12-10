@@ -893,7 +893,7 @@ function raceTabHtml(t) {
     )
     .join(
       "",
-    )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${stats}${courseChartHtml(
+    )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${engineNoteHtml(inp)}${stats}${courseChartHtml(
     cm,
     cd,
     {
@@ -1012,6 +1012,25 @@ function finderCandidates(t, b) {
       return false;
     return !(window.CM_SKILL_INFO && skillMisfit(id, t));
   });
+}
+/** Aviso das skills que o motor do Global ainda não tem: com valores do JP, ou de fora. */
+function engineNoteHtml(inp) {
+  if (!inp || !window.CMRace) return "";
+  const name = (id) => (SKILLS[id] ? SKILLS[id][0] : `#${id}`);
+  const jp = [];
+  const none = [];
+  for (const id of inp.skills) {
+    const e = window.CMRace.skill(String(id));
+    if (!e) none.push(name(+id));
+    else if (e.jp) jp.push(name(+id));
+  }
+  const out = [];
+  if (jp.length)
+    out.push(
+      `Not in the Global data yet, using JP values: ${esc(jp.join(", "))}`,
+    );
+  if (none.length) out.push(`Not simulated: ${esc(none.join(", "))}`);
+  return out.length ? `<p class="muted rjp">${out.join(" · ")}</p>` : "";
 }
 /* Condições que o simulador não vê (dependem das outras Umas): ele supõe que acontecem em
    algum momento sorteado. O Finder mostra quais são, para ler o ganho como "se". */
