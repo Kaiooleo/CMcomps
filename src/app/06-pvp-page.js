@@ -165,6 +165,9 @@ function bindLohResult(id, d) {
     d.ex = !d.ex;
     save();
     $("#ex").setAttribute("aria-pressed", d.ex);
+    // o título do time em destaque muda com a Extra Stage
+    const fl = document.querySelector(".fthead .label");
+    if (fl) fl.textContent = d.ex ? "Extra Stage team" : "Main team";
   });
   document.querySelectorAll("[data-ti]").forEach((b) =>
     b.addEventListener("click", () => {
@@ -195,10 +198,13 @@ function winnerPicker(d, id) {
 }
 
 /** Umas trocadas durante o PvP: cards menores, abaixo das 3 principais. */
-/** Time da final (só CM): as 3 Umas dos cards principais e da imagem de compartilhar. */
+/** Nome do time em destaque: a final no CM; no LoH, o da Extra Stage ou o principal. */
+const finalTitle = (id, d) =>
+  !isLoh(id) ? "Final team" : d.ex ? "Extra Stage team" : "Main team";
+/** Time em destaque: as 3 Umas dos cards principais e da imagem (só com mais de 3 Umas). */
 function finalHeadHtml(id, d) {
-  if (isLoh(id) || d.team.filter((t) => t.n).length <= L.TEAM_SIZE) return "";
-  return `<div class="fthead"><div class="label">Final team</div><button type="button" class="btn" id="ft-edit">Choose</button></div>`;
+  if (d.team.filter((t) => t.n).length <= L.TEAM_SIZE) return "";
+  return `<div class="fthead"><div class="label">${finalTitle(id, d)}</div><button type="button" class="btn" id="ft-edit">Choose</button></div>`;
 }
 function finalTeamPicker(id, d) {
   let dlg = $("#ftpick");
@@ -213,7 +219,7 @@ function finalTeamPicker(id, d) {
   }
   let sel = L.finalTeam(d).slice();
   const draw = () => {
-    dlg.innerHTML = `<div class="vpvhead"><div><h2 id="ftpick-title">Final team</h2><small class="muted">Pick the 3 Umas that ran the final.</small></div><button type="button" class="btn" data-ft="close" aria-label="Close">×</button></div>
+    dlg.innerHTML = `<div class="vpvhead"><div><h2 id="ftpick-title">${finalTitle(id, d)}</h2><small class="muted">${!isLoh(id) ? "Pick the 3 Umas that ran the final." : d.ex ? "Pick the 3 Umas that ran the Extra Stage." : "Pick the 3 Umas to show first."}</small></div><button type="button" class="btn" data-ft="close" aria-label="Close">×</button></div>
     <div class="ftlist">${d.team
       .map((t, k) =>
         t.n
@@ -248,7 +254,7 @@ function extrasHtml(id, d) {
   const others = L.otherUmas(d);
   const room = d.team.length < L.MAX_TEAM;
   return `<section class="extras">
-  <div class="exhead">${d.ft ? `<div class="label">Other Umas</div><small>Not in the final team.</small>` : `<div class="label">Extra Umas</div><small>Umas you swapped in during this PvP. They count in the rankings with ${L.EXTRA_MIN_RACES}+ races.</small>`}</div>
+  <div class="exhead">${d.ft ? `<div class="label">Other Umas</div><small>Not in the ${isLoh(id) && d.ex ? "Extra Stage team" : finalTitle(id, d).toLowerCase()}.</small>` : `<div class="label">Extra Umas</div><small>Umas you swapped in during this PvP. They count in the rankings with ${L.EXTRA_MIN_RACES}+ races.</small>`}</div>
   ${others.length ? `<div class="umacards">${others.map((k) => umaCardHtml(id, d.team[k], k)).join("")}</div>` : ""}
   ${room ? `<button type="button" class="btn" id="add-uma">+ Add Uma</button>` : ""}
 </section>`;
