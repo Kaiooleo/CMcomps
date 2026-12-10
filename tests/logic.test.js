@@ -826,3 +826,19 @@ test("Rating: status, skills com aptidão, única e rank como no jogo", () => {
   assert.equal(L.rankOf(23400).rank, "UG9");
   assert.deepEqual(L.rankOf(23899), { rank: "UG9", next: "UF", toNext: 1 });
 });
+
+test("Time da final: escolha, extras vazias saindo e Uma removida", () => {
+  const r = L.blankRecord();
+  for (const [i, n] of ["A", "B", "C"].entries()) r.team[i].n = n;
+  r.team.push({ ...L.blankUma() }, { ...L.blankUma(), n: "E" }); // extra vazia no meio
+  r.ft = [0, 2, 4];
+  const n = L.normalizeRecord(r);
+  assert.deepEqual(n.ft, [0, 2, 3]); // a vazia saiu: E agora é a 3
+  assert.deepEqual(L.finalTeam(n), [0, 2, 3]);
+  assert.deepEqual(L.otherUmas(n), [1]);
+  L.removeUma(n, 1); // tira B: os índices descem
+  assert.deepEqual(n.ft, [0, 1, 2]);
+  L.removeUma(n, 2); // tira uma do time da final: volta às 3 principais
+  assert.equal(n.ft, null);
+  assert.deepEqual(L.finalTeam(L.blankRecord()), [0, 1, 2]);
+});

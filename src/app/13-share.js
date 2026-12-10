@@ -198,7 +198,7 @@ async function renderShare(id) {
   const d = record(id);
   const W = 1600;
   // só entram as partes que alguma das 3 Umas preencheu (pais, affinity, deck)
-  const three = d.team.slice(0, 3);
+  const three = L.finalTeam(d).map((k) => d.team[k]);
   const affOf = (t) =>
     L.affinity(
       charaIdOf(t.n),
@@ -233,7 +233,7 @@ async function renderShare(id) {
   const H =
     216 +
     Math.max(chh, 230) +
-    (d.team.slice(L.TEAM_SIZE).some((t) => t.n) ? 92 : 0) +
+    (L.otherUmas(d).some((k) => d.team[k].n) ? 92 : 0) +
     94;
   const cv = document.createElement("canvas");
   cv.width = W;
@@ -327,7 +327,7 @@ async function renderShare(id) {
     const b = v || t.plan;
     return b && (b.st.some(Boolean) || b.sk.length) ? b : null;
   };
-  const withBuild = shareOpts.build && d.team.slice(0, 3).some(buildOf);
+  const withBuild = shareOpts.build && three.some(buildOf);
   const sprite = withBuild ? await loadImg("img/ranks.webp") : null;
   const drawRank = (r, x, y, size) => {
     const i = rankIdx(r);
@@ -351,7 +351,7 @@ async function renderShare(id) {
   const starColor = isLoh(id) ? SH.tier.Platinum : SH.place["1st"];
   const starLabel = isLoh(id) ? "TITLE" : "WINNER";
   for (let k = 0; k < 3; k++) {
-    const t = d.team[k];
+    const t = three[k];
     const x = P + k * (cw + gap);
     const isStar = star && star === t;
     rrect(ctx, x, cy, cw, Math.max(chh, 230), 22);
@@ -561,7 +561,9 @@ async function renderShare(id) {
   }
 
   // Umas extras: fileira pequena de ícones, com o WR de cada uma
-  const extras = d.team.slice(L.TEAM_SIZE).filter((t) => t.n);
+  const extras = L.otherUmas(d)
+    .map((k) => d.team[k])
+    .filter((t) => t.n);
   let ey = cy + Math.max(chh, 230);
   if (extras.length) {
     ey += 28;
@@ -661,7 +663,7 @@ async function renderShareTall(id) {
   const d = record(id);
   const W = 1080;
   const P = 44;
-  const three = d.team.slice(0, 3);
+  const three = L.finalTeam(d).map((k) => d.team[k]);
   const buildOf = (t) => {
     const v = t.vet && vetById(t.vet);
     const b = v || t.plan;
@@ -670,7 +672,9 @@ async function renderShareTall(id) {
   const withBuild = shareOpts.build && three.some(buildOf);
   // cada faixa: arte à esquerda; nome, pais e deck à direita; a build embaixo, se houver
   const rowH = (t) => 216 + (withBuild && buildOf(t) ? 58 : 0);
-  const extras = d.team.slice(L.TEAM_SIZE).filter((t) => t.n);
+  const extras = L.otherUmas(d)
+    .map((k) => d.team[k])
+    .filter((t) => t.n);
   const HEAD = 250;
   const rowsH = three.reduce((a, t) => a + rowH(t), 0) + 2 * 18;
   const H = HEAD + rowsH + (extras.length ? 100 : 0) + 110;
@@ -771,9 +775,9 @@ async function renderShareTall(id) {
   const total = L.pvpRaces(d, id);
   let y = HEAD;
   for (let k = 0; k < 3; k++) {
-    const t = d.team[k];
+    const t = three[k];
     const RH = rowH(t);
-    if (k) y += rowH(d.team[k - 1]) + 18;
+    if (k) y += rowH(three[k - 1]) + 18;
     const isStar = star && star === t;
     rrect(ctx, P, y, W - 2 * P, RH, 22);
     ctx.fillStyle = SH.panel;
@@ -951,8 +955,9 @@ async function openShare(id) {
   $("#share-msg").textContent = "Making the image…";
   if (!dlg.open) dlg.showModal();
   // opção de incluir as builds (só quando alguma Uma tem veteran ou build planejada)
-  const hasBuild = record(id)
-    .team.slice(0, 3)
+  const rd = record(id);
+  const hasBuild = L.finalTeam(rd)
+    .map((k) => rd.team[k])
     .some((t) => (t.vet && vetById(t.vet)) || t.plan);
   $("#share-build-wrap").hidden = !hasBuild;
   const cb = $("#share-build");

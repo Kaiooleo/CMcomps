@@ -391,6 +391,7 @@
       rat: Array(ROUNDS).fill(""),
       pl: "",
       fw: null, // Uma que venceu a final (nome), quando pl é "1st"
+      ft: null, // time da final: índices das 3 Umas em team (null = as 3 principais)
       // só LoH:
       ls: null, // League Score final
       rc: null, // corridas no Main Stage
@@ -487,7 +488,17 @@
       },
     );
     // extras vazias não são guardadas
-    base.team = team.filter((t, i) => i < TEAM_SIZE || !isEmptyUma(t));
+    const keep = team
+      .map((t, i) => i)
+      .filter((i) => i < TEAM_SIZE || !isEmptyUma(team[i]));
+    base.team = keep.map((i) => team[i]);
+    // time da final: índices válidos, sem repetir, já na posição nova (extras vazias saem)
+    if (Array.isArray(r.ft)) {
+      const ft = r.ft
+        .map((i) => keep.indexOf(parseInt(i, 10)))
+        .filter((i, j, a) => i >= 0 && a.indexOf(i) === j);
+      base.ft = ft.length === TEAM_SIZE ? ft : null;
+    }
     return base;
   }
 
@@ -663,6 +674,26 @@
   /** Corridas de uma Uma: as que foram anotadas nela ou, sem isso, as do PvP inteiro. */
   function umaRaces(t, rat) {
     return (t && t.r) || winsTotal(rat);
+  }
+
+  /** Índices das 3 Umas do time da final (escolhido em ft) ou, sem escolha, as 3 principais. */
+  function finalTeam(d) {
+    const ft = (Array.isArray(d && d.ft) ? d.ft : []).filter(
+      (i, j, a) =>
+        Number.isInteger(i) && d.team[i] && d.team[i].n && a.indexOf(i) === j,
+    );
+    return ft.length === TEAM_SIZE ? ft : [0, 1, 2];
+  }
+  /** As outras Umas do PvP (fora do time da final), na ordem em que foram registradas. */
+  function otherUmas(d) {
+    const f = finalTeam(d);
+    return d.team.map((t, i) => i).filter((i) => !f.includes(i));
+  }
+  /** Tira a Uma k do PvP e acerta o time da final. */
+  function removeUma(d, k) {
+    d.team.splice(k, 1);
+    if (Array.isArray(d.ft))
+      d.ft = d.ft.includes(k) ? null : d.ft.map((i) => (i > k ? i - 1 : i));
   }
 
   /** A Uma entra nos rankings? As 3 principais sempre; as extras com 20+ corridas. */
@@ -1554,6 +1585,9 @@
     APT_KEYS,
     HINT_DISCOUNT,
     effectiveSp,
+    finalTeam,
+    otherUmas,
+    removeUma,
     statRating,
     rating,
     rankOf,

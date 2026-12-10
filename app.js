@@ -1282,7 +1282,11 @@
       : days != null
         ? `Final on ${finalLabel()} · ${days <= 0 ? "today" : days === 1 ? "tomorrow" : `${days} days left`}`
         : "Final date not set";
-    const team = d ? d.team.slice(0, L.TEAM_SIZE).filter((t) => t.n) : [];
+    const team = d
+      ? L.finalTeam(d)
+          .map((k) => d.team[k])
+          .filter((t) => t.n)
+      : [];
     const teamHtml = team.length
       ? team
           .map(
@@ -1541,8 +1545,12 @@
 
   function tileHtml(c) {
     const d = DATA[c.id];
-    const team = d ? d.team.slice(0, L.TEAM_SIZE).filter((t) => t.n) : [];
-    const nExtra = d ? d.team.slice(L.TEAM_SIZE).filter((t) => t.n).length : 0;
+    const team = d
+      ? L.finalTeam(d)
+          .map((k) => d.team[k])
+          .filter((t) => t.n)
+      : [];
+    const nExtra = d ? L.otherUmas(d).filter((k) => d.team[k].n).length : 0;
     const ph = phase(c.id);
     // LoH não tem nome próprio: o bloco mostra só o número (ex.: LOH3)
     const title = isLoh(c.id) ? "" : c.nm || c.sc;
@@ -1797,7 +1805,10 @@
   /** Com 1st marcado: escolher qual Uma do time venceu a final. */
   function winnerPicker(d, id) {
     if (d.pl !== "1st" || isLoh(id)) return "";
-    const team = d.team.filter((t) => t.n);
+    // com o time da final escolhido, só ele; senão, todas as Umas do PvP
+    const team = (d.ft ? L.finalTeam(d).map((k) => d.team[k]) : d.team).filter(
+      (t) => t.n,
+    );
     if (!team.length)
       return '<p class="wonby-hint">Build your team to pick the Uma that won the final.</p>';
     const cur = L.finalWinner(d, id);
@@ -1811,12 +1822,61 @@
   }
 
   /** Umas trocadas durante o PvP: cards menores, abaixo das 3 principais. */
+  /** Time da final (só CM): as 3 Umas dos cards principais e da imagem de compartilhar. */
+  function finalHeadHtml(id, d) {
+    if (isLoh(id) || d.team.filter((t) => t.n).length <= L.TEAM_SIZE) return "";
+    return `<div class="fthead"><div class="label">Final team</div><button type="button" class="btn" id="ft-edit">Choose</button></div>`;
+  }
+  function finalTeamPicker(id, d) {
+    let dlg = $("#ftpick");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "ftpick";
+      dlg.setAttribute("aria-labelledby", "ftpick-title");
+      document.body.append(dlg);
+      dlg.addEventListener("click", (e) => {
+        if (e.target === dlg) dlg.close();
+      });
+    }
+    let sel = L.finalTeam(d).slice();
+    const draw = () => {
+      dlg.innerHTML = `<div class="vpvhead"><div><h2 id="ftpick-title">Final team</h2><small class="muted">Pick the 3 Umas that ran the final.</small></div><button type="button" class="btn" data-ft="close" aria-label="Close">×</button></div>
+      <div class="ftlist">${d.team
+        .map((t, k) =>
+          t.n
+            ? `<button type="button" class="ftuma" data-k="${k}" aria-pressed="${sel.includes(k)}"><span class="av">${charImg(t.n, true)}</span><b>${esc(t.n)}</b><small>${esc(t.ro)}${t.st ? ` · <span class="${stClass(t.st)}">${esc(t.st)}</span>` : ""}</small>${sel.includes(k) ? `<span class="ftn">${sel.indexOf(k) + 1}</span>` : ""}</button>`
+            : "",
+        )
+        .join("")}</div>
+      <div class="vpvact"><button type="button" class="btn" data-ft="reset">Main 3</button><button type="button" class="btn primary" data-ft="save" ${sel.length === L.TEAM_SIZE ? "" : "disabled"}>Save</button></div>`;
+      dlg.querySelectorAll("[data-k]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const k = +b.dataset.k;
+          if (sel.includes(k)) sel = sel.filter((x) => x !== k);
+          else if (sel.length < L.TEAM_SIZE) sel.push(k);
+          draw();
+        }),
+      );
+      dlg.querySelectorAll("[data-ft]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const a = b.dataset.ft;
+          if (a === "close") return dlg.close();
+          d.ft = a === "reset" ? null : sel.slice();
+          dlg.close();
+          save();
+          viewCM(id);
+        }),
+      );
+    };
+    draw();
+    dlg.showModal();
+  }
   function extrasHtml(id, d) {
-    const extras = d.team.slice(L.TEAM_SIZE);
+    const others = L.otherUmas(d);
     const room = d.team.length < L.MAX_TEAM;
     return `<section class="extras">
-    <div class="exhead"><div class="label">Extra Umas</div><small>Umas you swapped in during this PvP. They count in the rankings with ${L.EXTRA_MIN_RACES}+ races.</small></div>
-    ${extras.length ? `<div class="umacards">${extras.map((t, j) => umaCardHtml(id, t, j + L.TEAM_SIZE)).join("")}</div>` : ""}
+    <div class="exhead">${d.ft ? `<div class="label">Other Umas</div><small>Not in the final team.</small>` : `<div class="label">Extra Umas</div><small>Umas you swapped in during this PvP. They count in the rankings with ${L.EXTRA_MIN_RACES}+ races.</small>`}</div>
+    ${others.length ? `<div class="umacards">${others.map((k) => umaCardHtml(id, d.team[k], k)).join("")}</div>` : ""}
     ${room ? `<button type="button" class="btn" id="add-uma">+ Add Uma</button>` : ""}
   </section>`;
   }
@@ -1952,9 +2012,9 @@
   ${tabs}
   <div data-pane="course" ${tab === "course" ? "" : "hidden"}>${courseOverviewHtml(cm)}</div>
   <div data-pane="team" ${tab === "team" ? "" : "hidden"}>
-  <section class="umacards">${d.team
-    .slice(0, L.TEAM_SIZE)
-    .map((t, k) => umaCardHtml(id, t, k))
+  ${finalHeadHtml(id, d)}
+  <section class="umacards">${L.finalTeam(d)
+    .map((k) => umaCardHtml(id, d.team[k], k))
     .join("")}</section>
   ${extrasHtml(id, d)}
   ${
@@ -2002,6 +2062,8 @@
     );
 
     $("#share").addEventListener("click", () => openShare(id));
+    const fte = $("#ft-edit");
+    if (fte) fte.addEventListener("click", () => finalTeamPicker(id, d));
     const add = $("#add-uma");
     if (add)
       add.addEventListener("click", () => {
@@ -2075,7 +2137,7 @@
     if (rm)
       rm.addEventListener("click", () => {
         if (t.n && !confirm(`Remove ${t.n} from this PvP?`)) return;
-        d.team.splice(k, 1);
+        L.removeUma(d, k);
         save();
         location.hash = "cm-" + id;
       });
@@ -5451,7 +5513,7 @@
     const d = record(id);
     const W = 1600;
     // só entram as partes que alguma das 3 Umas preencheu (pais, affinity, deck)
-    const three = d.team.slice(0, 3);
+    const three = L.finalTeam(d).map((k) => d.team[k]);
     const affOf = (t) =>
       L.affinity(
         charaIdOf(t.n),
@@ -5486,7 +5548,7 @@
     const H =
       216 +
       Math.max(chh, 230) +
-      (d.team.slice(L.TEAM_SIZE).some((t) => t.n) ? 92 : 0) +
+      (L.otherUmas(d).some((k) => d.team[k].n) ? 92 : 0) +
       94;
     const cv = document.createElement("canvas");
     cv.width = W;
@@ -5580,7 +5642,7 @@
       const b = v || t.plan;
       return b && (b.st.some(Boolean) || b.sk.length) ? b : null;
     };
-    const withBuild = shareOpts.build && d.team.slice(0, 3).some(buildOf);
+    const withBuild = shareOpts.build && three.some(buildOf);
     const sprite = withBuild ? await loadImg("img/ranks.webp") : null;
     const drawRank = (r, x, y, size) => {
       const i = rankIdx(r);
@@ -5604,7 +5666,7 @@
     const starColor = isLoh(id) ? SH.tier.Platinum : SH.place["1st"];
     const starLabel = isLoh(id) ? "TITLE" : "WINNER";
     for (let k = 0; k < 3; k++) {
-      const t = d.team[k];
+      const t = three[k];
       const x = P + k * (cw + gap);
       const isStar = star && star === t;
       rrect(ctx, x, cy, cw, Math.max(chh, 230), 22);
@@ -5819,7 +5881,9 @@
     }
 
     // Umas extras: fileira pequena de ícones, com o WR de cada uma
-    const extras = d.team.slice(L.TEAM_SIZE).filter((t) => t.n);
+    const extras = L.otherUmas(d)
+      .map((k) => d.team[k])
+      .filter((t) => t.n);
     let ey = cy + Math.max(chh, 230);
     if (extras.length) {
       ey += 28;
@@ -5919,7 +5983,7 @@
     const d = record(id);
     const W = 1080;
     const P = 44;
-    const three = d.team.slice(0, 3);
+    const three = L.finalTeam(d).map((k) => d.team[k]);
     const buildOf = (t) => {
       const v = t.vet && vetById(t.vet);
       const b = v || t.plan;
@@ -5928,7 +5992,9 @@
     const withBuild = shareOpts.build && three.some(buildOf);
     // cada faixa: arte à esquerda; nome, pais e deck à direita; a build embaixo, se houver
     const rowH = (t) => 216 + (withBuild && buildOf(t) ? 58 : 0);
-    const extras = d.team.slice(L.TEAM_SIZE).filter((t) => t.n);
+    const extras = L.otherUmas(d)
+      .map((k) => d.team[k])
+      .filter((t) => t.n);
     const HEAD = 250;
     const rowsH = three.reduce((a, t) => a + rowH(t), 0) + 2 * 18;
     const H = HEAD + rowsH + (extras.length ? 100 : 0) + 110;
@@ -6033,9 +6099,9 @@
     const total = L.pvpRaces(d, id);
     let y = HEAD;
     for (let k = 0; k < 3; k++) {
-      const t = d.team[k];
+      const t = three[k];
       const RH = rowH(t);
-      if (k) y += rowH(d.team[k - 1]) + 18;
+      if (k) y += rowH(three[k - 1]) + 18;
       const isStar = star && star === t;
       rrect(ctx, P, y, W - 2 * P, RH, 22);
       ctx.fillStyle = SH.panel;
@@ -6213,8 +6279,9 @@
     $("#share-msg").textContent = "Making the image…";
     if (!dlg.open) dlg.showModal();
     // opção de incluir as builds (só quando alguma Uma tem veteran ou build planejada)
-    const hasBuild = record(id)
-      .team.slice(0, 3)
+    const rd = record(id);
+    const hasBuild = L.finalTeam(rd)
+      .map((k) => rd.team[k])
       .some((t) => (t.vet && vetById(t.vet)) || t.plan);
     $("#share-build-wrap").hidden = !hasBuild;
     const cb = $("#share-build");

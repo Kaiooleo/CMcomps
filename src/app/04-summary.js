@@ -10,7 +10,11 @@ function currentHero() {
     : days != null
       ? `Final on ${finalLabel()} · ${days <= 0 ? "today" : days === 1 ? "tomorrow" : `${days} days left`}`
       : "Final date not set";
-  const team = d ? d.team.slice(0, L.TEAM_SIZE).filter((t) => t.n) : [];
+  const team = d
+    ? L.finalTeam(d)
+        .map((k) => d.team[k])
+        .filter((t) => t.n)
+    : [];
   const teamHtml = team.length
     ? team
         .map(

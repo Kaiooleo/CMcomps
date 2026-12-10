@@ -32,7 +32,7 @@ ${pvpHead(cm, ` <span class="sub">· ${umaLabel(k)}</span>`)}
   if (rm)
     rm.addEventListener("click", () => {
       if (t.n && !confirm(`Remove ${t.n} from this PvP?`)) return;
-      d.team.splice(k, 1);
+      L.removeUma(d, k);
       save();
       location.hash = "cm-" + id;
     });

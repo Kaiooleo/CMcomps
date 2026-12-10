@@ -4,8 +4,12 @@ let listFilter = "all";
 
 function tileHtml(c) {
   const d = DATA[c.id];
-  const team = d ? d.team.slice(0, L.TEAM_SIZE).filter((t) => t.n) : [];
-  const nExtra = d ? d.team.slice(L.TEAM_SIZE).filter((t) => t.n).length : 0;
+  const team = d
+    ? L.finalTeam(d)
+        .map((k) => d.team[k])
+        .filter((t) => t.n)
+    : [];
+  const nExtra = d ? L.otherUmas(d).filter((k) => d.team[k].n).length : 0;
   const ph = phase(c.id);
   // LoH não tem nome próprio: o bloco mostra só o número (ex.: LOH3)
   const title = isLoh(c.id) ? "" : c.nm || c.sc;
