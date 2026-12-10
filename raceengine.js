@@ -299,8 +299,10 @@ function simulate(o) {
     let acts = new Map();
     // e quando (segundos): id → [início, fim]; fim -1 = ainda ativa na chegada
     let secs = new Map();
+    // versão (alternative) que ativou: id → índice
+    let altOf = new Map();
     let flags = { kakari: false, downhill: false, charged: false, struggle: false };
-    b0.onSkillActivate((s, id, p) => {
+    b0.onSkillActivate((s, id, p, alt) => {
         if (p !== RaceSolver_1.Perspective.Self) {
             const k = 'd:' + id.slice(1);
             if (debuffs.includes(id) && !acts.has(k))
@@ -319,6 +321,8 @@ function simulate(o) {
             acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
             if (timed.has(id))
                 secs.set(id, [s.accumulatetime.t, -1]);
+            if (alt != null)
+                altOf.set(id, alt);
         }
     });
     b0.onSkillDeactivate((s, id, p) => {
@@ -337,6 +341,7 @@ function simulate(o) {
     for (let i = 0; i < n; ++i) {
         acts = new Map();
         secs = new Map();
+        altOf = new Map();
         flags = { kakari: false, downhill: false, charged: false, struggle: false };
         const s = g0.next().value;
         const hp = s.hp;
@@ -375,6 +380,7 @@ function simulate(o) {
             toTop: tTop,
             acts,
             secs,
+            altOf,
             ...flags,
             curve,
         });
@@ -399,6 +405,16 @@ function simulate(o) {
             at: hits.length ? pct(sorted(hits.map((h) => h[0])), 0.5) : -1,
             end: hits.length ? pct(sorted(hits.map((h) => (h[1] < 0 ? d : h[1]))), 0.5) : -1,
         };
+        // quantas corridas ativou cada versão (skills com mais de uma)
+        if (SKILL_DATA[id] && SKILL_DATA[id].alternatives.length > 1) {
+            const alts = {};
+            for (const r of runs) {
+                const a = r.altOf.get(id);
+                if (a != null)
+                    alts[a] = (alts[a] || 0) + 1 / n;
+            }
+            skillStats[id].alts = alts;
+        }
         // tempo em que a skill ficou ativa de verdade (cortada pela chegada ou não)
         const ts = runs.map((r) => [r.secs.get(id), r.time]).filter(([x]) => x);
         if (ts.length) {
@@ -2978,10 +2994,6 @@ class RaceSolver {
                 this.pendingRemoval.delete(s.skillId + s.perspective);
             }
             else if (this.pos >= s.trigger.start && s.extraCondition(this)) {
-                // CMCOMPS: a weaker version waits while a stronger one of the same skill is still ahead
-                if (s.exclusive && this.pendingSkills.some(o => o !== s && o.exclusive && o.skillId == s.skillId &&
-                    o.perspective == s.perspective && (o.strength || 0) > (s.strength || 0) && this.pos < o.trigger.start))
-                    continue;
                 this.activateSkill(s);
                 this.pendingSkills.splice(i, 1);
                 // CMCOMPS: the other alternatives of this skill drop out of this race
@@ -3094,7 +3106,7 @@ class RaceSolver {
         if (s.skillId == 'itidoriarasoi')
             this.isItidoriarasoi = true;
         if (applied)
-            this.onSkillActivate(this, s.skillId, s.perspective);
+            this.onSkillActivate(this, s.skillId, s.perspective, s.alternative);
     }
     /** GLOBAL BUNDLE: game duration-scaling modes. */
     getScaledDuration(skillId, ef) {
@@ -3553,7 +3565,8 @@ function buildSkillData(horse, otherHorse, raceParams, course, wholeCourse, pars
             return triggers;
         }
         // the solver walks its pending list from the end: the strongest version goes last so it
-        // wins when two of them could activate on the same frame (ties: the first alternative)
+        // wins when two of them could activate on the same frame (ties: the first alternative);
+        // otherwise the first one whose conditions hold activates, as in the game
         const strength = (t) => {
             const a = alternatives[t.alternative];
             return a.effects.reduce((sum, ef) => sum + ef.modifier, 0) * Math.max(a.baseDuration, 1);
@@ -4032,7 +4045,8 @@ class RaceSolverBuilder {
                     effects: sd.effects,
                     tags: sd.tags,
                     exclusive: sd.exclusive,
-                    strength: sd.strength
+                    strength: sd.strength,
+                    alternative: sd.alternative
                 }));
                 // CMCOMPS: one Wit check per skill and race, shared by all its alternatives
                 const witPass = new Map();

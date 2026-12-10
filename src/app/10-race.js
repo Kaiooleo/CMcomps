@@ -398,9 +398,9 @@ function skillDetailHtml(id) {
             used == null
               ? ""
               : used
-                ? i !== chk.used[chk.used.length - 1]
-                  ? '<div class="skver ok">✓ Applies on this course when the stronger version can\'t</div>'
-                  : '<div class="skver ok">✓ Applies on this course</div>'
+                ? st && st.alts && !st.alts[i]
+                  ? '<div class="skver maybe">~ Can apply on this course · used in <b>0%</b> of races</div>'
+                  : `<div class="skver ok">✓ Applies on this course${st && st.alts ? ` · used in <b>${Math.round(st.alts[i] * 100)}%</b> of races` : ""}</div>`
                 : possible && chk.used.length
                   ? '<div class="skver maybe">~ Can apply here too, depending on the race</div>'
                   : `<div class="skver no">✗ Doesn't apply on this course</div>`;
@@ -451,6 +451,10 @@ function skillDetailHtml(id) {
       `Worth <b>${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b> lengths${cost ? ` · ${((g.mean / cost) * 100).toFixed(2)} per 100 SP` : ""} <span class="muted">(${g.min.toFixed(2)} to ${g.max.toFixed(2)})</span>`,
     );
   }
+  if (chk && chk.used.length > 1)
+    facts.push(
+      '<span class="muted">Either version can activate, depending on the race</span>',
+    );
   if (def && def.jp) facts.push('<span class="rjp">JP values</span>');
   return `<div class="skhead"><span class="skill ${skillClass(id)}">${skillIcon(id)}${esc(skillName(id))}</span><small class="muted">ID ${id}</small><button type="button" class="x" data-skclose aria-label="Close">×</button></div>
     ${when ? `<p class="skwhen">${when}</p>` : ""}

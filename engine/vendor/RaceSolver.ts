@@ -218,8 +218,10 @@ export interface PendingSkill {
 	tags: number[]
 	/** CMCOMPS: alternative of a skill of which only one may activate per race. */
 	exclusive?: boolean
-	/** CMCOMPS: strength of the alternative (a stronger one still ahead is waited for). */
+	/** CMCOMPS: strength of the alternative (the strongest wins when two could start together). */
 	strength?: number
+	/** CMCOMPS: which alternative of the skill this is (for the activation stats). */
+	alternative?: number
 }
 
 interface ActiveSkill {
@@ -295,7 +297,7 @@ export class RaceSolver {
 	activateCountHealLastFrame: number
 	activateCountTagGroup6: number
 	activateCountLaterHalf: number
-	onSkillActivate: (s: RaceSolver, skillId: string, perspective: Perspective) => void
+	onSkillActivate: (s: RaceSolver, skillId: string, perspective: Perspective, alternative?: number) => void
 	onSkillDeactivate: (s: RaceSolver, skillId: string, perspective: Perspective) => void
 	sectionLength: number
 	kakariStart: number
@@ -332,7 +334,7 @@ export class RaceSolver {
 		skills: PendingSkill[],
 		hp: HpPolicy,
 		pacer?: RaceSolver | null,
-		onSkillActivate?: ((s: RaceSolver, skillId: string, perspective: Perspective) => void) | null,
+		onSkillActivate?: ((s: RaceSolver, skillId: string, perspective: Perspective, alternative?: number) => void) | null,
 		onSkillDeactivate?: ((s: RaceSolver, skillId: string, perspective: Perspective) => void) | null,
 		assumeLaneMove?: boolean
 	}) {
@@ -794,9 +796,6 @@ export class RaceSolver {
 				this.pendingSkills.splice(i,1);
 				this.pendingRemoval.delete(s.skillId + s.perspective);
 			} else if (this.pos >= s.trigger.start && s.extraCondition(this)) {
-				// CMCOMPS: a weaker version waits while a stronger one of the same skill is still ahead
-				if (s.exclusive && this.pendingSkills.some(o => o !== s && o.exclusive && o.skillId == s.skillId &&
-						o.perspective == s.perspective && (o.strength || 0) > (s.strength || 0) && this.pos < o.trigger.start)) continue;
 				this.activateSkill(s);
 				this.pendingSkills.splice(i,1);
 				// CMCOMPS: the other alternatives of this skill drop out of this race
@@ -903,7 +902,7 @@ export class RaceSolver {
 			this.usedSkills.add(s.skillId);
 		}
 		if (s.skillId == 'itidoriarasoi') this.isItidoriarasoi = true;
-		if (applied) this.onSkillActivate(this, s.skillId, s.perspective);
+		if (applied) this.onSkillActivate(this, s.skillId, s.perspective, s.alternative);
 	}
 
 	/** GLOBAL BUNDLE: game duration-scaling modes. */

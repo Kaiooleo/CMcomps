@@ -324,8 +324,10 @@ export function simulate(o: SimInput) {
   let acts = new Map<string, [number, number]>();
   // e quando (segundos): id → [início, fim]; fim -1 = ainda ativa na chegada
   let secs = new Map<string, [number, number]>();
+  // versão (alternative) que ativou: id → índice
+  let altOf = new Map<string, number>();
   let flags = { kakari: false, downhill: false, charged: false, struggle: false };
-  b0.onSkillActivate((s: RaceSolver, id: string, p: Perspective) => {
+  b0.onSkillActivate((s: RaceSolver, id: string, p: Perspective, alt?: number) => {
     if (p !== Perspective.Self) {
       const k = 'd:' + id.slice(1);
       if (debuffs.includes(id) && !acts.has(k)) acts.set(k, [s.pos, timedD.has(id) ? -1 : s.pos]);
@@ -339,6 +341,7 @@ export function simulate(o: SimInput) {
     else if (!acts.has(id)) {
       acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
       if (timed.has(id)) secs.set(id, [s.accumulatetime.t, -1]);
+      if (alt != null) altOf.set(id, alt);
     }
   });
   b0.onSkillDeactivate((s: RaceSolver, id: string, p: Perspective) => {
@@ -356,6 +359,7 @@ export function simulate(o: SimInput) {
   for (let i = 0; i < n; ++i) {
     acts = new Map();
     secs = new Map();
+    altOf = new Map();
     flags = { kakari: false, downhill: false, charged: false, struggle: false };
     const s = g0.next().value as RaceSolver;
     const hp = s.hp as TrackedHp;
@@ -394,6 +398,7 @@ export function simulate(o: SimInput) {
       toTop: tTop,
       acts,
       secs,
+      altOf,
       ...flags,
       curve,
     });
@@ -410,7 +415,7 @@ export function simulate(o: SimInput) {
   const req = sorted(required);
   const median = pct(times, 0.5);
   const typical = runs.reduce((a, b) => (Math.abs(b.time - median) < Math.abs(a.time - median) ? b : a));
-  const skillStats: Record<string, { rate: number; at: number; end: number; dur?: number; cut?: number }> = {};
+  const skillStats: Record<string, { rate: number; at: number; end: number; dur?: number; cut?: number; alts?: Record<number, number> }> = {};
   for (const id of [...known, ...debuffs.map((x) => 'd:' + x.slice(1))]) {
     const hits = runs.map((r) => r.acts.get(id)).filter(Boolean) as [number, number][];
     skillStats[id] = {
@@ -418,6 +423,15 @@ export function simulate(o: SimInput) {
       at: hits.length ? pct(sorted(hits.map((h) => h[0])), 0.5) : -1,
       end: hits.length ? pct(sorted(hits.map((h) => (h[1] < 0 ? d : h[1]))), 0.5) : -1,
     };
+    // quantas corridas ativou cada versão (skills com mais de uma)
+    if (SKILL_DATA[id] && SKILL_DATA[id].alternatives.length > 1) {
+      const alts: Record<number, number> = {};
+      for (const r of runs) {
+        const a = r.altOf.get(id);
+        if (a != null) alts[a] = (alts[a] || 0) + 1 / n;
+      }
+      skillStats[id].alts = alts;
+    }
     // tempo em que a skill ficou ativa de verdade (cortada pela chegada ou não)
     const ts = runs.map((r) => [r.secs.get(id), r.time]).filter(([x]) => x) as [[number, number], number][];
     if (ts.length) {

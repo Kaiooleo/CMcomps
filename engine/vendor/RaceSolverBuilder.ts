@@ -354,7 +354,8 @@ export function buildSkillData(
 			return triggers;
 		}
 		// the solver walks its pending list from the end: the strongest version goes last so it
-		// wins when two of them could activate on the same frame (ties: the first alternative)
+		// wins when two of them could activate on the same frame (ties: the first alternative);
+		// otherwise the first one whose conditions hold activates, as in the game
 		const strength = (t: SkillData) => {
 			const a = alternatives[t.alternative!];
 			return a.effects.reduce((sum, ef) => sum + ef.modifier, 0) * Math.max(a.baseDuration, 1);
@@ -460,7 +461,7 @@ export class RaceSolverBuilder {
 	_hpPolicyFactory: (course: CourseData, params: PartialRaceParameters, rng: PRNG) => HpPolicy
 	_samplePolicyOverride: (Map<string, ActivationSamplePolicy> | null)[]
 	_extraSkillHooks: ((skilldata: SkillData[], horse: HorseParameters, course: CourseData) => void)[]
-	_onSkillActivate: ((state: RaceSolver, skillId: string, perspective: Perspective) => void) | null
+	_onSkillActivate: ((state: RaceSolver, skillId: string, perspective: Perspective, alternative?: number) => void) | null
 	_onSkillDeactivate: ((state: RaceSolver, skillId: string, perspective: Perspective) => void) | null
 
 	constructor(readonly nsamples: number) {
@@ -786,7 +787,7 @@ export class RaceSolverBuilder {
 		return this;
 	}
 
-	onSkillActivate(cb: (state: RaceSolver, skillId: string, perspective: Perspective) => void) {
+	onSkillActivate(cb: (state: RaceSolver, skillId: string, perspective: Perspective, alternative?: number) => void) {
 		this._onSkillActivate = cb;
 		return this;
 	}
@@ -884,7 +885,8 @@ export class RaceSolverBuilder {
 					effects: sd.effects,
 					tags: sd.tags,
 					exclusive: sd.exclusive,
-					strength: sd.strength
+					strength: sd.strength,
+					alternative: sd.alternative
 				}));
 				// CMCOMPS: one Wit check per skill and race, shared by all its alternatives
 				const witPass = new Map<string, boolean>();
