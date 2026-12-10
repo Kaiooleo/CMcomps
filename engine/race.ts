@@ -303,7 +303,8 @@ export function skillCheck(o: SimInput, id: string) {
     .weather((o.weather || 1) as any)
     .season((o.season || 1) as any)
     .order(...ORDER[strategy])
-    .numUmas(9);
+    .numUmas(9)
+    .successionCount(o.skills.filter((id) => /^9/.test(id)).length);
   b.horse(horse as any).otherHorse(horse as any);
   return b.checkSkill(id);
 }
@@ -363,6 +364,7 @@ export function simulate(o: SimInput) {
     .season((o.season || 1) as any)
     .order(...ORDER[strategy])
     .numUmas(9)
+    .successionCount(o.skills.filter((id) => /^9/.test(id)).length)
     .assumeLaneMove(!!o.assumeLane)
     .onlyAlternatives(o.onlyAlt);
   b0.horse(horse as any).otherHorse(horse as any);
@@ -640,6 +642,7 @@ function finishRuns(o: SimInput, others: string[], allDeb: string[], [skills, de
     .season((o.season || 1) as any)
     .order(...ORDER[strategy])
     .numUmas(9)
+    .successionCount(o.skills.filter((id) => /^9/.test(id)).length)
     .assumeLaneMove(!!o.assumeLane)
     .onlyAlternatives(o.onlyAlt);
   b.horse(horse as any).otherHorse(horse as any);

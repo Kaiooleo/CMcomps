@@ -17,6 +17,8 @@ export interface RaceParameters {
 	readonly popularity: number
 	readonly orderRange?: [number, number]
 	readonly numUmas?: number
+	/** CMCOMPS: inherited (succession) skills this Uma has, for succession_skill_count */
+	readonly successionCount?: number
 	readonly skillId: string
 	/**
 	 * GLOBAL BUNDLE: the runner on the other side of a debuff. Conditions such as

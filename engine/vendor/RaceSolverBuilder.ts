@@ -326,7 +326,8 @@ export function buildSkillData(
 		// exclusive (only one of them activates per race, the first whose conditions hold, as in the
 		// game); the ones that chain off another skill (is_activate_other_skill_detail /
 		// is_used_skill_id, e.g. NY Ace) still stack, as upstream did.
-		const exclusive = !/is_activate_other_skill_detail|is_used_skill_id/.test(skill.condition);
+		// (is_used_skill_id_with_detail_one is a stronger version of the same skill: exclusive)
+		const exclusive = !/is_activate_other_skill_detail|is_used_skill_id(?!_with)/.test(skill.condition);
 		const effects = buildSkillEffects(skill, perspective, uniqueLv);
 		if (effects.length > 0 || ignoreNullEffects) {
 			const rarity = skills[skillId].rarity;
@@ -503,6 +504,12 @@ export class RaceSolverBuilder {
 
 	mood(mood: Mood) {
 		this._raceParams.mood = mood;
+		return this;
+	}
+
+	// CMCOMPS: number of inherited skills (succession_skill_count)
+	successionCount(n: number) {
+		this._raceParams.successionCount = n;
 		return this;
 	}
 

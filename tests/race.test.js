@@ -206,3 +206,27 @@ test("spot struggle desligável e Frenzied como debuff", () => {
     "running_style==2&is_temptation==1",
   );
 });
+
+test("condições novas: herdadas, largada boa, skill usada antes", () => {
+  const b = {
+    courseId: 10606,
+    ground: 0,
+    mood: 2,
+    style: "Late Surger",
+    st: [1200, 1000, 1000, 600, 1000],
+    distApt: "A",
+    surfApt: "A",
+    styleApt: "A",
+    samples: 30,
+    witChecks: false,
+  };
+  const alts = (skills, id) => R.simulate({ ...b, skills }).skills[id].alts;
+  // Unbroken: versão forte com 3+ herdadas
+  assert.ok(alts(["204622"], "204622")[1]);
+  assert.ok(alts(["204622", "900011", "900161", "900271"], "204622")[0]);
+  // Saintess Awakened: versão forte se Saintess's Trial ativou antes
+  assert.ok(alts(["113601111"], "113601111")[1]);
+  assert.ok(alts(["204452", "113601111"], "113601111")[0]);
+  for (const id of ["101451", "103003111", "104202111"])
+    assert.ok(R.supported(id, 10606), id);
+});

@@ -277,7 +277,8 @@ function skillCheck(o, id) {
         .weather((o.weather || 1))
         .season((o.season || 1))
         .order(...ORDER[strategy])
-        .numUmas(9);
+        .numUmas(9)
+        .successionCount(o.skills.filter((id) => /^9/.test(id)).length);
     b.horse(horse).otherHorse(horse);
     return b.checkSkill(id);
 }
@@ -333,6 +334,7 @@ function simulate(o) {
         .season((o.season || 1))
         .order(...ORDER[strategy])
         .numUmas(9)
+        .successionCount(o.skills.filter((id) => /^9/.test(id)).length)
         .assumeLaneMove(!!o.assumeLane)
         .onlyAlternatives(o.onlyAlt);
     b0.horse(horse).otherHorse(horse);
@@ -621,6 +623,7 @@ function finishRuns(o, others, allDeb, [skills, debs], samples) {
         .season((o.season || 1))
         .order(...ORDER[strategy])
         .numUmas(9)
+        .successionCount(o.skills.filter((id) => /^9/.test(id)).length)
         .assumeLaneMove(!!o.assumeLane)
         .onlyAlternatives(o.onlyAlt);
     b.horse(horse).otherHorse(horse);
@@ -1368,6 +1371,15 @@ exports.Conditions = Object.freeze({
             return [regions, f];
         }
     }),
+    // CMCOMPS: good start = start delay under 0.02s, the "Strong Start" threshold on GameTora's Race
+    // Mechanics Handbook (is_badstart above uses the late start threshold)
+    is_goodstart: immediate({
+        filterEq(regions, flag, _0, _1, extra) {
+            (0, assert_1.assert)(flag == 0 || flag == 1, 'must be is_goodstart==0 or is_goodstart==1');
+            const f = flag ? ((s) => s.startDelay < 0.02) : ((s) => s.startDelay >= 0.02);
+            return [regions, f];
+        }
+    }),
     is_behind_in: exports.noopImmediate,
     is_dirtgrade: immediate({
         filterEq(regions, flag, course, _, extra) {
@@ -1458,6 +1470,12 @@ exports.Conditions = Object.freeze({
         }
     }),
     is_used_skill_id: immediate({
+        filterEq(regions, skillId, _0, _1, extra) {
+            return [regions, (s) => s.usedSkills.has('' + skillId)];
+        }
+    }),
+    // CMCOMPS: "if <skill> increased your speed" (skill descriptions): that skill activated earlier in the race
+    is_used_skill_id_with_detail_one: immediate({
         filterEq(regions, skillId, _0, _1, extra) {
             return [regions, (s) => s.usedSkills.has('' + skillId)];
         }
@@ -1653,6 +1671,23 @@ exports.Conditions = Object.freeze({
         filterGt: notSupported,
         filterGte: notSupported
     },
+    // CMCOMPS: from Moomoolator (TheCing/uma-tools): straights in the first half of a phase
+    // (104202111 Riding the Mistral: 「終盤始めの方の直線」)
+    phase_first_half_straight_random: {
+        samplePolicy: ActivationSamplePolicy_1.StraightRandomPolicy,
+        filterEq(regions, phase, course, _, extra) {
+            CourseData_1.CourseHelpers.assertIsPhase(phase);
+            const start = CourseData_1.CourseHelpers.phaseStart(course.distance, phase);
+            const end = CourseData_1.CourseHelpers.phaseEnd(course.distance, phase);
+            const bounds = new Region_1.Region(start, (start + end) / 2);
+            return regions.rmap(r => course.straights.map(s => r.intersect(s))).rmap(r => r.intersect(bounds));
+        },
+        filterNeq: notSupported,
+        filterLt: notSupported,
+        filterLte: notSupported,
+        filterGt: notSupported,
+        filterGte: notSupported
+    },
     popularity: valueFilter((_0, _1, extra) => extra.popularity),
     post_number: (function () {
         function gateBlock(s, numUmas) {
@@ -1801,6 +1836,17 @@ exports.Conditions = Object.freeze({
             return regions.rmap(r => slopes.map(s => r.intersect(s)));
         }
     }),
+    // CMCOMPS: from Moomoolator: uphill in the second half of the RACE (103003111 Summit Meal 「レース後半の上り坂」)
+    up_slope_random_later_half: random({
+        filterEq(regions, one, course, _, extra) {
+            (0, assert_1.assert)(one == 1, 'must be up_slope_random_later_half==1');
+            const secondHalf = new Region_1.Region(course.distance / 2, course.distance);
+            const slopes = course.slopes.filter(s => s.slope > 0).map(s => new Region_1.Region(s.start, s.start + s.length));
+            return regions.rmap(r => slopes.map(s => r.intersect(s))).rmap(r => r.intersect(secondHalf));
+        }
+    }),
+    // CMCOMPS: inherited skills this Uma has (204622 Unbroken: "at least 3 inherited skills")
+    succession_skill_count: valueFilter((_0, _1, extra) => extra.successionCount || 0),
     visiblehorse: exports.noopImmediate,
     weather: valueFilter((_0, _1, extra) => extra.weather)
 });
@@ -3710,7 +3756,8 @@ function buildSkillData(horse, otherHorse, raceParams, course, wholeCourse, pars
         // exclusive (only one of them activates per race, the first whose conditions hold, as in the
         // game); the ones that chain off another skill (is_activate_other_skill_detail /
         // is_used_skill_id, e.g. NY Ace) still stack, as upstream did.
-        const exclusive = !/is_activate_other_skill_detail|is_used_skill_id/.test(skill.condition);
+        // (is_used_skill_id_with_detail_one is a stronger version of the same skill: exclusive)
+        const exclusive = !/is_activate_other_skill_detail|is_used_skill_id(?!_with)/.test(skill.condition);
         const effects = buildSkillEffects(skill, perspective, uniqueLv);
         if (effects.length > 0 || ignoreNullEffects) {
             const rarity = data_1.skills[skillId].rarity;
@@ -3871,6 +3918,11 @@ class RaceSolverBuilder {
     }
     mood(mood) {
         this._raceParams.mood = mood;
+        return this;
+    }
+    // CMCOMPS: number of inherited skills (succession_skill_count)
+    successionCount(n) {
+        this._raceParams.successionCount = n;
         return this;
     }
     ground(ground) {

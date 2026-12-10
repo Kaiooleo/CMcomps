@@ -704,6 +704,15 @@ export const Conditions: {[cond: string]: Condition} = Object.freeze({
 			return [regions, f] as [RegionList, DynamicCondition];
 		}
 	}),
+	// CMCOMPS: good start = start delay under 0.02s, the "Strong Start" threshold on GameTora's Race
+	// Mechanics Handbook (is_badstart above uses the late start threshold)
+	is_goodstart: immediate({
+		filterEq(regions: RegionList, flag: number, _0: CourseData, _1: HorseParameters, extra: RaceParameters) {
+			assert(flag == 0 || flag == 1, 'must be is_goodstart==0 or is_goodstart==1');
+			const f = flag ? ((s: RaceState) => s.startDelay < 0.02) : ((s: RaceState) => s.startDelay >= 0.02);
+			return [regions, f] as [RegionList, DynamicCondition];
+		}
+	}),
 	is_behind_in: noopImmediate,
 	is_dirtgrade: immediate({
 		filterEq(regions: RegionList, flag: number, course: CourseData, _: HorseParameters, extra: RaceParameters) {
@@ -794,6 +803,12 @@ export const Conditions: {[cond: string]: Condition} = Object.freeze({
 		}
 	}),
 	is_used_skill_id: immediate({
+		filterEq(regions: RegionList, skillId: number, _0: CourseData, _1: HorseParameters, extra: RaceParameters) {
+			return [regions, (s: RaceState) => s.usedSkills.has('' + skillId)] as [RegionList, DynamicCondition];
+		}
+	}),
+	// CMCOMPS: "if <skill> increased your speed" (skill descriptions): that skill activated earlier in the race
+	is_used_skill_id_with_detail_one: immediate({
 		filterEq(regions: RegionList, skillId: number, _0: CourseData, _1: HorseParameters, extra: RaceParameters) {
 			return [regions, (s: RaceState) => s.usedSkills.has('' + skillId)] as [RegionList, DynamicCondition];
 		}
@@ -989,6 +1004,23 @@ export const Conditions: {[cond: string]: Condition} = Object.freeze({
 		filterGt: notSupported,
 		filterGte: notSupported
 	},
+	// CMCOMPS: from Moomoolator (TheCing/uma-tools): straights in the first half of a phase
+	// (104202111 Riding the Mistral: 「終盤始めの方の直線」)
+	phase_first_half_straight_random: {
+		samplePolicy: StraightRandomPolicy,
+		filterEq(regions: RegionList, phase: number, course: CourseData, _: HorseParameters, extra: RaceParameters) {
+			CourseHelpers.assertIsPhase(phase);
+			const start = CourseHelpers.phaseStart(course.distance, phase);
+			const end = CourseHelpers.phaseEnd(course.distance, phase);
+			const bounds = new Region(start, (start + end) / 2);
+			return regions.rmap(r => course.straights.map(s => r.intersect(s))).rmap(r => r.intersect(bounds));
+		},
+		filterNeq: notSupported,
+		filterLt: notSupported,
+		filterLte: notSupported,
+		filterGt: notSupported,
+		filterGte: notSupported
+	},
 	popularity: valueFilter((_0: CourseData, _1: HorseParameters, extra: RaceParameters) => extra.popularity),
 	post_number: (function () {
 		function gateBlock(s: RaceState, numUmas: number) {
@@ -1142,6 +1174,17 @@ export const Conditions: {[cond: string]: Condition} = Object.freeze({
 			return regions.rmap(r => slopes.map(s => r.intersect(s)));
 		}
 	}),
+	// CMCOMPS: from Moomoolator: uphill in the second half of the RACE (103003111 Summit Meal 「レース後半の上り坂」)
+	up_slope_random_later_half: random({
+		filterEq(regions: RegionList, one: number, course: CourseData, _: HorseParameters, extra: RaceParameters) {
+			assert(one == 1, 'must be up_slope_random_later_half==1');
+			const secondHalf = new Region(course.distance / 2, course.distance);
+			const slopes = course.slopes.filter(s => s.slope > 0).map(s => new Region(s.start, s.start + s.length));
+			return regions.rmap(r => slopes.map(s => r.intersect(s))).rmap(r => r.intersect(secondHalf));
+		}
+	}),
+	// CMCOMPS: inherited skills this Uma has (204622 Unbroken: "at least 3 inherited skills")
+	succession_skill_count: valueFilter((_0: CourseData, _1: HorseParameters, extra: RaceParameters) => extra.successionCount || 0),
 	visiblehorse: noopImmediate,
 	weather: valueFilter((_0: CourseData, _1: HorseParameters, extra: RaceParameters) => extra.weather)
 });
