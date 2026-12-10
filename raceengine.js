@@ -2598,6 +2598,9 @@ function noop(x) { }
 function skillIdHash(skillId) {
     return skillId.split('').reduce((acc, ch) => (acc * 33) ^ ch.charCodeAt(0), 5381);
 }
+// CMCOMPS: races where a second activation is allowed: over 1800m only. Mile is left out by
+// choice: race replays show no second activation there (Tokyo/Hanshin 1600)
+const CMCOMPS_TWICE_OK = (distance) => distance > 1800;
 class RaceSolver {
     constructor(params) {
         // clone since green skills may modify the stat values
@@ -3052,15 +3055,15 @@ class RaceSolver {
             else if (this.pos >= s.trigger.start && (s.readyAt == null || this.accumulatetime.t >= s.readyAt) && s.extraCondition(this)) {
                 this.activateSkill(s);
                 this.pendingSkills.splice(i, 1);
-                // CMCOMPS: a skill with a short cooldown waits on its later trigger points; the cooldown
-                // starts on activation and scales with the course: base * distance / 1000
-                // Only in Medium and Long races (over 1800m): players report no second activation in
-                // Sprint and Mile, so it is left out there (a CMComps choice, not from the game data)
-                if (s.cooldown != null && s.spares && s.spares.length > 0 && this.course.distance > 1800) {
+                // CMCOMPS: a skill with a short cooldown waits on its later trigger points. In race replays
+                // the next activation never comes sooner than effect + cooldown, so the cooldown starts
+                // when the effect ends; both scale with the course (x distance / 1000)
+                if (s.cooldown != null && s.spares && s.spares.length > 0 && CMCOMPS_TWICE_OK(this.course.distance)) {
                     const next = s.spares.filter(r => r.start > this.pos);
+                    const dur = Math.max(0, ...s.effects.map(ef => this.getScaledDuration(s.skillId, ef)));
                     if (next.length > 0)
                         this.pendingSkills.push(Object.assign({}, s, {
-                            trigger: next[0], spares: next.slice(1), readyAt: this.accumulatetime.t + s.cooldown * this.course.distance / 1000
+                            trigger: next[0], spares: next.slice(1), readyAt: this.accumulatetime.t + (dur + s.cooldown) * this.course.distance / 1000
                         }));
                 }
                 // CMCOMPS: the other alternatives of this skill drop out of this race
