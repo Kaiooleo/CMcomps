@@ -6570,3 +6570,13 @@ select.rwit.off {
 .skfacts .rjp {
   margin: 0;
 }
+/* no seletor de skills, o rostinho não estica com os outros spans */
+.skp .inhface {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0 2px 0 -2px;
+}
+.skp .inhface span {
+  flex: none;
+}

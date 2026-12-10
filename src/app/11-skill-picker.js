@@ -145,11 +145,9 @@ async function openSkillPicker(t, api) {
   const pool = own
     ? api.pool.map((id) => [id, id, false])
     : [
-        ...SKILL_LIST.filter(([id]) => skillOk(id)).map(([id]) => [
-          id,
-          id,
-          false,
-        ]),
+        ...SKILL_LIST.filter(
+          ([id]) => skillOk(id) && ![...evo.values()].includes(id),
+        ).map(([id]) => [id, id, false]),
         ...[...evo].map(([base, to]) => [to, base, true]),
       ];
   const effs = [...new Set(pool.map(([id]) => skEff(id)))]
@@ -212,6 +210,8 @@ async function openSkillPicker(t, api) {
     const cost = (id) => (SKILLS[id] ? SKILLS[id][3] : 0);
     const list = pool.filter(ok).sort(
       (a, b) =>
+        // as evoluções da própria Uma vêm primeiro
+        (b[2] ? 1 : 0) - (a[2] ? 1 : 0) ||
         // únicas que os pais da build passam vêm primeiro
         (parInh.has(b[0]) ? 1 : 0) - (parInh.has(a[0]) ? 1 : 0) ||
         byGameOrder(a[0], b[0]),
@@ -231,7 +231,7 @@ async function openSkillPicker(t, api) {
           ]
             .filter(Boolean)
             .join("");
-          return `<button type="button" class="skp ${skillClass(id)} ${mis ? "misfit" : ""}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${blk ? `In ${esc(skillName(blk[0]))}` : mis ? `Wrong ${mis.join(", ")} for this course` : ""}">${skillIcon(id)}<span class="skpn"><span class="skpt"><b>${esc(api.label ? api.label(id) : skillName(id))}</b>${tags}</span>${desc ? `<small class="skpd">${esc(desc)}</small>` : ""}</span><small class="skpc">${ev ? "evo" : own ? (api.note ? api.note(id) : "") : cost(base) + " SP"}</small></button>`;
+          return `<button type="button" class="skp ${skillClass(id)} ${mis ? "misfit" : ""}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${blk ? `In ${esc(skillName(blk[0]))}` : mis ? `Wrong ${mis.join(", ")} for this course` : ""}">${skillIcon(id)}<span class="skpn"><span class="skpt"><b>${esc(api.label ? api.label(id) : skillName(id))}</b>${tags}</span>${desc ? `<small class="skpd">${esc(desc)}</small>` : ""}</span><small class="skpc">${own ? (api.note ? api.note(id) : "") : cost(ev ? id : base) + " SP"}</small></button>`;
         })
         .join("") || '<p class="muted">No skill found.</p>';
   };
