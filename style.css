@@ -6624,3 +6624,11 @@ select.rwit.off {
 .skver.maybe {
   color: #d9a21b;
 }
+/* Finder: ganho com só a versão mais forte / mais fraca da skill */
+.rfind .falt {
+  display: block;
+  margin: 2px 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}

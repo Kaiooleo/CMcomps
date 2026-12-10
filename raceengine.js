@@ -268,7 +268,8 @@ function simulate(o) {
         .season((o.season || 1))
         .order(...ORDER[strategy])
         .numUmas(9)
-        .assumeLaneMove(!!o.assumeLane);
+        .assumeLaneMove(!!o.assumeLane)
+        .onlyAlternatives(o.onlyAlt);
     b0.horse(horse).otherHorse(horse);
     const wisdomSeeds = new Map();
     const wrng = new Random_1.Rule30CARng(seed, 0);
@@ -521,7 +522,8 @@ function finishRuns(o, others, allDeb, [skills, debs], samples) {
         .season((o.season || 1))
         .order(...ORDER[strategy])
         .numUmas(9)
-        .assumeLaneMove(!!o.assumeLane);
+        .assumeLaneMove(!!o.assumeLane)
+        .onlyAlternatives(o.onlyAlt);
     b.horse(horse).otherHorse(horse);
     const ws = new Map();
     const wrng = new Random_1.Rule30CARng(seed, 0);
@@ -3660,6 +3662,8 @@ class RaceSolverBuilder {
         /** GLOBAL BUNDLE: `uniqueLv` (1-10) scales the effect values of a unique skill. */
         /** CMCOMPS: count lane move speed skills as if the runner were always moving sideways. */
         this._assumeLane = false;
+        /** CMCOMPS: skill id → the only alternative (version) of it to use, to measure one version alone. */
+        this._onlyAlt = {};
         this._course = null;
         this._raceParams = {
             mood: 2,
@@ -3910,6 +3914,10 @@ class RaceSolverBuilder {
         this._assumeLane = on;
         return this;
     }
+    onlyAlternatives(m) {
+        this._onlyAlt = m || {};
+        return this;
+    }
     /**
      * CMCOMPS: each condition of a skill on its own, on this course and runner: where on the
      * course it can hold (start, end in meters; empty = never) and whether it is also checked
@@ -3985,6 +3993,7 @@ class RaceSolverBuilder {
         // after fork() on each instance separately, which is a potential gotcha
         clone._extraSkillHooks = this._extraSkillHooks.slice();
         clone._assumeLane = this._assumeLane;
+        clone._onlyAlt = this._onlyAlt;
         return clone;
     }
     *build() {
@@ -4002,7 +4011,8 @@ class RaceSolverBuilder {
         // not clear that "always activate" is the correct behavior for Perspective.Any, however, that's not used under normal usage
         const skillActivationChance = [0.0, Math.max(1 - 90 / horse.wisdom, 0.2), Math.max(1 - 90 / otherBase.wisdom, 0.2), 1.0];
         const makeSkill = buildSkillData.bind(null, horse, otherBase, this._raceParams, this._course, wholeCourse, this._parser);
-        const skilldata = this._skills.flatMap(({ id, p, lv }) => makeSkill(id, p, lv));
+        const skilldata = this._skills.flatMap(({ id, p, lv }) => makeSkill(id, p, lv))
+            .filter(sd => !(sd.skillId in this._onlyAlt) || sd.alternative === this._onlyAlt[sd.skillId]);
         this._extraSkillHooks.forEach(h => h(skilldata, horse, this._course));
         // GLOBAL BUNDLE: one sampling seed pair per skill id (shared across perspectives) so adding or
         // removing another skill never shifts where this one activates

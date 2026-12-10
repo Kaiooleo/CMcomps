@@ -743,6 +743,13 @@ export class RaceSolverBuilder {
 		return this;
 	}
 
+	/** CMCOMPS: skill id → the only alternative (version) of it to use, to measure one version alone. */
+	_onlyAlt: Record<string, number> = {}
+	onlyAlternatives(m: Record<string, number> | undefined) {
+		this._onlyAlt = m || {};
+		return this;
+	}
+
 	/**
 	 * CMCOMPS: each condition of a skill on its own, on this course and runner: where on the
 	 * course it can hold (start, end in meters; empty = never) and whether it is also checked
@@ -821,6 +828,7 @@ export class RaceSolverBuilder {
 		// after fork() on each instance separately, which is a potential gotcha
 		clone._extraSkillHooks = this._extraSkillHooks.slice();
 		clone._assumeLane = this._assumeLane;
+		clone._onlyAlt = this._onlyAlt;
 		return clone;
 	}
 
@@ -843,7 +851,8 @@ export class RaceSolverBuilder {
 		const skillActivationChance = [0.0, Math.max(1 - 90 / horse.wisdom, 0.2), Math.max(1 - 90 / otherBase.wisdom, 0.2), 1.0];
 
 		const makeSkill = buildSkillData.bind(null, horse, otherBase, this._raceParams, this._course!, wholeCourse, this._parser);
-		const skilldata = this._skills.flatMap(({id,p,lv}) => makeSkill(id, p, lv));
+		const skilldata = this._skills.flatMap(({id,p,lv}) => makeSkill(id, p, lv))
+			.filter(sd => !(sd.skillId in this._onlyAlt) || sd.alternative === this._onlyAlt[sd.skillId]);
 		this._extraSkillHooks.forEach(h => h(skilldata, horse, this._course!));
 		// GLOBAL BUNDLE: one sampling seed pair per skill id (shared across perspectives) so adding or
 		// removing another skill never shifts where this one activates

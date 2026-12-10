@@ -170,6 +170,8 @@ export interface SimInput {
   assumeLane?: boolean;
   /** false: toda skill ativa sem a chance pela Wit (como o padrão do Umalator) */
   witChecks?: boolean;
+  /** skill → única versão dela a usar (para medir uma versão sozinha) */
+  onlyAlt?: Record<string, number>;
   uniqueLv?: number;
   samples?: number;
   seed?: number;
@@ -295,7 +297,8 @@ export function simulate(o: SimInput) {
     .season((o.season || 1) as any)
     .order(...ORDER[strategy])
     .numUmas(9)
-    .assumeLaneMove(!!o.assumeLane);
+    .assumeLaneMove(!!o.assumeLane)
+    .onlyAlternatives(o.onlyAlt);
   b0.horse(horse as any).otherHorse(horse as any);
   const wisdomSeeds = new Map<string, [number, number]>();
   const wrng = new Rule30CARng(seed, 0);
@@ -540,7 +543,8 @@ function finishRuns(o: SimInput, others: string[], allDeb: string[], [skills, de
     .season((o.season || 1) as any)
     .order(...ORDER[strategy])
     .numUmas(9)
-    .assumeLaneMove(!!o.assumeLane);
+    .assumeLaneMove(!!o.assumeLane)
+    .onlyAlternatives(o.onlyAlt);
   b.horse(horse as any).otherHorse(horse as any);
   const ws = new Map<string, [number, number]>();
   const wrng = new Rule30CARng(seed, 0);

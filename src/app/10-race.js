@@ -1173,6 +1173,15 @@ const SITUATIONS = [
   [/^same_skill_horse_count$/, "depends on others with it"],
   [/^lane_type$/, "depends on its lane"],
 ];
+/** Ganho se só a versão mais forte (ou só a mais fraca) da skill ativar. */
+function altNoteHtml(a) {
+  if (!a) return "";
+  const f = (v) => `${v > 0.005 ? "+" : ""}${v.toFixed(2)}`;
+  const parts = [];
+  if (a.strong != null) parts.push(`stronger version ${f(a.strong)}`);
+  if (a.weak != null) parts.push(`weaker version ${f(a.weak)}`);
+  return `<span class="falt" title="The value above uses the version most likely to activate in each race; these are the values if only that version activates">${parts.join(" · ")}</span>`;
+}
 function sitHtml(id) {
   const sit = situationsOf(id);
   return sit.length
@@ -1246,11 +1255,64 @@ function finderHtml(t, b, inp, redraw) {
   };
   const b1 = base(FINDER_QUICK);
   const b2 = base(FINDER_RUNS);
+  // skills com mais de uma versão: o ganho só com a mais forte e só com a mais fraca
+  const altNote = {};
+  const versions = (id, g) => {
+    if (!b2 || !window.CMRace || !(g.max >= FINDER_KEEP)) return;
+    let chk = null;
+    try {
+      chk = window.CMRace.skillCheck(inp, String(id));
+    } catch {
+      chk = null;
+    }
+    const def = window.CMRace.skill(String(id));
+    if (!chk || !def || chk.used.length < 2) return;
+    // versões que encadeiam em outra skill somam, não competem
+    if (
+      chk.used.some((i) =>
+        /is_activate_other_skill_detail|is_used_skill_id/.test(
+          def.alternatives[i].condition,
+        ),
+      )
+    )
+      return;
+    const ends = [
+      ["strong", chk.used[chk.used.length - 1]],
+      ["weak", chk.used[0]],
+    ];
+    const out = {};
+    for (const [w, alt] of ends) {
+      const ka = `fa|${key}|${id}|${alt}`;
+      if (gainCache.has(ka)) {
+        const ga = gainCache.get(ka);
+        if (ga && Math.abs(ga.mean - g.mean) >= 0.05) out[w] = ga.mean;
+      } else if (!gainPending.has(ka)) {
+        gainPending.add(ka);
+        const only = {
+          ...inp,
+          skills: [...inp.skills, String(id)],
+          onlyAlt: { [id]: alt },
+        };
+        raceCall("skillGainVs", [only, String(id), b2], 1, finderTag).then(
+          (r) => {
+            gainPending.delete(ka);
+            if (r === undefined) return;
+            gainCache.set(ka, r);
+            if (left() % 15 === 0) redraw();
+          },
+        );
+      }
+    }
+    if (out.strong != null || out.weak != null) altNote[id] = out;
+  };
   for (const id of cands) {
     const k = "f|" + key + "|" + id;
     if (gainCache.has(k)) {
       const g = gainCache.get(k);
-      if (g) res.push([id, g.mean]);
+      if (g) {
+        res.push([id, g.mean]);
+        versions(id, g);
+      }
       continue;
     }
     pending++;
@@ -1273,7 +1335,7 @@ function finderHtml(t, b, inp, redraw) {
   const rows = shown
     .map(([id, v]) => {
       const c = finderCost(b, id);
-      return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(inhCard(id) ? SKILLS[id][0] : skillName(id))}</button>${sitHtml(id)}</td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td>${canAdd ? `<td><button type="button" class="btn sm" data-fadd="${id}" aria-label="Add">+<span class="nmob"> Add</span></button></td>` : ""}</tr>`;
+      return `<tr><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(inhCard(id) ? SKILLS[id][0] : skillName(id))}</button>${sitHtml(id)}${altNoteHtml(altNote[id])}</td><td class="num">${c}</td><td class="num ${v > 0.005 ? "pos" : ""}">${v > 0.005 ? "+" : ""}${v.toFixed(2)}</td><td class="num">${per(id, v).toFixed(2)}</td>${canAdd ? `<td><button type="button" class="btn sm" data-fadd="${id}" aria-label="Add">+<span class="nmob"> Add</span></button></td>` : ""}</tr>`;
     })
     .join("");
   const done = cands.length - pending;
