@@ -4415,6 +4415,9 @@
   let finderInh = false; // true: só as únicas herdadas (dos pais)
   let finderAll = false;
   const FINDER_RUNS = 300;
+  // rodada rápida: quem não chega a FINDER_KEEP corpos em nenhuma corrida para aí
+  const FINDER_QUICK = 30;
+  const FINDER_KEEP = 0.1;
   function finderCandidates(t, b) {
     const sk = b.sk;
     const have = new Set(sk.map(([x]) => x));
@@ -4453,6 +4456,42 @@
     const cands = finderCandidates(t, b);
     const res = [];
     let pending = 0;
+    // as corridas da build sem a skill nova: uma vez por número de corridas
+    const base = (n) => {
+      const k = "fb|" + n + "|" + key;
+      if (gainCache.has(k)) return gainCache.get(k);
+      if (!gainPending.has(k)) {
+        gainPending.add(k);
+        raceCall("baseRuns", [inp, n], 1, finderTag).then((r) => {
+          gainPending.delete(k);
+          if (r === undefined) return;
+          gainCache.set(k, r);
+          redraw();
+        });
+      }
+      return null;
+    };
+    const left = () =>
+      [...gainPending].filter((x) => x.includes("|" + key + "|")).length;
+    // rodada rápida com todas; só as que ganham algo seguem até FINDER_RUNS
+    const test = (k, id, b0, last) => {
+      if (gainPending.has(k)) return;
+      gainPending.add(k);
+      const withIt = { ...inp, skills: [...inp.skills, String(id)] };
+      raceCall("skillGainVs", [withIt, String(id), b0], 1, finderTag).then(
+        (g) => {
+          gainPending.delete(k);
+          if (g === undefined) return;
+          gainCache.set(k, g);
+          if (!last && !(g && g.max >= FINDER_KEEP))
+            gainCache.set("f|" + key + "|" + id, g);
+          // redesenha de vez em quando enquanto testa (e no fim)
+          if (left() % 15 === 0) redraw();
+        },
+      );
+    };
+    const b1 = base(FINDER_QUICK);
+    const b2 = base(FINDER_RUNS);
     for (const id of cands) {
       const k = "f|" + key + "|" + id;
       if (gainCache.has(k)) {
@@ -4461,24 +4500,13 @@
         continue;
       }
       pending++;
-      if (gainPending.has(k)) continue;
-      gainPending.add(k);
-      const withIt = { ...inp, skills: [...inp.skills, String(id)] };
-      raceCall(
-        "skillGain",
-        [withIt, String(id), FINDER_RUNS],
-        1,
-        finderTag,
-      ).then((g) => {
-        gainPending.delete(k);
-        if (g === undefined) return;
-        gainCache.set(k, g);
-        // redesenha de vez em quando enquanto testa (e no fim)
-        const left = [...gainPending].filter((x) =>
-          x.startsWith("f|" + key + "|"),
-        ).length;
-        if (left % 15 === 0) redraw();
-      });
+      const k1 = "fq|" + key + "|" + id;
+      if (gainCache.has(k1)) {
+        // vale mais corridas: fica com o número da rodada rápida até chegar o final
+        const g = gainCache.get(k1);
+        if (g) res.push([id, g.mean]);
+        if (b2) test(k, id, b2, true);
+      } else if (b1) test(k1, id, b1, false);
     }
     const per = (id, v) => {
       const c = finderCost(b, id);
@@ -4496,7 +4524,7 @@
       .join("");
     const done = cands.length - pending;
     return `<div class="${foldCls(open)} rfold">${foldHead("race-finder", "Skills to buy", pending ? `testing ${done}/${cands.length}…` : `${cands.length} skills tested`, open)}<div class="foldb">
-      <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<label>Show <select data-finh><option value="">Skills</option><option value="1" ${finderInh ? "selected" : ""}>Inherited uniques</option></select></label><label>Sort <select data-fsort><option value="len" ${finderSort === "len" ? "selected" : ""}>Lengths</option><option value="sp" ${finderSort === "sp" ? "selected" : ""}>Lengths per 100 SP</option></select></label><small class="muted">${FINDER_RUNS * 2} races each · ${finderInh ? "uniques from parents that fit" : "white and gold skills that fit"} this style, distance and surface</small></div>
+      <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<label>Show <select data-finh><option value="">Skills</option><option value="1" ${finderInh ? "selected" : ""}>Inherited uniques</option></select></label><label>Sort <select data-fsort><option value="len" ${finderSort === "len" ? "selected" : ""}>Lengths</option><option value="sp" ${finderSort === "sp" ? "selected" : ""}>Lengths per 100 SP</option></select></label><small class="muted">${FINDER_RUNS} races each · ${finderInh ? "uniques from parents that fit" : "white and gold skills that fit"} this style, distance and surface</small></div>
       ${rows ? `<table class="rsktab rfind"><thead><tr><th>Skill</th><th>SP</th><th>Lengths</th><th class="nw">/100 SP</th>${canAdd ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` : ""}
       ${res.length > 25 ? `<button type="button" class="btn sm" data-fall>${finderAll ? "Show top 25" : `Show all ${res.length}`}</button>` : ""}
     </div></div>`;

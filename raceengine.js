@@ -15,6 +15,8 @@ exports.skill = skill;
 exports.simulate = simulate;
 exports.skillGain = skillGain;
 exports.debuffGain = debuffGain;
+exports.baseRuns = baseRuns;
+exports.skillGainVs = skillGainVs;
 /**
  * Ponte entre o site e o motor de corrida do Umalator (versão Global).
  *
@@ -413,89 +415,110 @@ function debuffGain(o, id, samples = 100) {
     const without = id == null ? [] : all.filter((x) => x !== id);
     return gainBetween(o, [o.skills, without], [o.skills, all], samples);
 }
+/**
+ * Tempo e velocidade na chegada de cada corrida. As sementes da Wit saem da ordem de
+ * `others` (as skills de todas as versões comparadas) e `allDeb`, então a mesma skill tem
+ * a mesma semente em qualquer versão: dá para comparar corrida a corrida.
+ */
+function finishRuns(o, others, allDeb, [skills, debs], samples) {
+    const n = samples;
+    const strategy = STRATEGY[o.style] || 'Senkou';
+    const course = CourseData_1.CourseHelpers.getCourse(o.courseId);
+    const d = course.distance;
+    const mood = o.mood;
+    const horse = {
+        speed: o.st[0] || 1,
+        stamina: o.st[1] || 1,
+        power: o.st[2] || 1,
+        guts: o.st[3] || 1,
+        wisdom: o.st[4] || 1,
+        strategy,
+        distanceAptitude: o.distApt,
+        surfaceAptitude: o.surfApt,
+        strategyAptitude: o.styleApt,
+        mood,
+    };
+    const seed = o.seed ?? 20260708;
+    const b = new RaceSolverBuilder_1.RaceSolverBuilder(n)
+        .seed(seed, 0)
+        .course(o.courseId)
+        .ground((o.ground + 1))
+        .mood(mood)
+        .weather((o.weather || 1))
+        .season((o.season || 1))
+        .order(...ORDER[strategy])
+        .numUmas(9)
+        .assumeLaneMove(!!o.assumeLane);
+    b.horse(horse).otherHorse(horse);
+    const ws = new Map();
+    const wrng = new Random_1.Rule30CARng(seed, 0);
+    for (let i = 0; i < 20; ++i)
+        wrng.pair();
+    // sementes da Wit por id, iguais nas duas versões
+    const all = others.filter((x) => x in SKILL_DATA);
+    const seeds = new Map(all.map((x) => [x, wrng.pair()]));
+    for (const x of skills.filter((x) => x in SKILL_DATA)) {
+        ws.set(x, seeds.get(x));
+        const unique = SKILL_DATA[x].rarity >= 3 && SKILL_DATA[x].rarity <= 5;
+        b.addSkill(x, RaceSolver_1.Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
+    }
+    // sementes dos debuffs: as mesmas nas duas versões
+    for (const x of allDeb.map((x) => 'x' + x).filter((x) => x in SKILL_DATA))
+        if (!seeds.has(x))
+            seeds.set(x, wrng.pair());
+    for (const x of debs.map((x) => 'x' + x).filter((x) => x in SKILL_DATA)) {
+        if (!seeds.has(x))
+            seeds.set(x, wrng.pair());
+        ws.set(x, seeds.get(x));
+        b.addSkill(x, RaceSolver_1.Perspective.Other);
+    }
+    b.withAsiwotameru();
+    b.useDefaultPacer();
+    b.withItidoriarasoi();
+    if (o.witChecks !== false)
+        b.withWisdomChecks(ws);
+    const g = b.build();
+    const out = [];
+    for (let i = 0; i < n; ++i) {
+        const s = g.next().value;
+        let prevPos = 0, prevT = 0;
+        while (s.pos < d) {
+            prevPos = s.pos;
+            prevT = s.accumulatetime.t;
+            s.step(DT);
+        }
+        // instante exato em que cruzou a chegada
+        const t = prevT + ((d - prevPos) / Math.max(s.pos - prevPos, 1e-6)) * (s.accumulatetime.t - prevT);
+        out.push([t, s.currentSpeed]);
+        s.cleanup();
+    }
+    return out;
+}
+const gainOf = (a, b) => {
+    const gains = a.map(([t0], i) => ((t0 - b[i][0]) * b[i][1]) / 2.5);
+    const g = sorted(gains);
+    return { mean: avg(gains), median: pct(g, 0.5), min: g[0], max: g[g.length - 1] };
+};
 /** Corpos que a versão B chega na frente da A (mesmas corridas sorteadas). */
 function gainBetween(o, A, B, samples) {
     const others = [...new Set([...A[0], ...B[0]])];
     const allDeb = [...new Set([...A[1], ...B[1]])];
-    const finish = ([skills, debs]) => {
-        const n = samples;
-        const strategy = STRATEGY[o.style] || 'Senkou';
-        const course = CourseData_1.CourseHelpers.getCourse(o.courseId);
-        const d = course.distance;
-        const mood = o.mood;
-        const horse = {
-            speed: o.st[0] || 1,
-            stamina: o.st[1] || 1,
-            power: o.st[2] || 1,
-            guts: o.st[3] || 1,
-            wisdom: o.st[4] || 1,
-            strategy,
-            distanceAptitude: o.distApt,
-            surfaceAptitude: o.surfApt,
-            strategyAptitude: o.styleApt,
-            mood,
-        };
-        const seed = o.seed ?? 20260708;
-        const b = new RaceSolverBuilder_1.RaceSolverBuilder(n)
-            .seed(seed, 0)
-            .course(o.courseId)
-            .ground((o.ground + 1))
-            .mood(mood)
-            .weather((o.weather || 1))
-            .season((o.season || 1))
-            .order(...ORDER[strategy])
-            .numUmas(9)
-            .assumeLaneMove(!!o.assumeLane);
-        b.horse(horse).otherHorse(horse);
-        const ws = new Map();
-        const wrng = new Random_1.Rule30CARng(seed, 0);
-        for (let i = 0; i < 20; ++i)
-            wrng.pair();
-        // sementes da Wit por id, iguais nas duas versões
-        const all = others.filter((x) => x in SKILL_DATA);
-        const seeds = new Map(all.map((x) => [x, wrng.pair()]));
-        for (const x of skills.filter((x) => x in SKILL_DATA)) {
-            ws.set(x, seeds.get(x));
-            const unique = SKILL_DATA[x].rarity >= 3 && SKILL_DATA[x].rarity <= 5;
-            b.addSkill(x, RaceSolver_1.Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
-        }
-        // sementes dos debuffs: as mesmas nas duas versões
-        for (const x of allDeb.map((x) => 'x' + x).filter((x) => x in SKILL_DATA))
-            if (!seeds.has(x))
-                seeds.set(x, wrng.pair());
-        for (const x of debs.map((x) => 'x' + x).filter((x) => x in SKILL_DATA)) {
-            if (!seeds.has(x))
-                seeds.set(x, wrng.pair());
-            ws.set(x, seeds.get(x));
-            b.addSkill(x, RaceSolver_1.Perspective.Other);
-        }
-        b.withAsiwotameru();
-        b.useDefaultPacer();
-        b.withItidoriarasoi();
-        if (o.witChecks !== false)
-            b.withWisdomChecks(ws);
-        const g = b.build();
-        const out = [];
-        for (let i = 0; i < n; ++i) {
-            const s = g.next().value;
-            let prevPos = 0, prevT = 0;
-            while (s.pos < d) {
-                prevPos = s.pos;
-                prevT = s.accumulatetime.t;
-                s.step(DT);
-            }
-            // instante exato em que cruzou a chegada
-            const t = prevT + ((d - prevPos) / Math.max(s.pos - prevPos, 1e-6)) * (s.accumulatetime.t - prevT);
-            out.push([t, s.currentSpeed]);
-            s.cleanup();
-        }
-        return out;
-    };
-    const a = finish(A);
-    const b = finish(B);
-    const gains = a.map(([t0], i) => ((t0 - b[i][0]) * b[i][1]) / 2.5);
-    const g = sorted(gains);
-    return { mean: avg(gains), median: pct(g, 0.5), min: g[0], max: g[g.length - 1] };
+    return gainOf(finishRuns(o, others, allDeb, A, samples), finishRuns(o, others, allDeb, B, samples));
+}
+/**
+ * Busca de skills: as corridas da build sem a skill nova, uma vez só (servem para todas
+ * as skills testadas com o mesmo número de corridas).
+ */
+function baseRuns(o, samples = 100) {
+    return finishRuns(o, o.skills, o.debuffs || [], [o.skills, o.debuffs || []], samples);
+}
+/** Ganho da skill `id` (já em o.skills, no fim) contra as corridas de baseRuns. */
+function skillGainVs(o, id, base) {
+    if (!(id in SKILL_DATA))
+        return null;
+    const others = [...o.skills.filter((x) => x !== id), id];
+    const debs = o.debuffs || [];
+    return gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));
 }
 
 },
