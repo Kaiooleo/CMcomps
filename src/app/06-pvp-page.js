@@ -383,7 +383,7 @@ function viewCM(id) {
     };
   const tab = pvpTab.tab === "meta" && !extra ? "team" : pvpTab.tab;
   const resOpen = foldOpen("pvp-result");
-  const tabs = `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="course" aria-pressed="${tab === "course"}">Course</button><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button>${extra ? `<button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button>` : ""}</nav>`;
+  const tabs = `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="course" aria-pressed="${tab === "course"}">Overview</button><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button>${extra ? `<button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button>` : ""}</nav>`;
   $("#app").innerHTML = `
 ${pvpHead(cm)}
 ${currentNote(id)}

@@ -313,7 +313,10 @@ if (!$("#status").classList.contains("err"))
 route();
 // nomes das skills chegam logo depois; as telas que mostram skills se redesenham
 loadSkillNames().then(() => {
-  if (/^#(uma|opt|vet|race|sim|lab)/.test(location.hash) && !$("#picker").open)
+  if (
+    /^#(uma|opt|vet|race|sim|lab|cm-)/.test(location.hash) &&
+    !$("#picker").open
+  )
     route();
 });
 

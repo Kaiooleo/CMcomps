@@ -2096,7 +2096,7 @@
       };
     const tab = pvpTab.tab === "meta" && !extra ? "team" : pvpTab.tab;
     const resOpen = foldOpen("pvp-result");
-    const tabs = `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="course" aria-pressed="${tab === "course"}">Course</button><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button>${extra ? `<button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button>` : ""}</nav>`;
+    const tabs = `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="course" aria-pressed="${tab === "course"}">Overview</button><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button>${extra ? `<button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button>` : ""}</nav>`;
     $("#app").innerHTML = `
   ${pvpHead(cm)}
   ${currentNote(id)}
@@ -3150,17 +3150,59 @@
   }
 
   /** Página inicial do PvP: dados da pista, condições, mapa do GameTora e o gráfico. */
+  /** Skills da pista (brancas, ○): as que dependem da pista, do clima, da estação ou do terreno. */
+  function courseSkillIds(cm) {
+    const cd = courseData(cm);
+    if (!cd || !window.CMRace || !window.CMRace.courseSkills) return null;
+    const W = { Sunny: 1, Cloudy: 2, Rain: 3, Snow: 4 };
+    const S = { Spring: 1, Summer: 2, Autumn: 3, Winter: 4 };
+    const ids = window.CMRace.courseSkills(
+      String(cd[8]),
+      Math.max(0, ["Firm", "Good", "Soft", "Heavy"].indexOf(groundOf(cm))),
+      W[cm.we] || 1,
+      S[cm.se] || 1,
+    ).map(Number);
+    // uma por grupo, a branca (○ quando existe); sem as negativas (×)
+    const best = new Map();
+    for (const id of ids) {
+      const x = SKILLS[id];
+      if (!x || x[1] !== 1 || /×$/.test(x[0])) continue;
+      const g = Math.floor(id / 10);
+      const cur = best.get(g);
+      if (!cur || (id % 10 === 2 && cur % 10 !== 2)) best.set(g, id);
+    }
+    return [...best.values()].sort(byGameOrder);
+  }
+  function courseSkillsHtml(cm) {
+    const ids = courseSkillIds(cm);
+    if (!ids) {
+      // o motor chega depois: preenche quando carregar
+      loadRaceEngine().then(() => {
+        const box = document.getElementById(`ovsk-${cm.id}`);
+        if (box) box.outerHTML = courseSkillsHtml(cm);
+      });
+      return `<div class="ovsk" id="ovsk-${esc(cm.id)}"><div class="label">Course skills</div><p class="muted">Loading…</p></div>`;
+    }
+    const info = window.CM_SKILL_INFO || {};
+    return `<div class="ovsk" id="ovsk-${esc(cm.id)}"><div class="label">Course skills</div>${
+      ids.length
+        ? `<div class="ovchips">${ids
+            .map(
+              (id) =>
+                `<span class="skill ${skillClass(id)}" title="${esc((info[id] || [])[1] || "")}">${skillIcon(id)}${esc(SKILLS[id][0])}</span>`,
+            )
+            .join("")}</div>`
+        : '<p class="muted">No skills tied to this course.</p>'
+    }</div>`;
+  }
+
   function courseOverviewHtml(cm) {
     const cd = courseData(cm);
     const d = cm.m;
-    const fact = (k, v) =>
+    // dados da pista: lista compacta (rótulo · valor)
+    const fact = (k, v, html = false) =>
       v
-        ? `<div class="cof"><small>${k}</small><b>${esc(String(v))}</b></div>`
-        : "";
-    // estação e clima com o ícone do jogo
-    const factIco = (k, v) =>
-      v
-        ? `<div class="cof"><small>${k}</small><b class="cnd">${condHtml(v)}</b></div>`
+        ? `<div class="ovf"><dt>${k}</dt><dd>${html ? v : esc(String(v))}</dd></div>`
         : "";
     let extra = "";
     if (cd && d) {
@@ -3178,10 +3220,10 @@
     const ph = pvpPhases(cm.id);
     const now = ph && L.phaseNow(ph.phases);
     const sched = ph
-      ? `<div class="cosched"><div class="label">Schedule${ph.est ? " · estimated" : ""}</div><div class="cofacts">${ph.phases
+      ? `<div class="cosched"><div class="label">Schedule${ph.est ? " · estimated" : ""}</div><div class="osteps">${ph.phases
           .map((p) => {
             const done = new Date() >= L.phaseOpen(p.to);
-            return `<div class="cof ${now === p ? "now" : done ? "done" : ""}"><small>${p.k}${now === p ? " · now" : ""}</small><b>${phaseWhen(p.from)}</b></div>`;
+            return `<div class="ost ${now === p ? "now" : done ? "done" : ""}"><small>${p.k}${now === p ? " · now" : ""}</small><b>${phaseWhen(p.from)}</b></div>`;
           })
           .join("")}</div></div>`
       : "";
@@ -3190,11 +3232,14 @@
       .replace(/ /g, "_")
       .replace("oi", "ooi");
     return `<section class="panel covw">
-      <div class="cofacts">
-        ${fact("Track", cm.tr)}${fact("Distance", d ? `${d}m · ${distOf(cm)}` : distOf(cm))}${fact("Surface", cm.su)}${fact("Direction", cm.dir)}
-        ${factIco("Season", cm.se)}${factIco("Weather", cm.we)}${fact("Ground", cm.gr)}${extra}
-      </div>
       ${sched}
+      <div class="ovgrid">
+        <div><div class="label">Course</div><dl class="ovfacts">
+          ${fact("Track", cm.tr)}${fact("Distance", d ? `${d}m · ${distOf(cm)}` : distOf(cm))}${fact("Surface", cm.su)}${fact("Direction", cm.dir)}
+          ${cm.se ? fact("Season", `<span class="cnd">${condHtml(cm.se)}</span>`, true) : ""}${cm.we ? fact("Weather", `<span class="cnd">${condHtml(cm.we)}</span>`, true) : ""}${fact("Ground", cm.gr)}${extra}
+        </dl></div>
+        ${cd ? courseSkillsHtml(cm) : ""}
+      </div>
       ${
         cd
           ? `<figure class="coimg"><a href="https://gametora.com/umamusume/racetracks/${esc(slug)}" target="_blank" rel="noopener"><img src="${COURSE_IMG(cd)}" alt="Map of ${esc(cm.tr)} ${d}m" loading="lazy" data-alt="https://media.gametora.com/umamusume/racetrack/simple/en/${cd[9]}/${cd[8]}.png" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}else this.closest('figure').hidden=true"></a><figcaption class="muted">Course map: GameTora</figcaption></figure>
@@ -7165,7 +7210,7 @@
   // nomes das skills chegam logo depois; as telas que mostram skills se redesenham
   loadSkillNames().then(() => {
     if (
-      /^#(uma|opt|vet|race|sim|lab)/.test(location.hash) &&
+      /^#(uma|opt|vet|race|sim|lab|cm-)/.test(location.hash) &&
       !$("#picker").open
     )
       route();

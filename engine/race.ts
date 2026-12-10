@@ -173,6 +173,39 @@ export interface SimInput {
   seed?: number;
 }
 
+/**
+ * Skills da pista: brancas e douradas (2xxxxx) cujas condições dependem da pista, do clima,
+ * da estação, do terreno ou da distância básica, e que podem ativar nesta corrida.
+ * ground: 0–3 (Firm…Heavy); weather e season: 1–4, como no simulate.
+ */
+const COURSE_KEYS = ['track_id', 'rotation', 'season', 'weather', 'ground_condition', 'ground_type', 'is_basis_distance'];
+export function courseSkills(courseId: string, ground: number, weather: number, season: number) {
+  const c: any = COURSE_DATA[courseId];
+  if (!c) return [];
+  const env: Record<string, number> = {
+    track_id: c.raceTrackId,
+    rotation: c.turn,
+    season,
+    weather,
+    ground_condition: ground + 1,
+    ground_type: c.surface,
+    is_basis_distance: c.distance % 400 === 0 ? 1 : 0,
+  };
+  const atom = (t: string) => {
+    const m = /^([a-z_]+)(==|!=|>=|<=|>|<)(-?\d+)$/.exec(t);
+    if (!m || !(m[1] in env)) return true; // condição da corrida em si: pode acontecer
+    const a = env[m[1]], b = +m[3];
+    return m[2] === '==' ? a === b : m[2] === '!=' ? a !== b : m[2] === '>=' ? a >= b : m[2] === '<=' ? a <= b : m[2] === '>' ? a > b : a < b;
+  };
+  const ok = (cond: string) => !cond || cond.split('@').some((alt) => alt.split('&').every(atom));
+  const uses = (cond: string) => COURSE_KEYS.some((k) => (cond || '').includes(k));
+  return Object.keys(SKILL_DATA).filter((id) => {
+    if (!/^2\d{5}$/.test(id)) return false;
+    const alts = SKILL_DATA[id].alternatives || [];
+    return alts.some((x: any) => uses(x.condition) || uses(x.precondition)) && alts.some((x: any) => ok(x.precondition) && ok(x.condition));
+  });
+}
+
 /** Dados da skill no motor (condições, efeitos, duração), para a tela de detalhes. */
 export function skill(id: string) {
   return SKILL_DATA[id] || null;

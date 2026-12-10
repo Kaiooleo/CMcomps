@@ -4510,28 +4510,6 @@ button.skill {
   display: grid;
   gap: 14px;
 }
-.cofacts {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 8px;
-}
-.cof {
-  display: grid;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--surface-2);
-}
-.cof small {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.cof b {
-  font-size: 15px;
-}
 .coimg {
   margin: 0;
 }
@@ -6430,16 +6408,107 @@ button.cc-sk {
   gap: 8px;
   margin-top: 14px;
 }
-.cosched .cofacts {
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+/* aba Overview: calendário em faixa, dados da pista compactos e skills da pista */
+.cosched {
+  margin-top: 0;
 }
-.cosched .cof.now {
+.osteps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.ost {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.ost small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ost b {
+  font-size: 14px;
+}
+.ost.now {
   outline: 1.5px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
 }
-.cosched .cof.now small {
+.ost.now small {
   color: var(--accent);
 }
-.cosched .cof.done {
+.ost.done {
   opacity: 0.55;
+}
+.ovgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 18px;
+  margin-top: 16px;
+}
+.ovfacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+  margin: 6px 0 0;
+}
+.ovf {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.ovf dt,
+.ovf dd {
+  min-width: 0;
+}
+.ovf dt {
+  color: var(--muted);
+}
+.ovf dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+.ovsk .ovchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+@media (max-width: 720px) {
+  .ovgrid {
+    grid-template-columns: 1fr;
+  }
+  /* no celular, as skills da pista vêm antes da lista de dados */
+  .ovgrid .ovsk {
+    order: -1;
+  }
+  /* no celular: rótulo pequeno em cima do valor, duas colunas */
+  .ovf {
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 2px;
+  }
+  .ovf dt {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .ovf dd {
+    text-align: left;
+  }
+  .osteps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ost:last-child {
+    grid-column: 1 / -1;
+  }
 }
