@@ -1,6 +1,6 @@
 // Completa em skillnames.js as skills que chegaram sem raridade, ícone e custo (Umas novas):
 // pega do Umalator japonês (raridade dos dados de corrida; ícone, custo e ordem do skill_meta).
-// As evoluídas ficam com o custo da dourada de onde vêm.
+// As evoluídas ficam com o custo da dourada de onde vêm (com a branca de baixo).
 // Uso: node tools/fill-skill-meta.js [arquivo do worker japonês]
 const fs = require("fs");
 const path = require("path");
@@ -61,16 +61,19 @@ function extractMeta(src) {
     if (order[id] == null && m.order != null) order[id] = m.order;
     n++;
   }
-  // evoluídas custam o mesmo que a dourada de onde vêm (o grupo do skill_meta é o da dourada)
+  // evoluídas custam o mesmo que a dourada de onde vêm, com a branca de baixo (a dourada
+  // comprada leva as duas). O grupo do skill_meta é o da dourada.
+  const L = require("../logic.js");
   let c = 0;
   for (const [id, s] of Object.entries(skills)) {
-    if (s[1] !== 6 || s[3] || !meta[id]) continue;
+    if (s[1] !== 6 || !meta[id]) continue;
     const g = meta[id].groupId;
     const gold = [1, 2, 3]
-      .map((k) => skills[g + k])
-      .find((x) => x && x[1] === 2);
-    if (gold && gold[3]) {
-      s[3] = gold[3];
+      .map((k) => +(g + k))
+      .find((x) => skills[x] && skills[x][1] === 2);
+    const full = gold ? L.effectiveSp({ sk: [[gold]] }, skills) : 0;
+    if (full && s[3] !== full) {
+      s[3] = full;
       c++;
     }
   }

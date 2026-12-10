@@ -208,6 +208,13 @@ async function openSkillPicker(t, api) {
       return true;
     };
     const cost = (id) => (SKILLS[id] ? SKILLS[id][3] : 0);
+    // dourada leva a branca de baixo junto (se ela ainda não está na build); a evoluída já
+    // vem com o preço das duas
+    const price = (id, base, ev) => {
+      if (ev) return cost(id);
+      const pre = L.skillPrereq(base, SKILLS);
+      return cost(base) + (pre && !has(pre) ? cost(pre) : 0);
+    };
     const list = pool.filter(ok).sort(
       (a, b) =>
         // as evoluções da própria Uma vêm primeiro
@@ -231,7 +238,7 @@ async function openSkillPicker(t, api) {
           ]
             .filter(Boolean)
             .join("");
-          return `<button type="button" class="skp ${skillClass(id)} ${mis ? "misfit" : ""}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${blk ? `In ${esc(skillName(blk[0]))}` : mis ? `Wrong ${mis.join(", ")} for this course` : ""}">${skillIcon(id)}<span class="skpn"><span class="skpt"><b>${esc(api.label ? api.label(id) : skillName(id))}</b>${tags}</span>${desc ? `<small class="skpd">${esc(desc)}</small>` : ""}</span><small class="skpc">${own ? (api.note ? api.note(id) : "") : cost(ev ? id : base) + " SP"}</small></button>`;
+          return `<button type="button" class="skp ${skillClass(id)} ${mis ? "misfit" : ""}" data-id="${id}" data-base="${base}" ${ev ? 'data-ev="1"' : ""} aria-pressed="${has(id)}" ${blk ? "disabled" : ""} title="${blk ? `In ${esc(skillName(blk[0]))}` : mis ? `Wrong ${mis.join(", ")} for this course` : ""}">${skillIcon(id)}<span class="skpn"><span class="skpt"><b>${esc(api.label ? api.label(id) : skillName(id))}</b>${tags}</span>${desc ? `<small class="skpd">${esc(desc)}</small>` : ""}</span><small class="skpc">${own ? (api.note ? api.note(id) : "") : price(id, base, ev) + " SP"}</small></button>`;
         })
         .join("") || '<p class="muted">No skill found.</p>';
   };
