@@ -10,7 +10,7 @@ on:
 
 jobs:
   testes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # o ubuntu-latest (26.04) ainda não tem as fontes que o Playwright instala
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
