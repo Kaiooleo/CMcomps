@@ -218,6 +218,8 @@ export interface PendingSkill {
 	tags: number[]
 	/** CMCOMPS: alternative of a skill of which only one may activate per race. */
 	exclusive?: boolean
+	/** CMCOMPS: strength of the alternative (a stronger one still ahead is waited for). */
+	strength?: number
 }
 
 interface ActiveSkill {
@@ -792,6 +794,9 @@ export class RaceSolver {
 				this.pendingSkills.splice(i,1);
 				this.pendingRemoval.delete(s.skillId + s.perspective);
 			} else if (this.pos >= s.trigger.start && s.extraCondition(this)) {
+				// CMCOMPS: a weaker version waits while a stronger one of the same skill is still ahead
+				if (s.exclusive && this.pendingSkills.some(o => o !== s && o.exclusive && o.skillId == s.skillId &&
+						o.perspective == s.perspective && (o.strength || 0) > (s.strength || 0) && this.pos < o.trigger.start)) continue;
 				this.activateSkill(s);
 				this.pendingSkills.splice(i,1);
 				// CMCOMPS: the other alternatives of this skill drop out of this race

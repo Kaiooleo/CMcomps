@@ -245,6 +245,8 @@ export interface SkillData {
 	alternative?: number
 	/** CMCOMPS: one of several alternatives of which only one may activate per race. */
 	exclusive?: boolean
+	/** CMCOMPS: how strong this alternative is (effect values × duration), to prefer the strongest. */
+	strength?: number
 }
 
 /**
@@ -351,9 +353,15 @@ export function buildSkillData(
 			triggers.forEach(t => t.exclusive = false);
 			return triggers;
 		}
-		// the solver walks its pending list from the end: put the first alternative last so it wins
-		// when two of them could activate on the same frame
-		return [...triggers.filter(t => !t.exclusive), ...ex.reverse()];
+		// the solver walks its pending list from the end: the strongest version goes last so it
+		// wins when two of them could activate on the same frame (ties: the first alternative)
+		const strength = (t: SkillData) => {
+			const a = alternatives[t.alternative!];
+			return a.effects.reduce((sum, ef) => sum + ef.modifier, 0) * Math.max(a.baseDuration, 1);
+		};
+		ex.forEach(t => t.strength = strength(t));
+		ex.sort((x, y) => x.strength! - y.strength! || y.alternative! - x.alternative!);
+		return [...triggers.filter(t => !t.exclusive), ...ex];
 	}
 	// if we get here, it means that no alternatives have their conditions satisfied for this course/horse.
 	// however, for purposes of summer goldship unique (Adventure of 564), we still have to add something, since
@@ -875,7 +883,8 @@ export class RaceSolverBuilder {
 					extraCondition: sd.extraCondition,
 					effects: sd.effects,
 					tags: sd.tags,
-					exclusive: sd.exclusive
+					exclusive: sd.exclusive,
+					strength: sd.strength
 				}));
 				// CMCOMPS: one Wit check per skill and race, shared by all its alternatives
 				const witPass = new Map<string, boolean>();

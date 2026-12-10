@@ -398,8 +398,8 @@ function skillDetailHtml(id) {
             used == null
               ? ""
               : used
-                ? i > Math.min(...chk.used)
-                  ? '<div class="skver ok">✓ Applies on this course when the version above doesn\'t</div>'
+                ? i !== chk.used[chk.used.length - 1]
+                  ? '<div class="skver ok">✓ Applies on this course when the stronger version can\'t</div>'
                   : '<div class="skver ok">✓ Applies on this course</div>'
                 : possible && chk.used.length
                   ? '<div class="skver maybe">~ Can apply here too, depending on the race</div>'
