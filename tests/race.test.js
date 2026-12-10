@@ -230,3 +230,23 @@ test("condições novas: skill usada antes, subida e reta", () => {
   for (const id of ["103003111", "104202111"])
     assert.ok(R.supported(id, 10606), id);
 });
+
+test("dueling: ligado, ela duela na reta final e chega antes", () => {
+  const o = {
+    courseId: 10611,
+    ground: 0,
+    mood: 2,
+    style: "Pace Chaser",
+    st: [1200, 800, 1000, 600, 1000],
+    distApt: "A",
+    surfApt: "A",
+    styleApt: "A",
+    skills: [],
+    samples: 20,
+  };
+  const off = R.simulate(o);
+  const on = R.simulate({ ...o, dueling: true });
+  assert.strictEqual(off.dueling, 0);
+  assert.ok(on.dueling > 0.9);
+  assert.ok(on.time.median < off.time.median);
+});

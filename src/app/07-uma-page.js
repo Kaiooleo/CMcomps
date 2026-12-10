@@ -485,6 +485,7 @@ function bindRaceEvents(card, t, persist) {
       }
     } else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
     else if (el.matches("[data-rstruggle]")) raceStruggle = !!el.value;
+    else if (el.matches("[data-rduel]")) raceDuel = !!el.value;
     else if (el.matches("[data-rwit]")) {
       raceWit = !!el.value;
       try {

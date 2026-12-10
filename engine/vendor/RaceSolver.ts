@@ -284,6 +284,11 @@ export class RaceSolver {
 	laneMoved: boolean
 	laneReturn: boolean
 	assumeLaneMove: boolean
+	// CMCOMPS: dueling (compete fight) on the final straight, as if a rival stays alongside
+	dueling: boolean
+	duelState: 0 | 1 | 2 | 3  // 0 not yet, 1 counting the 2s, 2 dueling, 3 done
+	duelTimer: Timer
+	isDueling: boolean
 	pendingSkills: PendingSkill[]
 	/** CMCOMPS: skills (id + perspective) whose exclusive alternative already activated. */
 	exclusiveDone: Set<string>
@@ -344,6 +349,7 @@ export class RaceSolver {
 		onSkillActivate?: ((s: RaceSolver, skillId: string, perspective: Perspective, alternative?: number) => void) | null,
 		onSkillDeactivate?: ((s: RaceSolver, skillId: string, perspective: Perspective) => void) | null,
 		assumeLaneMove?: boolean
+		dueling?: boolean
 	}) {
 		// clone since green skills may modify the stat values
 		this.horse = Object.assign({}, params.horse);
@@ -386,6 +392,10 @@ export class RaceSolver {
 		this.laneMoved = false;
 		this.laneReturn = false;
 		this.assumeLaneMove = !!params.assumeLaneMove;
+		this.dueling = !!params.dueling;
+		this.duelState = 0;
+		this.isDueling = false;
+		this.duelTimer = this.getNewTimer();
 		this.activateCount = [0,0,0];
 		this.activateCountLastFrame = 0;
 		this.activateCountThisFrame = 0;
@@ -572,6 +582,7 @@ export class RaceSolver {
 		this.updateKakari();
 		this.updatePositionKeep();
 		this.updateLastSpurtState();
+		this.updateDueling();
 		this.updateLane(dt);
 		this.updateTargetSpeed();
 		this.applyForces();
@@ -583,6 +594,36 @@ export class RaceSolver {
 			this.modifiers.accel.add(-24.0);
 		}
 		this.modifiers.oneFrameAccel = 0.0;
+	}
+
+	/**
+	 * CMCOMPS: dueling | compete fight (KuromiAK's race mechanics reference): on the final straight,
+	 * after 2 seconds alongside a rival, with at least 15% HP; once per race; ends when HP falls
+	 * below 5%. The simulator has no rivals, so when it is on the duel starts as early as it can.
+	 */
+	updateDueling() {
+		if (!this.dueling || this.duelState == 3) return;
+		if (this.duelState == 2) {
+			if (this.hp.hpRatioRemaining() < 0.05) {
+				this.duelState = 3;
+				this.isDueling = false;
+				this.onSkillDeactivate(this, 'dueling', Perspective.Self);
+			}
+			return;
+		}
+		const last = this.course.straights[this.course.straights.length - 1];
+		if (!last || this.pos < last.start || this.hp.hpRatioRemaining() < 0.15) {
+			this.duelState = 0;
+			return;
+		}
+		if (this.duelState == 0) {
+			this.duelState = 1;
+			this.duelTimer.t = 0;
+		} else if (this.duelTimer.t >= 2) {
+			this.duelState = 2;
+			this.isDueling = true;
+			this.onSkillActivate(this, 'dueling', Perspective.Self);
+		}
 	}
 
 	updateKakari() {
@@ -683,6 +724,9 @@ export class RaceSolver {
 			this.targetSpeed += Math.sqrt(0.0002 * this.horse.power);
 		}
 
+		// CMCOMPS: dueling: TargetSpeed += (200 * Guts)^0.708 * 0.0001
+		if (this.isDueling) this.targetSpeed += Math.pow(200 * this.horse.guts, 0.708) * 0.0001;
+
 		if (this.isDownhillMode) {
 			// GLOBAL BUNDLE: slopePer is negative on a downhill, so this adds 0.3 + |grade| / 10 m/s
 			this.targetSpeed += 0.3 + -this.slopePer / 100000.0;
@@ -704,6 +748,8 @@ export class RaceSolver {
 		}
 		this.accel = this.baseAccel[+(this.slopePer > 0) * 3 + this.phase];
 		this.accel += this.modifiers.accel.acc + this.modifiers.accel.err;
+		// CMCOMPS: dueling: Accel += (160 * Guts)^0.59 * 0.0001
+		if (this.isDueling) this.accel += Math.pow(160 * this.horse.guts, 0.59) * 0.0001;
 	}
 
 	downhillCheck(roll: number) {

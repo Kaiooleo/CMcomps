@@ -342,6 +342,7 @@ function simulate(o) {
         .numUmas(9)
         .successionCount(o.skills.filter((id) => /^9/.test(id)).length)
         .assumeLaneMove(!!o.assumeLane)
+        .dueling(!!o.dueling)
         .onlyAlternatives(o.onlyAlt);
     b0.horse(horse).otherHorse(horse);
     const wisdomSeeds = new Map();
@@ -379,7 +380,7 @@ function simulate(o) {
     let altOf = new Map();
     // ativações seguintes (skills com recarga curta): id → [[início, fim], ...]
     let again = new Map();
-    let flags = { kakari: false, downhill: false, charged: false, struggle: false };
+    let flags = { kakari: false, downhill: false, charged: false, struggle: false, dueling: false };
     b0.onSkillActivate((s, id, p, alt) => {
         if (p !== RaceSolver_1.Perspective.Self) {
             const k = 'd:' + id.slice(1);
@@ -395,6 +396,8 @@ function simulate(o) {
             flags.charged = true;
         else if (id === 'itidoriarasoi')
             flags.struggle = true;
+        else if (id === 'dueling')
+            flags.dueling = true;
         else if (!acts.has(id)) {
             acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
             if (timed.has(id))
@@ -432,7 +435,7 @@ function simulate(o) {
         secs = new Map();
         altOf = new Map();
         again = new Map();
-        flags = { kakari: false, downhill: false, charged: false, struggle: false };
+        flags = { kakari: false, downhill: false, charged: false, struggle: false, dueling: false };
         const s = g0.next().value;
         const hp = s.hp;
         const curve = [[0, 0, 3]];
@@ -555,6 +558,7 @@ function simulate(o) {
         downhillSave: avg(runs.map((r) => r.downhillSave)),
         charged: rate('charged'),
         struggle: rate('struggle'),
+        dueling: rate('dueling'),
         spurt: typical.spurt,
         toTop: typical.toTop,
         // corridas para o gráfico: a típica (tempo mediano), a melhor e a pior
@@ -631,6 +635,7 @@ function finishRuns(o, others, allDeb, [skills, debs], samples) {
         .numUmas(9)
         .successionCount(o.skills.filter((id) => /^9/.test(id)).length)
         .assumeLaneMove(!!o.assumeLane)
+        .dueling(!!o.dueling)
         .onlyAlternatives(o.onlyAlt);
     b.horse(horse).otherHorse(horse);
     const ws = new Map();
@@ -2799,6 +2804,10 @@ class RaceSolver {
         this.laneMoved = false;
         this.laneReturn = false;
         this.assumeLaneMove = !!params.assumeLaneMove;
+        this.dueling = !!params.dueling;
+        this.duelState = 0;
+        this.isDueling = false;
+        this.duelTimer = this.getNewTimer();
         this.activateCount = [0, 0, 0];
         this.activateCountLastFrame = 0;
         this.activateCountThisFrame = 0;
@@ -2971,6 +2980,7 @@ class RaceSolver {
         this.updateKakari();
         this.updatePositionKeep();
         this.updateLastSpurtState();
+        this.updateDueling();
         this.updateLane(dt);
         this.updateTargetSpeed();
         this.applyForces();
@@ -2983,6 +2993,37 @@ class RaceSolver {
             this.modifiers.accel.add(-24.0);
         }
         this.modifiers.oneFrameAccel = 0.0;
+    }
+    /**
+     * CMCOMPS: dueling | compete fight (KuromiAK's race mechanics reference): on the final straight,
+     * after 2 seconds alongside a rival, with at least 15% HP; once per race; ends when HP falls
+     * below 5%. The simulator has no rivals, so when it is on the duel starts as early as it can.
+     */
+    updateDueling() {
+        if (!this.dueling || this.duelState == 3)
+            return;
+        if (this.duelState == 2) {
+            if (this.hp.hpRatioRemaining() < 0.05) {
+                this.duelState = 3;
+                this.isDueling = false;
+                this.onSkillDeactivate(this, 'dueling', Perspective.Self);
+            }
+            return;
+        }
+        const last = this.course.straights[this.course.straights.length - 1];
+        if (!last || this.pos < last.start || this.hp.hpRatioRemaining() < 0.15) {
+            this.duelState = 0;
+            return;
+        }
+        if (this.duelState == 0) {
+            this.duelState = 1;
+            this.duelTimer.t = 0;
+        }
+        else if (this.duelTimer.t >= 2) {
+            this.duelState = 2;
+            this.isDueling = true;
+            this.onSkillActivate(this, 'dueling', Perspective.Self);
+        }
     }
     updateKakari() {
         if (this.temptationCount == 0 && this.pos >= this.kakariStart) {
@@ -3081,6 +3122,9 @@ class RaceSolver {
         if (this.activeLaneSkills.length > 0 && (this.laneMoved || this.assumeLaneMove)) {
             this.targetSpeed += Math.sqrt(0.0002 * this.horse.power);
         }
+        // CMCOMPS: dueling: TargetSpeed += (200 * Guts)^0.708 * 0.0001
+        if (this.isDueling)
+            this.targetSpeed += Math.pow(200 * this.horse.guts, 0.708) * 0.0001;
         if (this.isDownhillMode) {
             // GLOBAL BUNDLE: slopePer is negative on a downhill, so this adds 0.3 + |grade| / 10 m/s
             this.targetSpeed += 0.3 + -this.slopePer / 100000.0;
@@ -3102,6 +3146,9 @@ class RaceSolver {
         }
         this.accel = this.baseAccel[+(this.slopePer > 0) * 3 + this.phase];
         this.accel += this.modifiers.accel.acc + this.modifiers.accel.err;
+        // CMCOMPS: dueling: Accel += (160 * Guts)^0.59 * 0.0001
+        if (this.isDueling)
+            this.accel += Math.pow(160 * this.horse.guts, 0.59) * 0.0001;
     }
     downhillCheck(roll) {
         if (this.slopePer < 0 && roll < this.horse.wisdom * 0.0004) {
@@ -3881,6 +3928,7 @@ class RaceSolverBuilder {
         this.nsamples = nsamples;
         /** GLOBAL BUNDLE: `uniqueLv` (1-10) scales the effect values of a unique skill. */
         /** CMCOMPS: count lane move speed skills as if the runner were always moving sideways. */
+        this._dueling = false;
         this._assumeLane = false;
         /** CMCOMPS: skill id → the only alternative (version) of it to use, to measure one version alone. */
         this._onlyAlt = {};
@@ -4135,6 +4183,10 @@ class RaceSolverBuilder {
         seeds.forEach((seed, id) => this._wisdomSeeds.set(id, seed));
         return this;
     }
+    dueling(on) {
+        this._dueling = on;
+        return this;
+    }
     assumeLaneMove(on) {
         this._assumeLane = on;
         return this;
@@ -4218,6 +4270,7 @@ class RaceSolverBuilder {
         // after fork() on each instance separately, which is a potential gotcha
         clone._extraSkillHooks = this._extraSkillHooks.slice();
         clone._assumeLane = this._assumeLane;
+        clone._dueling = this._dueling;
         clone._onlyAlt = this._onlyAlt;
         return clone;
     }
@@ -4314,7 +4367,8 @@ class RaceSolverBuilder {
                 rng: solverRng,
                 onSkillActivate: this._onSkillActivate,
                 onSkillDeactivate: this._onSkillDeactivate,
-                assumeLaneMove: this._assumeLane
+                assumeLaneMove: this._assumeLane,
+                dueling: this._dueling
             });
             if (redo) {
                 --i;

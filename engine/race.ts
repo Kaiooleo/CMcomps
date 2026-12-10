@@ -199,6 +199,8 @@ export interface SimInput {
   witChecks?: boolean;
   /** false: Front Runner sem a disputa pela ponta (spot struggle), como quando corre sozinho */
   spotStruggle?: boolean;
+  /** true: dueling na reta final assim que der (como se uma rival ficasse ao lado) */
+  dueling?: boolean;
   /** skill → única versão dela a usar (para medir uma versão sozinha) */
   onlyAlt?: Record<string, number>;
   /** skill → ponto (metros) onde ela fica presa, no lugar do ponto sorteado */
@@ -377,6 +379,7 @@ export function simulate(o: SimInput) {
     .numUmas(9)
     .successionCount(o.skills.filter((id) => /^9/.test(id)).length)
     .assumeLaneMove(!!o.assumeLane)
+    .dueling(!!o.dueling)
     .onlyAlternatives(o.onlyAlt);
   b0.horse(horse as any).otherHorse(horse as any);
   const wisdomSeeds = new Map<string, [number, number]>();
@@ -411,7 +414,7 @@ export function simulate(o: SimInput) {
   let altOf = new Map<string, number>();
   // ativações seguintes (skills com recarga curta): id → [[início, fim], ...]
   let again = new Map<string, [number, number][]>();
-  let flags = { kakari: false, downhill: false, charged: false, struggle: false };
+  let flags = { kakari: false, downhill: false, charged: false, struggle: false, dueling: false };
   b0.onSkillActivate((s: RaceSolver, id: string, p: Perspective, alt?: number) => {
     if (p !== Perspective.Self) {
       const k = 'd:' + id.slice(1);
@@ -423,6 +426,7 @@ export function simulate(o: SimInput) {
     else if (id === 'downhill') flags.downhill = true;
     else if (id === 'asitame') flags.charged = true;
     else if (id === 'itidoriarasoi') flags.struggle = true;
+    else if (id === 'dueling') flags.dueling = true;
     else if (!acts.has(id)) {
       acts.set(id, [s.pos, timed.has(id) ? -1 : s.pos]);
       if (timed.has(id)) secs.set(id, [s.accumulatetime.t, -1]);
@@ -456,7 +460,7 @@ export function simulate(o: SimInput) {
     secs = new Map();
     altOf = new Map();
     again = new Map();
-    flags = { kakari: false, downhill: false, charged: false, struggle: false };
+    flags = { kakari: false, downhill: false, charged: false, struggle: false, dueling: false };
     const s = g0.next().value as RaceSolver;
     const hp = s.hp as TrackedHp;
     const curve: number[][] = [[0, 0, 3]];
@@ -579,6 +583,7 @@ export function simulate(o: SimInput) {
     downhillSave: avg(runs.map((r) => r.downhillSave)),
     charged: rate('charged'),
     struggle: rate('struggle'),
+    dueling: rate('dueling'),
     spurt: typical.spurt,
     toTop: typical.toTop,
     // corridas para o gráfico: a típica (tempo mediano), a melhor e a pior
@@ -655,6 +660,7 @@ function finishRuns(o: SimInput, others: string[], allDeb: string[], [skills, de
     .numUmas(9)
     .successionCount(o.skills.filter((id) => /^9/.test(id)).length)
     .assumeLaneMove(!!o.assumeLane)
+    .dueling(!!o.dueling)
     .onlyAlternatives(o.onlyAlt);
   b.horse(horse as any).otherHorse(horse as any);
   const ws = new Map<string, [number, number]>();

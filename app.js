@@ -2703,6 +2703,7 @@
         }
       } else if (el.matches("[data-rlane]")) raceAssumeLane = !!el.value;
       else if (el.matches("[data-rstruggle]")) raceStruggle = !!el.value;
+      else if (el.matches("[data-rduel]")) raceDuel = !!el.value;
       else if (el.matches("[data-rwit]")) {
         raceWit = !!el.value;
         try {
@@ -3691,6 +3692,8 @@
   let raceAssumeLane = false;
   // Front Runner: disputa pela ponta (spot struggle); desligada = correndo sozinha na ponta
   let raceStruggle = true;
+  // dueling na reta final (o simulador não tem rivais: ligado = acontece assim que der)
+  let raceDuel = false;
   // chance de a skill não ativar pela Wit (como no jogo); desligada = como o padrão do Umalator
   let raceWit = true;
   try {
@@ -3819,6 +3822,7 @@
       ...(raceAssumeLane ? { assumeLane: true } : {}),
       ...(raceWit ? {} : { witChecks: false }),
       ...(raceStruggle ? {} : { spotStruggle: false }),
+      ...(raceDuel ? { dueling: true } : {}),
       ...pinsFor(t, ids),
     };
   }
@@ -4321,6 +4325,7 @@
         }
         ${inp && inp.skills.some((id) => skillKind(+id).lane) ? `<label title="Lane skills only give speed while moving sideways. Off: only the moves the simulator can see (Dodging Danger out and back in). On: as if always moving while the skill lasts (the most it can give).">Lane moves <select data-rlane><option value="" ${raceAssumeLane ? "" : "selected"}>Simulated</option><option value="1" ${raceAssumeLane ? "selected" : ""}>Always (max)</option></select></label>` : ""}
         ${inp && (inp.style === "Front Runner" || inp.style === "Runaway") ? `<label title="On: another Front Runner fights for the lead early on (costs HP). Off: she leads alone.">Spot struggle <select data-rstruggle class="rwit ${raceStruggle ? "on" : "off"}"><option value="1" ${raceStruggle ? "selected" : ""}>On</option><option value="" ${raceStruggle ? "" : "selected"}>Off</option></select></label>` : ""}
+        <label title="On: a rival stays alongside on the final straight, so she duels as soon as she can (needs 15% HP; speed and acceleration from Guts). Off: no duel.">Dueling <select data-rduel class="rwit ${raceDuel ? "on" : "off"}"><option value="1" ${raceDuel ? "selected" : ""}>On</option><option value="" ${raceDuel ? "" : "selected"}>Off</option></select></label>
         <label title="On: skills can fail to activate depending on Wit, like in the game. Off: they always activate (Umalator's default).">Wit checks <select data-rwit class="rwit ${raceWit ? "on" : "off"}"><option value="1" ${raceWit ? "selected" : ""}>On</option><option value="" ${raceWit ? "" : "selected"}>Off</option></select></label>
         <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <button type="button" class="btn sm" data-rerun title="Run again with new random races (pinned skills go back to random)">↻ Rerun</button>
@@ -4431,7 +4436,7 @@
     const stats = `<div class="rsimsum">
       <span><small>Spurt speed</small><b class="num">${f.spurt}</b> m/s</span>
       <span><small>HP left</small><b class="num ${ok ? "ok" : "bad"}">${ok ? "+" : ""}${bal.toLocaleString("en")}</b> <small class="muted">full spurt ${full}% · ${r.staminaFor[95].toLocaleString("en")} Stamina for 95%</small></span>
-      <span><small>Time</small><b class="num">${fmtTime(r.time.median)}</b>${r.rushed >= 0.005 ? ` <small class="muted">${Math.round(r.rushed * 100)}% rushed</small>` : ""}</span>
+      <span><small>Time</small><b class="num">${fmtTime(r.time.median)}</b>${r.rushed >= 0.005 ? ` <small class="muted">${Math.round(r.rushed * 100)}% rushed</small>` : ""}${raceDuel && r.dueling != null ? ` <small class="muted">${Math.round(r.dueling * 100)}% dueling</small>` : ""}</span>
     </div>`;
     // gráfico: uma corrida típica (tempo mediano) e onde cada skill costuma ativar
     const view = (x) => x.races[raceView] || x.races.typical;

@@ -740,6 +740,11 @@ export class RaceSolverBuilder {
 
 	/** GLOBAL BUNDLE: `uniqueLv` (1-10) scales the effect values of a unique skill. */
 	/** CMCOMPS: count lane move speed skills as if the runner were always moving sideways. */
+	_dueling = false
+	dueling(on: boolean) {
+		this._dueling = on;
+		return this;
+	}
 	_assumeLane = false
 	assumeLaneMove(on: boolean) {
 		this._assumeLane = on;
@@ -831,6 +836,7 @@ export class RaceSolverBuilder {
 		// after fork() on each instance separately, which is a potential gotcha
 		clone._extraSkillHooks = this._extraSkillHooks.slice();
 		clone._assumeLane = this._assumeLane;
+		clone._dueling = this._dueling;
 		clone._onlyAlt = this._onlyAlt;
 		return clone;
 	}
@@ -932,7 +938,8 @@ export class RaceSolverBuilder {
 				rng: solverRng,
 				onSkillActivate: this._onSkillActivate,
 				onSkillDeactivate: this._onSkillDeactivate,
-				assumeLaneMove: this._assumeLane
+				assumeLaneMove: this._assumeLane,
+				dueling: this._dueling
 			});
 
 			if (redo) {
