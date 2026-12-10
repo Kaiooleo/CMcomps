@@ -188,13 +188,13 @@ const COURSE_KEYS = ['track_id', 'rotation', 'season', 'weather', 'ground_condit
  * saem da simulação em vez de derrubar a corrida inteira. Testa cada uma sozinha, uma vez.
  */
 const okCache = new Map();
-const UNSURE = /is_goodstart|succession_skill_count|temptation_opponent_count/;
+const UNSURE = /temptation_opponent_count/;
 function supported(id, courseId, other = false) {
     const sid = other ? 'x' + id : id;
     if (!(sid in SKILL_DATA))
         return false;
     // Condições que o motor já entende mas cuja leitura ainda não está confirmada: a skill fica
-    // de fora quando mexe na própria Uma (largada boa, número de herdadas, rival rushed)
+    // de fora quando mexe na própria Uma (rival rushed)
     if (!other &&
         SKILL_DATA[sid].alternatives.some((a) => UNSURE.test(a.condition + '&' + a.precondition) && a.effects.some((e) => e.target === 1)))
         return false;
@@ -1382,12 +1382,12 @@ exports.Conditions = Object.freeze({
             return [regions, f];
         }
     }),
-    // CMCOMPS: good start = start delay under 0.02s, the "Strong Start" threshold on GameTora's Race
-    // Mechanics Handbook (is_badstart above uses the late start threshold)
+    // CMCOMPS: good start = no late start, as in honse-sim (Torena Sim): the game pairs is_goodstart
+    // with an is_badstart alternative on the same skill (Unmatched Tactics), so they are complements
     is_goodstart: immediate({
         filterEq(regions, flag, _0, _1, extra) {
             (0, assert_1.assert)(flag == 0 || flag == 1, 'must be is_goodstart==0 or is_goodstart==1');
-            const f = flag ? ((s) => s.startDelay < 0.02) : ((s) => s.startDelay >= 0.02);
+            const f = flag ? ((s) => s.startDelay <= 0.08) : ((s) => s.startDelay > 0.08);
             return [regions, f];
         }
     }),

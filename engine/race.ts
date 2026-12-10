@@ -221,12 +221,12 @@ const COURSE_KEYS = ['track_id', 'rotation', 'season', 'weather', 'ground_condit
  * saem da simulação em vez de derrubar a corrida inteira. Testa cada uma sozinha, uma vez.
  */
 const okCache = new Map<string, boolean>();
-const UNSURE = /is_goodstart|succession_skill_count|temptation_opponent_count/;
+const UNSURE = /temptation_opponent_count/;
 export function supported(id: string, courseId: number, other = false): boolean {
   const sid = other ? 'x' + id : id;
   if (!(sid in SKILL_DATA)) return false;
   // Condições que o motor já entende mas cuja leitura ainda não está confirmada: a skill fica
-  // de fora quando mexe na própria Uma (largada boa, número de herdadas, rival rushed)
+  // de fora quando mexe na própria Uma (rival rushed)
   if (
     !other &&
     SKILL_DATA[sid].alternatives.some(

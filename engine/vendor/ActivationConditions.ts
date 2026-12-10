@@ -704,12 +704,12 @@ export const Conditions: {[cond: string]: Condition} = Object.freeze({
 			return [regions, f] as [RegionList, DynamicCondition];
 		}
 	}),
-	// CMCOMPS: good start = start delay under 0.02s, the "Strong Start" threshold on GameTora's Race
-	// Mechanics Handbook (is_badstart above uses the late start threshold)
+	// CMCOMPS: good start = no late start, as in honse-sim (Torena Sim): the game pairs is_goodstart
+	// with an is_badstart alternative on the same skill (Unmatched Tactics), so they are complements
 	is_goodstart: immediate({
 		filterEq(regions: RegionList, flag: number, _0: CourseData, _1: HorseParameters, extra: RaceParameters) {
 			assert(flag == 0 || flag == 1, 'must be is_goodstart==0 or is_goodstart==1');
-			const f = flag ? ((s: RaceState) => s.startDelay < 0.02) : ((s: RaceState) => s.startDelay >= 0.02);
+			const f = flag ? ((s: RaceState) => s.startDelay <= 0.08) : ((s: RaceState) => s.startDelay > 0.08);
 			return [regions, f] as [RegionList, DynamicCondition];
 		}
 	}),

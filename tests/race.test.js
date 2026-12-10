@@ -221,9 +221,11 @@ test("condições novas: skill usada antes, subida e reta", () => {
     witChecks: false,
   };
   const alts = (skills, id) => R.simulate({ ...b, skills }).skills[id].alts;
-  // leitura ainda não confirmada: fica de fora
-  assert.strictEqual(R.supported("204622", 10606), false);
-  assert.strictEqual(R.supported("101451", 10606), false);
+  // Unbroken: versão forte com 3+ uniques herdadas
+  assert.ok(alts(["204622"], "204622")[1]);
+  assert.ok(alts(["204622", "900011", "900161", "900271"], "204622")[0]);
+  // Unmatched Tactics: largada boa = sem late start
+  assert.ok(R.supported("101451", 10606));
   // Saintess Awakened: versão forte se Saintess's Trial ativou antes
   assert.ok(alts(["113601111"], "113601111")[1]);
   assert.ok(alts(["204452", "113601111"], "113601111")[0]);
