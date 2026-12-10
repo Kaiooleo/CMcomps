@@ -6512,3 +6512,45 @@ button.cc-sk {
     grid-column: 1 / -1;
   }
 }
+/* gráfico: ícone da skill nas caixinhas; no celular, só o ícone (tocar mostra o nome) */
+.cc-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.cc-box .skico {
+  flex: none;
+  width: 11px;
+  height: 11px;
+}
+.cc-box span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-x {
+  margin-bottom: 4px;
+}
+/* fim do position keep: um tique em cima da faixa das fases, sem cortar o texto */
+.cc-band > .cc-pk {
+  top: 0;
+  height: 6px;
+  border-radius: 0 0 2px 2px;
+}
+@media (max-width: 560px) {
+  .cc-box {
+    justify-content: center;
+    padding: 0 1px;
+  }
+  .cc-box span {
+    display: none;
+  }
+}
+/* gráfico só da pista no celular: sem o rótulo "Elev." (saía para fora) e sem a margem do eixo */
+@media (max-width: 720px) {
+  .cc-plain .cc-lab {
+    display: none;
+  }
+  .cc.cc-plain {
+    padding-left: 8px;
+  }
+}

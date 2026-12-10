@@ -3071,7 +3071,8 @@
     // juntas (cor = build). A caixa vai do início ao fim; o nome é cortado com "…".
     const strip = (list) => {
       const lanes = [];
-      const minW = (40 / CW) * 100;
+      // no celular a caixa mostra só o ícone: basta caber ele
+      const minW = ((narrow() ? 16 : 40) / CW) * 100;
       const html = list
         .slice()
         .sort((a, b) => a.a - b.a)
@@ -3086,7 +3087,7 @@
             Math.round(k.z) > Math.round(k.a)
               ? `${Math.round(k.a)}–${Math.round(k.z)}m`
               : `${Math.round(k.a)}m`;
-          return `<button type="button" class="cc-box ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 17}px;width:${w.toFixed(2)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}">${esc(k.name)}</button>`;
+          return `<button type="button" class="cc-box ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 17}px;width:${w.toFixed(2)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}">${skillIcon(k.id)}<span>${esc(k.name)}</span></button>`;
         })
         .join("");
       return html
@@ -3162,8 +3163,8 @@
       ${inside ? "" : bands}
       ${inl}
       <div class="cc-row cc-secs">${secs}</div>
-      ${groups}
       <div class="cc-row cc-x">${ticks.join("")}</div>
+      ${groups}
     </div>`;
   }
 
