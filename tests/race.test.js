@@ -180,3 +180,28 @@ test("skill que o motor não roda sai da corrida em vez de derrubá-la", () => {
   assert.ok(r.time.median > 0);
   assert.ok(r.skills["200331"]);
 });
+
+test("spot struggle desligável e Frenzied como debuff", () => {
+  const o = {
+    courseId: 10506,
+    ground: 0,
+    mood: 0,
+    style: "Front Runner",
+    st: [1200, 700, 1000, 600, 1000],
+    distApt: "A",
+    surfApt: "A",
+    styleApt: "A",
+    skills: [],
+    samples: 20,
+  };
+  assert.ok(
+    R.simulate({ ...o, spotStruggle: false }).time.median <
+      R.simulate(o).time.median,
+  );
+  // Frenzied Pace Chasers: só pesa numa Pace Chaser rushed
+  assert.ok(R.debuffList().includes("200801"));
+  assert.strictEqual(
+    R.skill("x200801").alternatives[0].condition,
+    "running_style==2&is_temptation==1",
+  );
+});

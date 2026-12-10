@@ -59,7 +59,9 @@ function fixedPolicy(pos) {
 // sobre ela (estilo, posição, bloqueio…) saem; ficam as da pista e da fase. "Contra Fronts"
 // (running_style_count_nige_otherself) vira "se esta Uma é Front". Ficam com id "x" + id.
 const STYLE_OF = { nige: 1, senko: 2, sashi: 3, oikomi: 4 };
-const DEBUFF_IDS = Object.keys(SKILL_DATA).filter((id) => SKILL_DATA[id].alternatives.some((a) => a.effects.some((e) => e.target !== 1 && e.modifier < 0)));
+const DEBUFF_IDS = Object.keys(SKILL_DATA).filter((id) => SKILL_DATA[id].alternatives.some((a) => 
+// ExtendKakari (Frenzied …): deixa a Uma rushed por mais tempo
+a.effects.some((e) => e.target !== 1 && (e.modifier < 0 || e.type === 13))));
 const stripCond = (c) => c &&
     c
         .split('@')
@@ -69,6 +71,15 @@ const stripCond = (c) => c &&
         const m = /^running_style_count_(\w+?)_otherself>=1$/.exec(t);
         if (m)
             return STYLE_OF[m[1]] ? `running_style==${STYLE_OF[m[1]]}` : '';
+        // "se um rival (deste estilo) está rushed" vira "se esta Uma está rushed (e é deste estilo)"
+        const r = /^running_style_temptation_opponent_count_(\w+?)>=1$/.exec(t);
+        if (r)
+            return STYLE_OF[r[1]] ? `running_style==${STYLE_OF[r[1]]}&is_temptation==1` : '';
+        if (/^temptation_opponent_count_(behind|infront)>=1$/.test(t))
+            return 'is_temptation==1';
+        // estado da Uma que usa a skill
+        if (t === 'is_temptation==0')
+            return '';
         return /^(running_style==|order|blocked_front|bashin_diff|is_other_character|temptation_opponent)/.test(t) ? '' : t;
     })
         .filter(Boolean)
@@ -346,7 +357,8 @@ function simulate(o) {
     }
     b0.withAsiwotameru();
     b0.useDefaultPacer();
-    b0.withItidoriarasoi();
+    if (o.spotStruggle !== false)
+        b0.withItidoriarasoi();
     if (o.witChecks !== false)
         b0.withWisdomChecks(wisdomSeeds);
     const b1 = b0.fork().hpPolicyFactory((c, p, r) => new RequiredHp(c, p.groundCondition, r));
@@ -637,7 +649,8 @@ function finishRuns(o, others, allDeb, [skills, debs], samples) {
     }
     b.withAsiwotameru();
     b.useDefaultPacer();
-    b.withItidoriarasoi();
+    if (o.spotStruggle !== false)
+        b.withItidoriarasoi();
     if (o.witChecks !== false)
         b.withWisdomChecks(ws);
     const g = b.build();

@@ -193,6 +193,8 @@ function setDebuffs(cm, list) {
 }
 // troca de faixa: contar as skills de faixa como se a Uma estivesse sempre mudando de faixa
 let raceAssumeLane = false;
+// Front Runner: disputa pela ponta (spot struggle); desligada = correndo sozinha na ponta
+let raceStruggle = true;
 // chance de a skill não ativar pela Wit (como no jogo); desligada = como o padrão do Umalator
 let raceWit = true;
 try {
@@ -310,6 +312,7 @@ function engineInput(t, b, cm) {
     ...(debuffsOf(cm).length ? { debuffs: debuffsOf(cm).map(String) } : {}),
     ...(raceAssumeLane ? { assumeLane: true } : {}),
     ...(raceWit ? {} : { witChecks: false }),
+    ...(raceStruggle ? {} : { spotStruggle: false }),
     ...pinsFor(t, ids),
   };
 }
@@ -796,6 +799,7 @@ function raceTabHtml(t) {
           : ""
       }
       ${inp && inp.skills.some((id) => skillKind(+id).lane) ? `<label title="Lane skills only give speed while moving sideways. Off: only the moves the simulator can see (Dodging Danger out and back in). On: as if always moving while the skill lasts (the most it can give).">Lane moves <select data-rlane><option value="" ${raceAssumeLane ? "" : "selected"}>Simulated</option><option value="1" ${raceAssumeLane ? "selected" : ""}>Always (max)</option></select></label>` : ""}
+      ${inp && (inp.style === "Front Runner" || inp.style === "Runaway") ? `<label title="On: another Front Runner fights for the lead early on (costs HP). Off: she leads alone.">Spot struggle <select data-rstruggle class="rwit ${raceStruggle ? "on" : "off"}"><option value="1" ${raceStruggle ? "selected" : ""}>On</option><option value="" ${raceStruggle ? "" : "selected"}>Off</option></select></label>` : ""}
       <label title="On: skills can fail to activate depending on Wit, like in the game. Off: they always activate (Umalator's default).">Wit checks <select data-rwit class="rwit ${raceWit ? "on" : "off"}"><option value="1" ${raceWit ? "selected" : ""}>On</option><option value="" ${raceWit ? "" : "selected"}>Off</option></select></label>
       <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <button type="button" class="btn sm" data-rerun title="Run again with new random races (pinned skills go back to random)">↻ Rerun</button>

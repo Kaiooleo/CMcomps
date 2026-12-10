@@ -47,7 +47,10 @@ registerCourses(COURSE_DATA);
 // (running_style_count_nige_otherself) vira "se esta Uma é Front". Ficam com id "x" + id.
 const STYLE_OF: Record<string, number> = { nige: 1, senko: 2, sashi: 3, oikomi: 4 };
 const DEBUFF_IDS = Object.keys(SKILL_DATA).filter((id) =>
-  SKILL_DATA[id].alternatives.some((a: any) => a.effects.some((e: any) => e.target !== 1 && e.modifier < 0)),
+  SKILL_DATA[id].alternatives.some((a: any) =>
+    // ExtendKakari (Frenzied …): deixa a Uma rushed por mais tempo
+    a.effects.some((e: any) => e.target !== 1 && (e.modifier < 0 || e.type === 13)),
+  ),
 );
 const stripCond = (c: string) =>
   c &&
@@ -60,6 +63,12 @@ const stripCond = (c: string) =>
           .map((t) => {
             const m = /^running_style_count_(\w+?)_otherself>=1$/.exec(t);
             if (m) return STYLE_OF[m[1]] ? `running_style==${STYLE_OF[m[1]]}` : '';
+            // "se um rival (deste estilo) está rushed" vira "se esta Uma está rushed (e é deste estilo)"
+            const r = /^running_style_temptation_opponent_count_(\w+?)>=1$/.exec(t);
+            if (r) return STYLE_OF[r[1]] ? `running_style==${STYLE_OF[r[1]]}&is_temptation==1` : '';
+            if (/^temptation_opponent_count_(behind|infront)>=1$/.test(t)) return 'is_temptation==1';
+            // estado da Uma que usa a skill
+            if (t === 'is_temptation==0') return '';
             return /^(running_style==|order|blocked_front|bashin_diff|is_other_character|temptation_opponent)/.test(t) ? '' : t;
           })
           .filter(Boolean)
@@ -188,6 +197,8 @@ export interface SimInput {
   assumeLane?: boolean;
   /** false: toda skill ativa sem a chance pela Wit (como o padrão do Umalator) */
   witChecks?: boolean;
+  /** false: Front Runner sem a disputa pela ponta (spot struggle), como quando corre sozinho */
+  spotStruggle?: boolean;
   /** skill → única versão dela a usar (para medir uma versão sozinha) */
   onlyAlt?: Record<string, number>;
   /** skill → ponto (metros) onde ela fica presa, no lugar do ponto sorteado */
@@ -374,7 +385,7 @@ export function simulate(o: SimInput) {
   }
   b0.withAsiwotameru();
   b0.useDefaultPacer();
-  b0.withItidoriarasoi();
+  if (o.spotStruggle !== false) b0.withItidoriarasoi();
   if (o.witChecks !== false) b0.withWisdomChecks(wisdomSeeds);
   const b1 = b0.fork().hpPolicyFactory((c, p, r) => new RequiredHp(c, p.groundCondition, r));
   b0.hpPolicyFactory((c, p, r) => new TrackedHp(c, p.groundCondition, r));
@@ -653,7 +664,7 @@ function finishRuns(o: SimInput, others: string[], allDeb: string[], [skills, de
   }
   b.withAsiwotameru();
   b.useDefaultPacer();
-  b.withItidoriarasoi();
+  if (o.spotStruggle !== false) b.withItidoriarasoi();
   if (o.witChecks !== false) b.withWisdomChecks(ws);
   const g = b.build();
   const out: [number, number][] = [];
