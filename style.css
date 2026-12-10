@@ -6632,3 +6632,55 @@ select.rwit.off {
   font-weight: 600;
   color: var(--muted);
 }
+/* skills de ponto sorteado: arrastar a caixa no gráfico prende a skill naquele ponto */
+.cc-box[data-drag] {
+  cursor: grab;
+  touch-action: none;
+}
+.cc-box.dragging {
+  overflow: visible;
+  cursor: grabbing;
+  z-index: 5;
+  outline: 2px solid var(--accent, #6aa9ff);
+}
+.cc-box.dragging::after {
+  content: attr(data-m);
+  position: absolute;
+  top: -18px;
+  left: 0;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #fff;
+  background: rgb(0 0 0 / 0.75);
+}
+.cc-box.pinned {
+  outline: 2px dashed currentColor;
+  outline-offset: -2px;
+}
+.rpins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.rpin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  background: var(--surface-2, rgb(127 127 127 / 0.12));
+}
+.rpin .x {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 4px;
+}

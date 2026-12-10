@@ -188,7 +188,7 @@ function courseChartHtml(cm, cd, opt = {}) {
           Math.round(k.z) > Math.round(k.a)
             ? `${Math.round(k.a)}–${Math.round(k.z)}m`
             : `${Math.round(k.a)}m`;
-        return `<button type="button" class="cc-box ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 17}px;width:${w.toFixed(2)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}">${esc(k.name)}</button>`;
+        return `<button type="button" class="cc-box ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.neg ? "neg" : ""} ${k.pinned ? "pinned" : ""}" ${k.drag ? 'data-drag="1"' : ""} data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 17}px;width:${w.toFixed(2)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}">${esc(k.name)}</button>`;
       })
       .join("");
     return html

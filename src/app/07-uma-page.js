@@ -514,7 +514,86 @@ function bindRaceEvents(card, t, persist) {
     } else return;
     refreshHp(card, t);
   });
+  // arrastar a caixa de uma skill de ponto sorteado no gráfico: prende a skill ali (se as
+  // condições dela podem valer naquele ponto; senão vai para o ponto possível mais perto)
+  let pinDrag = null;
+  let pinDragged = false;
+  card.addEventListener("pointerdown", (e) => {
+    const box = e.target.closest(".racetab .cc-box[data-drag]");
+    if (!box || e.button) return;
+    const row = box.closest(".cc-strip");
+    const cc = box.closest(".cc");
+    if (!row || !cc) return;
+    raceHold = true;
+    pinDrag = {
+      box,
+      row,
+      d: +cc.dataset.d,
+      x0: e.clientX,
+      left0: parseFloat(box.style.left) || 0,
+      id: +box.dataset.skid,
+      moved: false,
+    };
+  });
+  card.addEventListener("pointermove", (e) => {
+    const p = pinDrag;
+    if (!p) return;
+    const dx = e.clientX - p.x0;
+    if (!p.moved && Math.abs(dx) < 5) return;
+    if (!p.moved) {
+      p.moved = true;
+      p.box.classList.add("dragging");
+      try {
+        p.box.setPointerCapture(e.pointerId);
+      } catch {
+        /* sem captura */
+      }
+    }
+    const w = p.row.getBoundingClientRect().width || 1;
+    const left = Math.max(0, Math.min(99.5, p.left0 + (dx / w) * 100));
+    p.box.style.left = `${left}%`;
+    p.at = (left / 100) * p.d;
+    p.box.dataset.m = `${Math.round(p.at).toLocaleString("en")}m`;
+  });
+  const release = () => {
+    const pending = raceHold;
+    raceHold = false;
+    return typeof pending === "function" ? pending : null;
+  };
+  const pinDrop = () => {
+    const p = pinDrag;
+    pinDrag = null;
+    const pending = release();
+    if (!p || !p.moved || p.at == null) {
+      if (pending) pending();
+      return;
+    }
+    // o clique que vem logo depois de soltar não abre os detalhes
+    pinDragged = true;
+    setTimeout(() => (pinDragged = false), 0);
+    const inp = engineInput(t, buildOfT(t), pickerPvp);
+    const at = inp ? snapPin(inp, p.id, p.at) : null;
+    if (at != null) setPin(t, p.id, at);
+    refreshHp(card, t);
+  };
+  card.addEventListener("pointerup", pinDrop);
+  card.addEventListener("pointercancel", () => {
+    if (pinDrag) pinDrag.box.classList.remove("dragging");
+    pinDrag = null;
+    const pending = release();
+    if (pending) pending();
+  });
   card.addEventListener("click", (e) => {
+    if (pinDragged) {
+      pinDragged = false;
+      return;
+    }
+    const unpin = e.target.closest("[data-unpin]");
+    if (unpin) {
+      setPin(t, +unpin.dataset.unpin, null);
+      refreshHp(card, t);
+      return;
+    }
     const skb = e.target.closest("[data-skid]");
     if (skb) {
       const box = card.querySelector(".rskinfo");

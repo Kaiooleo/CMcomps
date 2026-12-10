@@ -2732,7 +2732,86 @@
       } else return;
       refreshHp(card, t);
     });
+    // arrastar a caixa de uma skill de ponto sorteado no gráfico: prende a skill ali (se as
+    // condições dela podem valer naquele ponto; senão vai para o ponto possível mais perto)
+    let pinDrag = null;
+    let pinDragged = false;
+    card.addEventListener("pointerdown", (e) => {
+      const box = e.target.closest(".racetab .cc-box[data-drag]");
+      if (!box || e.button) return;
+      const row = box.closest(".cc-strip");
+      const cc = box.closest(".cc");
+      if (!row || !cc) return;
+      raceHold = true;
+      pinDrag = {
+        box,
+        row,
+        d: +cc.dataset.d,
+        x0: e.clientX,
+        left0: parseFloat(box.style.left) || 0,
+        id: +box.dataset.skid,
+        moved: false,
+      };
+    });
+    card.addEventListener("pointermove", (e) => {
+      const p = pinDrag;
+      if (!p) return;
+      const dx = e.clientX - p.x0;
+      if (!p.moved && Math.abs(dx) < 5) return;
+      if (!p.moved) {
+        p.moved = true;
+        p.box.classList.add("dragging");
+        try {
+          p.box.setPointerCapture(e.pointerId);
+        } catch {
+          /* sem captura */
+        }
+      }
+      const w = p.row.getBoundingClientRect().width || 1;
+      const left = Math.max(0, Math.min(99.5, p.left0 + (dx / w) * 100));
+      p.box.style.left = `${left}%`;
+      p.at = (left / 100) * p.d;
+      p.box.dataset.m = `${Math.round(p.at).toLocaleString("en")}m`;
+    });
+    const release = () => {
+      const pending = raceHold;
+      raceHold = false;
+      return typeof pending === "function" ? pending : null;
+    };
+    const pinDrop = () => {
+      const p = pinDrag;
+      pinDrag = null;
+      const pending = release();
+      if (!p || !p.moved || p.at == null) {
+        if (pending) pending();
+        return;
+      }
+      // o clique que vem logo depois de soltar não abre os detalhes
+      pinDragged = true;
+      setTimeout(() => (pinDragged = false), 0);
+      const inp = engineInput(t, buildOfT(t), pickerPvp);
+      const at = inp ? snapPin(inp, p.id, p.at) : null;
+      if (at != null) setPin(t, p.id, at);
+      refreshHp(card, t);
+    };
+    card.addEventListener("pointerup", pinDrop);
+    card.addEventListener("pointercancel", () => {
+      if (pinDrag) pinDrag.box.classList.remove("dragging");
+      pinDrag = null;
+      const pending = release();
+      if (pending) pending();
+    });
     card.addEventListener("click", (e) => {
+      if (pinDragged) {
+        pinDragged = false;
+        return;
+      }
+      const unpin = e.target.closest("[data-unpin]");
+      if (unpin) {
+        setPin(t, +unpin.dataset.unpin, null);
+        refreshHp(card, t);
+        return;
+      }
       const skb = e.target.closest("[data-skid]");
       if (skb) {
         const box = card.querySelector(".rskinfo");
@@ -3101,7 +3180,7 @@
             Math.round(k.z) > Math.round(k.a)
               ? `${Math.round(k.a)}–${Math.round(k.z)}m`
               : `${Math.round(k.a)}m`;
-          return `<button type="button" class="cc-box ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.neg ? "neg" : ""}" data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 17}px;width:${w.toFixed(2)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}">${esc(k.name)}</button>`;
+          return `<button type="button" class="cc-box ${k.cls || ""} ${k.idle ? "idle" : ""} ${k.neg ? "neg" : ""} ${k.pinned ? "pinned" : ""}" ${k.drag ? 'data-drag="1"' : ""} data-skid="${k.id}" data-a="${Math.round(k.a)}" data-z="${Math.round(k.z)}" style="left:${x0.toFixed(2)}%;top:${lane * 17}px;width:${w.toFixed(2)}%" title="${esc(k.name)} · ${when}${k.tip ? ` · ${esc(k.tip)}` : ""}">${esc(k.name)}</button>`;
         })
         .join("");
       return html
@@ -3625,6 +3704,62 @@
       null
     );
   };
+  /* Skills presas num ponto da pista (arrastando a caixa no gráfico): Uma → { skill: metros }.
+     Só nesta visita; o ponto tem que estar onde as condições fixas da skill podem valer. */
+  const racePins = new WeakMap();
+  // true (ou o redesenho pendente) enquanto uma caixa está sendo arrastada
+  let raceHold = false;
+  const pinsOf = (t) => (t && racePins.get(t)) || {};
+  function setPin(t, id, m) {
+    const p = { ...pinsOf(t) };
+    if (m == null) delete p[id];
+    else p[id] = Math.round(m);
+    racePins.set(t, p);
+  }
+  /** Skills de ponto sorteado (ou que dependem das outras Umas): essas dá para mover. */
+  const PIN_RE =
+    /_random|blocked_|near_lane_time|near_count|is_surrounded|change_order|is_overtake|overtake_target|is_move_lane|bashin_diff|distance_diff/;
+  function canPin(id) {
+    const e = window.CMRace && window.CMRace.skill(String(id));
+    return !!e && e.alternatives.some((a) => PIN_RE.test(a.condition));
+  }
+  /** Trechos (metros) onde a skill pode ativar nesta pista, juntando as versões usadas. */
+  function pinRanges(inp, id) {
+    let chk = null;
+    try {
+      chk = window.CMRace.skillCheck(
+        { ...inp, fixedAt: undefined },
+        String(id),
+      );
+    } catch {
+      chk = null;
+    }
+    if (!chk) return [];
+    const isect = (A, B) =>
+      A.flatMap(([a, b]) =>
+        B.map(([c, e]) => [Math.max(a, c), Math.min(b, e)]).filter(
+          ([x, y]) => y > x,
+        ),
+      );
+    const out = [];
+    for (const i of chk.used)
+      for (const g of chk.alts[i].cond)
+        if (g.every((x) => x.r))
+          out.push(...g.reduce((acc, x) => isect(acc, x.r.at), [[0, 1e6]]));
+    return out.sort((a, b) => a[0] - b[0]);
+  }
+  /** O ponto possível mais perto de m (ou null se a skill não pode ativar nesta pista). */
+  function snapPin(inp, id, m) {
+    const rs = pinRanges(inp, id);
+    if (!rs.length) return null;
+    let best = null;
+    for (const [a, b] of rs) {
+      const hi = Math.max(a, b - 10);
+      const v = Math.min(Math.max(m, a), hi);
+      if (best == null || Math.abs(v - m) < Math.abs(best - m)) best = v;
+    }
+    return best;
+  }
   /** Entrada do motor: status, aptidões, estilo, pista, terreno, mood e skills. */
   function engineInput(t, b, cm) {
     const cd = courseData(cm);
@@ -3668,7 +3803,14 @@
       ...(debuffsOf(cm).length ? { debuffs: debuffsOf(cm).map(String) } : {}),
       ...(raceAssumeLane ? { assumeLane: true } : {}),
       ...(raceWit ? {} : { witChecks: false }),
+      ...pinsFor(t, ids),
     };
+  }
+  function pinsFor(t, ids) {
+    const p = Object.entries(pinsOf(t)).filter(([id]) =>
+      ids.map(String).includes(id),
+    );
+    return p.length ? { fixedAt: Object.fromEntries(p) } : {};
   }
   /** Resultado do motor para essa entrada; null enquanto calcula (redesenha a aba ao terminar). */
   function engineRun(inp, redraw) {
@@ -3969,6 +4111,11 @@
     const cd = courseData(cm);
     const sim = !!cm.sim; // Simulator: pista e condições vêm do painel da página
     const redraw = () => {
+      // arrastando uma skill no gráfico: redesenha só quando soltar
+      if (raceHold) {
+        raceHold = redraw;
+        return;
+      }
       const w = document.querySelector('.ctab[data-tab="race"]:not([hidden])');
       if (w && raceT === t) w.innerHTML = raceTabHtml(t);
     };
@@ -4288,10 +4435,19 @@
           name: skillName(id),
           a: at[0],
           z: at[1],
+          drag: res === r && !key.startsWith("d:") && canPin(id),
+          pinned: res === r && pinsOf(t)[id] != null,
           idle: !typ.has(key),
           tick: kd.tick,
           neg: key.startsWith("d:") || !!kd.cost,
-          tip: [`activates in ${Math.round(s.rate * 100)}% of races`, kd.cost]
+          tip: [
+            `activates in ${Math.round(s.rate * 100)}% of races`,
+            kd.cost,
+            res === r &&
+              !key.startsWith("d:") &&
+              canPin(id) &&
+              "drag to move it",
+          ]
             .filter(Boolean)
             .join(" · "),
         };
@@ -4436,7 +4592,7 @@
       )
       .join(
         "",
-      )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${engineNoteHtml(inp)}${stats}${courseChartHtml(
+      )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${engineNoteHtml(inp)}${pinChipsHtml(t, inp)}${stats}${courseChartHtml(
       cm,
       cd,
       {
@@ -4558,6 +4714,18 @@
         return false;
       return !(window.CM_SKILL_INFO && skillMisfit(id, t));
     });
+  }
+  /** Skills presas: onde estão e como soltar. */
+  function pinChipsHtml(t, inp) {
+    const p = (inp && inp.fixedAt) || {};
+    const ids = Object.keys(p);
+    if (!ids.length) return "";
+    return `<p class="rpins">${ids
+      .map(
+        (id) =>
+          `<span class="rpin">📌 ${esc(skillName(+id))} at <b>${p[id].toLocaleString("en")}m</b><button type="button" class="x" data-unpin="${id}" aria-label="Back to random">×</button></span>`,
+      )
+      .join("")}</p>`;
   }
   /** Aviso das skills que o motor do Global ainda não tem: com valores do JP, ou de fora. */
   function engineNoteHtml(inp) {

@@ -888,7 +888,7 @@ export class RaceSolverBuilder {
 					tags: sd.tags,
 					exclusive: sd.exclusive,
 					alternative: sd.alternative
-				}));
+				})).filter(sk => sk.trigger != null);  // CMCOMPS: a skill pinned to a point where it can't hold has no trigger
 				// CMCOMPS: one Wit check per skill and race, shared by all its alternatives
 				const witPass = new Map<string, boolean>();
 				skills = skills.filter(sd => {

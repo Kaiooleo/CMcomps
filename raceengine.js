@@ -37,6 +37,22 @@ const HpPolicy_1 = require("./vendor/HpPolicy");
 const CourseData_1 = require("./vendor/CourseData");
 const RaceSolver_1 = require("./vendor/RaceSolver");
 const Random_1 = require("./vendor/Random");
+const Region_1 = require("./vendor/Region");
+/**
+ * Skill presa num ponto (metros) em vez do sorteio: só vale se as condições fixas da skill
+ * podem valer ali (dentro de um dos trechos possíveis); fora deles a skill não ativa.
+ */
+function fixedPolicy(pos) {
+    const p = {
+        sample(regions) {
+            const r = regions.find((x) => x.start <= pos && pos < x.end);
+            return r ? [new Region_1.Region(pos, Math.min(pos + 10, r.end))] : [];
+        },
+    };
+    for (const k of ['reconcile', 'reconcileImmediate', 'reconcileDistributionRandom', 'reconcileRandom', 'reconcileStraightRandom', 'reconcileAllCornerRandom'])
+        p[k] = () => p;
+    return p;
+}
 (0, data_1.registerCourses)(COURSE_DATA);
 // Debuffs recebidos: a Uma que usa o debuff não está na corrida simulada, então as condições
 // sobre ela (estilo, posição, bloqueio…) saem; ficam as da pista e da fase. "Contra Fronts"
@@ -281,7 +297,8 @@ function simulate(o) {
     for (const id of known) {
         wisdomSeeds.set(id, wrng.pair());
         const unique = SKILL_DATA[id].rarity >= 3 && SKILL_DATA[id].rarity <= 5;
-        b0.addSkill(id, RaceSolver_1.Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
+        const at = o.fixedAt && o.fixedAt[id];
+        b0.addSkill(id, RaceSolver_1.Perspective.Self, unique ? o.uniqueLv ?? 1 : 1, at != null ? fixedPolicy(at) : undefined);
     }
     const debuffs = (o.debuffs || []).map((id) => 'x' + id).filter((id) => id in SKILL_DATA);
     for (const id of debuffs) {
@@ -535,7 +552,8 @@ function finishRuns(o, others, allDeb, [skills, debs], samples) {
     for (const x of skills.filter((x) => x in SKILL_DATA)) {
         ws.set(x, seeds.get(x));
         const unique = SKILL_DATA[x].rarity >= 3 && SKILL_DATA[x].rarity <= 5;
-        b.addSkill(x, RaceSolver_1.Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
+        const at = o.fixedAt && o.fixedAt[x];
+        b.addSkill(x, RaceSolver_1.Perspective.Self, unique ? o.uniqueLv ?? 1 : 1, at != null ? fixedPolicy(at) : undefined);
     }
     // sementes dos debuffs: as mesmas nas duas versões
     for (const x of allDeb.map((x) => 'x' + x).filter((x) => x in SKILL_DATA))
@@ -4051,7 +4069,7 @@ class RaceSolverBuilder {
                     tags: sd.tags,
                     exclusive: sd.exclusive,
                     alternative: sd.alternative
-                }));
+                })).filter(sk => sk.trigger != null); // CMCOMPS: a skill pinned to a point where it can't hold has no trigger
                 // CMCOMPS: one Wit check per skill and race, shared by all its alternatives
                 const witPass = new Map();
                 skills = skills.filter(sd => {

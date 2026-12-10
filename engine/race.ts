@@ -19,6 +19,24 @@ import type { GroundCondition, Mood } from './vendor/RaceParameters';
 import type { RaceSolver, RaceState } from './vendor/RaceSolver';
 import { Perspective } from './vendor/RaceSolver';
 import { Rule30CARng, type PRNG } from './vendor/Random';
+import { Region, type RegionList } from './vendor/Region';
+import type { ActivationSamplePolicy } from './vendor/ActivationSamplePolicy';
+
+/**
+ * Skill presa num ponto (metros) em vez do sorteio: só vale se as condições fixas da skill
+ * podem valer ali (dentro de um dos trechos possíveis); fora deles a skill não ativa.
+ */
+function fixedPolicy(pos: number): ActivationSamplePolicy {
+  const p: any = {
+    sample(regions: RegionList) {
+      const r = regions.find((x) => x.start <= pos && pos < x.end);
+      return r ? [new Region(pos, Math.min(pos + 10, r.end))] : [];
+    },
+  };
+  for (const k of ['reconcile', 'reconcileImmediate', 'reconcileDistributionRandom', 'reconcileRandom', 'reconcileStraightRandom', 'reconcileAllCornerRandom'])
+    p[k] = () => p;
+  return p as ActivationSamplePolicy;
+}
 
 declare const COURSE_DATA: Record<string, CourseData>;
 declare const SKILL_DATA: Record<string, any>;
@@ -172,6 +190,8 @@ export interface SimInput {
   witChecks?: boolean;
   /** skill → única versão dela a usar (para medir uma versão sozinha) */
   onlyAlt?: Record<string, number>;
+  /** skill → ponto (metros) onde ela fica presa, no lugar do ponto sorteado */
+  fixedAt?: Record<string, number>;
   uniqueLv?: number;
   samples?: number;
   seed?: number;
@@ -309,7 +329,8 @@ export function simulate(o: SimInput) {
   for (const id of known) {
     wisdomSeeds.set(id, wrng.pair());
     const unique = SKILL_DATA[id].rarity >= 3 && SKILL_DATA[id].rarity <= 5;
-    b0.addSkill(id, Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
+    const at = o.fixedAt && o.fixedAt[id];
+    b0.addSkill(id, Perspective.Self, unique ? o.uniqueLv ?? 1 : 1, at != null ? fixedPolicy(at) : undefined);
   }
   const debuffs = (o.debuffs || []).map((id) => 'x' + id).filter((id) => id in SKILL_DATA);
   for (const id of debuffs) {
@@ -555,7 +576,8 @@ function finishRuns(o: SimInput, others: string[], allDeb: string[], [skills, de
   for (const x of skills.filter((x) => x in SKILL_DATA)) {
     ws.set(x, seeds.get(x)!);
     const unique = SKILL_DATA[x].rarity >= 3 && SKILL_DATA[x].rarity <= 5;
-    b.addSkill(x, Perspective.Self, unique ? o.uniqueLv ?? 1 : 1);
+    const at = o.fixedAt && o.fixedAt[x];
+    b.addSkill(x, Perspective.Self, unique ? o.uniqueLv ?? 1 : 1, at != null ? fixedPolicy(at) : undefined);
   }
   // sementes dos debuffs: as mesmas nas duas versões
   for (const x of allDeb.map((x) => 'x' + x).filter((x) => x in SKILL_DATA)) if (!seeds.has(x)) seeds.set(x, wrng.pair());
