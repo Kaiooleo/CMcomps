@@ -159,3 +159,24 @@ test("motor: semente nova muda as corridas sorteadas", () => {
     b = run({ seed: 12345 });
   assert.notStrictEqual(a.time.median, b.time.median);
 });
+
+test("skill que o motor não roda sai da corrida em vez de derrubá-la", () => {
+  // Frenzied Pace Chasers: condição que o motor não conhece
+  const o = {
+    courseId: 10506,
+    ground: 0,
+    mood: 2,
+    style: "Pace Chaser",
+    st: [1200, 1000, 1000, 600, 1000],
+    distApt: "A",
+    surfApt: "A",
+    styleApt: "A",
+    skills: ["200331", "200801"],
+    samples: 5,
+  };
+  assert.strictEqual(R.supported("200801", 10506), false);
+  assert.strictEqual(R.supported("200331", 10506), true);
+  const r = R.simulate(o);
+  assert.ok(r.time.median > 0);
+  assert.ok(r.skills["200331"]);
+});

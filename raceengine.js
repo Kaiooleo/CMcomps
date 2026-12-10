@@ -10,6 +10,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.debuffList = void 0;
+exports.supported = supported;
 exports.courseSkills = courseSkills;
 exports.skillCheck = skillCheck;
 exports.uniqueScale = uniqueScale;
@@ -171,6 +172,42 @@ class RequiredHp {
  * ground: 0–3 (Firm…Heavy); weather e season: 1–4, como no simulate.
  */
 const COURSE_KEYS = ['track_id', 'rotation', 'season', 'weather', 'ground_condition', 'ground_type', 'is_basis_distance'];
+/**
+ * Skills que o motor não consegue rodar nesta pista (condição ou efeito que ele não conhece):
+ * saem da simulação em vez de derrubar a corrida inteira. Testa cada uma sozinha, uma vez.
+ */
+const okCache = new Map();
+function supported(id, courseId, other = false) {
+    const sid = other ? 'x' + id : id;
+    if (!(sid in SKILL_DATA))
+        return false;
+    const k = sid + '|' + courseId;
+    let ok = okCache.get(k);
+    if (ok == null) {
+        try {
+            const d = CourseData_1.CourseHelpers.getCourse(courseId).distance;
+            const h = { speed: 1200, stamina: 1200, power: 1200, guts: 1200, wisdom: 1200, strategy: 'Senkou', distanceAptitude: 'A', surfaceAptitude: 'A', strategyAptitude: 'A', mood: 2 };
+            const b = new RaceSolverBuilder_1.RaceSolverBuilder(1).seed(1, 0).course(courseId).numUmas(9);
+            b.horse(h).otherHorse(h);
+            b.addSkill(sid, other ? RaceSolver_1.Perspective.Other : RaceSolver_1.Perspective.Self);
+            const s = b.build().next().value;
+            while (s.pos < d)
+                s.step(DT);
+            s.cleanup();
+            ok = true;
+        }
+        catch {
+            ok = false;
+        }
+        okCache.set(k, ok);
+    }
+    return ok;
+}
+const clean = (o) => {
+    const skills = o.skills.filter((id) => !(id in SKILL_DATA) || supported(id, o.courseId));
+    const debuffs = o.debuffs && o.debuffs.filter((id) => !('x' + id in SKILL_DATA) || supported(id, o.courseId, true));
+    return skills.length === o.skills.length && (debuffs || []).length === (o.debuffs || []).length ? o : { ...o, skills, debuffs };
+};
 function courseSkills(courseId, ground, weather, season) {
     const c = COURSE_DATA[courseId];
     if (!c)
@@ -257,6 +294,7 @@ function hpToStamina(strategy, hp, d, mood) {
     return Math.max(0, Math.ceil(s));
 }
 function simulate(o) {
+    o = clean(o);
     const n = o.samples ?? 200;
     const strategy = STRATEGY[o.style] || 'Senkou';
     const course = CourseData_1.CourseHelpers.getCourse(o.courseId);
@@ -518,6 +556,9 @@ function simulate(o) {
  * Conta a chance de ativar pela Wit, como no jogo.
  */
 function skillGain(o, id, samples = 100) {
+    if (!supported(id, o.courseId))
+        return null;
+    o = clean(o);
     if (!(id in SKILL_DATA))
         return null;
     const others = o.skills.filter((x) => x !== id);
@@ -528,6 +569,9 @@ function skillGain(o, id, samples = 100) {
  * todos menos ele. id null: todos os debuffs juntos (com contra sem).
  */
 function debuffGain(o, id, samples = 100) {
+    if (id != null && !supported(id, o.courseId, true))
+        return null;
+    o = clean(o);
     const all = o.debuffs || [];
     const without = id == null ? [] : all.filter((x) => x !== id);
     return gainBetween(o, [o.skills, without], [o.skills, all], samples);
@@ -629,12 +673,14 @@ function gainBetween(o, A, B, samples) {
  * as skills testadas com o mesmo número de corridas).
  */
 function baseRuns(o, samples = 100) {
+    o = clean(o);
     return finishRuns(o, o.skills, o.debuffs || [], [o.skills, o.debuffs || []], samples);
 }
 /** Ganho da skill `id` (já em o.skills, no fim) contra as corridas de baseRuns. */
 function skillGainVs(o, id, base) {
-    if (!(id in SKILL_DATA))
+    if (!supported(id, o.courseId))
         return null;
+    o = clean(o);
     const others = [...o.skills.filter((x) => x !== id), id];
     const debs = o.debuffs || [];
     return gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));

@@ -203,6 +203,40 @@ export interface SimInput {
  * ground: 0–3 (Firm…Heavy); weather e season: 1–4, como no simulate.
  */
 const COURSE_KEYS = ['track_id', 'rotation', 'season', 'weather', 'ground_condition', 'ground_type', 'is_basis_distance'];
+/**
+ * Skills que o motor não consegue rodar nesta pista (condição ou efeito que ele não conhece):
+ * saem da simulação em vez de derrubar a corrida inteira. Testa cada uma sozinha, uma vez.
+ */
+const okCache = new Map<string, boolean>();
+export function supported(id: string, courseId: number, other = false): boolean {
+  const sid = other ? 'x' + id : id;
+  if (!(sid in SKILL_DATA)) return false;
+  const k = sid + '|' + courseId;
+  let ok = okCache.get(k);
+  if (ok == null) {
+    try {
+      const d = CourseHelpers.getCourse(courseId).distance;
+      const h = { speed: 1200, stamina: 1200, power: 1200, guts: 1200, wisdom: 1200, strategy: 'Senkou', distanceAptitude: 'A', surfaceAptitude: 'A', strategyAptitude: 'A', mood: 2 };
+      const b = new RaceSolverBuilder(1).seed(1, 0).course(courseId).numUmas(9);
+      b.horse(h as any).otherHorse(h as any);
+      b.addSkill(sid, other ? Perspective.Other : Perspective.Self);
+      const s = b.build().next().value as RaceSolver;
+      while (s.pos < d) s.step(DT);
+      s.cleanup();
+      ok = true;
+    } catch {
+      ok = false;
+    }
+    okCache.set(k, ok);
+  }
+  return ok;
+}
+const clean = (o: SimInput): SimInput => {
+  const skills = o.skills.filter((id) => !(id in SKILL_DATA) || supported(id, o.courseId));
+  const debuffs = o.debuffs && o.debuffs.filter((id) => !('x' + id in SKILL_DATA) || supported(id, o.courseId, true));
+  return skills.length === o.skills.length && (debuffs || []).length === (o.debuffs || []).length ? o : { ...o, skills, debuffs };
+};
+
 export function courseSkills(courseId: string, ground: number, weather: number, season: number) {
   const c: any = COURSE_DATA[courseId];
   if (!c) return [];
@@ -290,6 +324,7 @@ function hpToStamina(strategy: string, hp: number, d: number, mood: number) {
 }
 
 export function simulate(o: SimInput) {
+  o = clean(o);
   const n = o.samples ?? 200;
   const strategy = STRATEGY[o.style] || 'Senkou';
   const course = CourseHelpers.getCourse(o.courseId);
@@ -542,6 +577,8 @@ export function simulate(o: SimInput) {
  * Conta a chance de ativar pela Wit, como no jogo.
  */
 export function skillGain(o: SimInput, id: string, samples = 100) {
+  if (!supported(id, o.courseId)) return null;
+  o = clean(o);
   if (!(id in SKILL_DATA)) return null;
   const others = o.skills.filter((x) => x !== id);
   return gainBetween(o, [others, o.debuffs || []], [[...others, id], o.debuffs || []], samples);
@@ -552,6 +589,8 @@ export function skillGain(o: SimInput, id: string, samples = 100) {
  * todos menos ele. id null: todos os debuffs juntos (com contra sem).
  */
 export function debuffGain(o: SimInput, id: string | null, samples = 100) {
+  if (id != null && !supported(id, o.courseId, true)) return null;
+  o = clean(o);
   const all = o.debuffs || [];
   const without = id == null ? [] : all.filter((x) => x !== id);
   return gainBetween(o, [o.skills, without], [o.skills, all], samples);
@@ -653,12 +692,14 @@ function gainBetween(o: SimInput, A: [string[], string[]], B: [string[], string[
  * as skills testadas com o mesmo número de corridas).
  */
 export function baseRuns(o: SimInput, samples = 100) {
+  o = clean(o);
   return finishRuns(o, o.skills, o.debuffs || [], [o.skills, o.debuffs || []], samples);
 }
 
 /** Ganho da skill `id` (já em o.skills, no fim) contra as corridas de baseRuns. */
 export function skillGainVs(o: SimInput, id: string, base: [number, number][]) {
-  if (!(id in SKILL_DATA)) return null;
+  if (!supported(id, o.courseId)) return null;
+  o = clean(o);
   const others = [...o.skills.filter((x) => x !== id), id];
   const debs = o.debuffs || [];
   return gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));

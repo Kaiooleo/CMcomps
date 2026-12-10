@@ -1237,6 +1237,12 @@ function engineNoteHtml(inp) {
   for (const id of inp.skills) {
     const e = window.CMRace.skill(String(id));
     if (!e) none.push(name(+id));
+    else if (
+      window.CMRace.supported &&
+      !window.CMRace.supported(String(id), inp.courseId) &&
+      e.alternatives.some((a) => a.effects.some((f) => f.target === 1))
+    )
+      none.push(name(+id));
     else if (e.jp) jp.push(name(+id));
   }
   const out = [];
