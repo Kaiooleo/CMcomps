@@ -757,7 +757,6 @@ a.btn {
   padding: 11px 22px;
   font-size: 16px;
   font-weight: 700;
-  box-shadow: 0 6px 18px -6px var(--accent);
   align-self: center;
 }
 .sharebtn svg {
@@ -2395,6 +2394,125 @@ select[name="st"] option {
   --muted: oklch(from var(--tc) 0.74 0.035 h);
 }
 
+/* ---------- cabeçalho na cor da Uma do logo ----------
+   o fundo é a cor dela (escura no tema escuro, clara no claro), com a arte dela à direita no desktop */
+:root {
+  --hc: var(--tc, var(--accent));
+  --hbg: oklch(from var(--hc) 0.93 0.045 h);
+  --hfg: oklch(from var(--hc) 0.25 0.05 h);
+  --hmut: oklch(from var(--hc) 0.42 0.06 h);
+  --hline: oklch(from var(--hc) 0.84 0.05 h);
+  --hcur: oklch(from var(--hc) 0.5 0.15 h);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --hbg: oklch(from var(--hc) 0.3 0.08 h);
+    --hfg: #fff;
+    --hmut: oklch(from var(--hc) 0.86 0.04 h);
+    --hline: oklch(from var(--hc) 0.45 0.08 h);
+    --hcur: oklch(from var(--hc) 0.82 0.12 h);
+  }
+}
+:root[data-theme="dark"] {
+  --hbg: oklch(from var(--hc) 0.3 0.08 h);
+  --hfg: #fff;
+  --hmut: oklch(from var(--hc) 0.86 0.04 h);
+  --hline: oklch(from var(--hc) 0.45 0.08 h);
+  --hcur: oklch(from var(--hc) 0.82 0.12 h);
+}
+header {
+  overflow: hidden;
+  background: var(--hbg);
+  border-bottom: 0;
+}
+header .hrow {
+  position: relative;
+  z-index: 1;
+}
+header .brand {
+  color: var(--hfg);
+}
+.hart {
+  position: absolute;
+  right: max(130px, calc(50vw - 460px));
+  top: -46px;
+  height: 300px;
+  width: auto;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%);
+  mask-image: linear-gradient(90deg, transparent, #000 35%);
+  opacity: 0.9;
+}
+.hart:not([src]) {
+  display: none;
+}
+@media (max-width: 900px) {
+  .hart {
+    display: none;
+  }
+}
+header nav a {
+  padding: 8px 2px;
+  margin: 0 7px;
+  border-radius: 0;
+  background: none;
+  color: var(--hmut);
+  border-bottom: 2px solid transparent;
+}
+header nav a[aria-current="page"] {
+  background: none;
+  color: var(--hfg);
+  border-bottom-color: var(--hcur);
+}
+header nav a:hover {
+  color: var(--hfg);
+}
+header .mebtn {
+  background: color-mix(in oklab, var(--hbg) 70%, #000);
+  color: var(--hfg);
+}
+header .back {
+  color: var(--hfg);
+}
+
+/* página da CM: o gráfico da pista logo depois do calendário; o mapa do GameTora pequeno, ao lado
+   dos dados da pista */
+.covw {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+}
+.covw > .cosched {
+  grid-column: 1 / -1;
+}
+.covw > .cc {
+  grid-column: 1 / -1;
+  order: 1;
+}
+.covw > .ovgrid {
+  grid-column: 1;
+  order: 2;
+  margin-top: 0;
+}
+.covw > .coimg {
+  grid-column: 2;
+  order: 3;
+}
+.coimg a {
+  padding: 6px;
+}
+@media (max-width: 760px) {
+  .covw {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .covw > .ovgrid,
+  .covw > .coimg {
+    grid-column: 1;
+  }
+  .coimg {
+    max-width: 300px;
+  }
+}
+
 /* ---------- campeonato entre amigos (tourney.js) ---------- */
 /* a nota do campeonato é longa: quebra a linha em vez de alargar a página no celular */
 .tourhead .meta .chip {
@@ -3525,28 +3643,31 @@ button.skill {
   padding-left: 20px;
 }
 
-/* sub-abas de Races (Summary, PvP, torneio) */
+/* sub-abas de Races (Summary, PvP, torneio): na mesma barra, depois das abas principais;
+   no celular, numa segunda linha */
 .subnav {
   display: flex;
-  gap: 4px;
   overflow-x: auto;
-  padding-block: 0 8px;
   scrollbar-width: none;
+  padding-left: 8px;
+  border-left: 1px solid var(--hline);
 }
-.subnav a {
+.subnav[hidden] {
+  display: none;
+}
+header .subnav a {
   flex: none;
-  padding: 4px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  text-decoration: none;
-  color: var(--muted);
-  font-weight: 600;
   font-size: 14px;
 }
-.subnav a[aria-current="page"] {
-  border-color: var(--accent);
-  color: var(--fg);
-  background: color-mix(in oklab, var(--accent) 18%, var(--surface));
+@media (max-width: 900px) {
+  .subnav {
+    order: 10;
+    flex-basis: 100%;
+    margin: 0 -16px -10px;
+    padding: 0 8px;
+    border-left: 0;
+    border-top: 1px solid var(--hline);
+  }
 }
 
 /* ficha da veteran antes de ligar */
@@ -4255,14 +4376,21 @@ button.skill {
 }
 @media (max-width: 560px) {
   .hrow {
-    flex-wrap: nowrap;
     gap: 10px;
   }
   .hrow nav a {
-    padding-inline: 8px;
+    padding-inline: 2px;
+    margin-inline: 4px;
   }
   .hrow nav {
     gap: 0;
+  }
+  /* a linha de cima não quebra: as abas cabem no espaço que sobra (e rolam se faltar) */
+  .hrow > nav[aria-label="Main"] {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
   .mebtn {
     padding: 6px;
@@ -4739,6 +4867,61 @@ button.cc-sk {
 .rsktab button.skill {
   cursor: pointer;
   font: inherit;
+}
+/* onde a skill ativa: barra da pista com o trecho */
+.wbar {
+  position: relative;
+  display: block;
+  min-width: 120px;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--line) 75%, transparent);
+}
+.wbar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.rsktab td.wcell {
+  width: 180px;
+}
+/* celular: cada skill em duas linhas (o nome inteiro em cima; ativação, trecho e corpos embaixo) */
+@media (max-width: 560px) {
+  .rsk2 thead {
+    display: none;
+  }
+  .rsk2 tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+  }
+  .rsk2 td {
+    padding: 0;
+    border: 0;
+  }
+  .rsk2 td:first-child {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .rsk2 td.wcell {
+    width: auto;
+  }
+  .rsk2 .wbar {
+    min-width: 0;
+  }
+  .rsk2 td.rcmpc {
+    grid-row: 2;
+    grid-column: auto;
+  }
+  .rsk2 tr:has(td.rcmpc) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
 }
 .rsktab tr.dead td {
   color: var(--muted);
@@ -5980,6 +6163,37 @@ button.cc-sk {
 .fields select,
 .vform select,
 .rdeb select,
+/* Finder: opções em botões (Inherited only; Global / All (JP); Lengths / por 100 SP) */
+.fchip,
+.fseg button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fchip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.fseg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.fchip[aria-pressed="true"],
+.fseg button[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--accent) 22%, var(--surface));
+  color: var(--fg);
+}
+.fchip[aria-pressed="true"] {
+  border-color: var(--accent);
+}
 .rfind-head select {
   appearance: none;
   min-height: 30px;
@@ -6673,6 +6887,13 @@ select.rwit.off {
   flex-wrap: wrap;
   gap: 6px;
   margin: 4px 0 8px;
+}
+.pinic {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  fill: currentColor;
 }
 .rpin {
   display: inline-flex;

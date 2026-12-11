@@ -2716,9 +2716,6 @@
         raceCmpMore = [...raceCmpMore, el.value].slice(0, 2);
       else if (el.matches("[data-rview]")) raceView = el.value;
       else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
-      else if (el.matches("[data-fsort]")) finderSort = el.value;
-      else if (el.matches("[data-finh]")) finderInh = !!el.value;
-      else if (el.matches("[data-fsrv]")) finderSrv = el.value;
       else if (el.matches("[data-cst]") && raceCopy)
         raceCopy.st[+el.dataset.cst] = Math.max(
           1,
@@ -2836,6 +2833,15 @@
       if (e.target.closest("[data-ffind]")) {
         const inp = engineInput(t, buildOfT(t), pickerPvp);
         if (inp) finderOn.add(JSON.stringify(inp));
+        refreshHp(card, t);
+        return;
+      }
+      const fopt = e.target.closest("[data-fopt]");
+      if (fopt) {
+        const k = fopt.dataset.fopt;
+        if (k === "inh") finderInh = !finderInh;
+        else if (k === "srv") finderSrv = fopt.dataset.v;
+        else if (k === "sort") finderSort = fopt.dataset.v;
         refreshHp(card, t);
         return;
       }
@@ -4598,6 +4604,7 @@
           `<tr class="only2"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button></td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td>${cmpCell(id)}</tr>`,
       )
       .join("");
+    const D = (cd && cd[1]) || 0;
     const rows =
       ids
         .filter((id) => r.skills[id])
@@ -4611,16 +4618,21 @@
           // não ativou nenhuma vez: não muda nada (o resto é ruído das corridas sorteadas)
           if (!st.rate) g = g && { mean: 0 };
           const cost = skillKind(id).cost;
-          const where = st.rate
+          const wt = st.rate
             ? `${Math.round(st.at)}m${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
             : "never";
+          // onde ativa: um trecho da pista (o texto aparece ao passar o mouse)
+          const where =
+            st.rate && D
+              ? `<span class="wbar" title="${wt}" aria-label="${wt}"><i style="left:${Math.min(100, (st.at / D) * 100).toFixed(1)}%;width:${Math.max(0, ((Math.min(D, Math.max(st.end, st.at)) - st.at) / D) * 100).toFixed(1)}%"></i></span>`
+              : wt;
           const gv =
             g === undefined
               ? '<span class="muted">…</span>'
               : g
                 ? `<b class="${g.mean > 0.005 ? "ok" : ""}">${g.mean > 0.005 ? "+" : ""}${g.mean.toFixed(2)}</b>`
                 : "–";
-          return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button>${cost ? ` <small class="skcost" title="Cost for this Uma">${esc(cost)}</small>` : ""}</td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num">${where}</td><td class="num">${gv}</td>${cmpCell(id)}</tr>`;
+          return `<tr class="${st.rate ? "" : "dead"}"><td><button type="button" class="skill ${skillClass(id)}" data-skid="${id}">${skillIcon(id)}${esc(skillName(id))}</button>${cost ? ` <small class="skcost" title="Cost for this Uma">${esc(cost)}</small>` : ""}</td><td class="num">${Math.round(st.rate * 100)}%</td><td class="num wcell">${where}</td><td class="num">${gv}</td>${cmpCell(id)}</tr>`;
         })
         .join("") + onlyO;
     const skOpen = foldOpen("race-skills");
@@ -4638,7 +4650,7 @@
           "Skills",
           `${ids.length} skills${Object.keys(gains).some((k) => !k.startsWith("d:")) ? ` · ${gainSum >= 0 ? "+" : ""}${gainSum.toFixed(2)} lengths` : ""}`,
           skOpen,
-        )}<div class="foldb"><table class="rsktab"><thead><tr><th>Skill</th><th>Activates</th><th>Where</th><th>Lengths</th>${o ? '<th class="rcmpc"><span class="lg v2"></span>Compared</th>' : ""}</tr></thead><tbody>${rows}</tbody></table></div></div>`
+        )}<div class="foldb"><table class="rsktab rsk2"><thead><tr><th>Skill</th><th>Activates</th><th>Where${D ? ` (0–${D.toLocaleString("en")}m)` : ""}</th><th>Lengths</th>${o ? '<th class="rcmpc"><span class="lg v2"></span>Compared</th>' : ""}</tr></thead><tbody>${rows}</tbody></table></div></div>`
       : "";
     const vr = view(r);
     // pista e condições logo acima do gráfico (como o título do Umalator)
@@ -4746,7 +4758,7 @@
      douradas que servem para o estilo, a distância e o piso) e ordena pelo ganho. */
   const finderOn = new Set(); // builds em que a busca foi pedida
   let finderSort = "len"; // len (corpos) ou sp (corpos por 100 SP)
-  let finderInh = false; // true: mostra só as únicas herdadas (dos pais)
+  let finderInh = false; // true: mostra só as únicas herdadas (dos pais); senão, tudo junto
   let finderSrv = "g"; // "g": só as que já existem no Global; "": também as do JP
   let finderAll = false;
   const FINDER_RUNS = 300;
@@ -4784,7 +4796,7 @@
     return `<p class="rpins">${ids
       .map(
         (id) =>
-          `<span class="rpin">📌 ${esc(skillName(+id))} at <b>${p[id].toLocaleString("en")}m</b><button type="button" class="x" data-unpin="${id}" aria-label="Back to random" title="Back to random">×</button></span>`,
+          `<span class="rpin"><svg class="pinic" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 1l5 5-2 1-3 3 .5 3.5L9 15 6 11.5 2 15l-1-1 3.5-3.5L1 7l1.5-1.5L6 6l3-3z"/></svg>${esc(skillName(+id))} at <b>${p[id].toLocaleString("en")}m</b><button type="button" class="x" data-unpin="${id}" aria-label="Back to random" title="Back to random">×</button></span>`,
       )
       .join("")}</p>`;
   }
@@ -5007,7 +5019,7 @@
     };
     // o que mostrar: herdadas ou não; Global/JP (a skill que o Global ainda não tem usa os dados do JP)
     const seen = (id) => {
-      if (id >= 900000 !== finderInh) return false;
+      if (finderInh && id < 900000) return false;
       if (!finderSrv) return true;
       const e = window.CMRace && window.CMRace.skill(String(id));
       return !(e && e.jp);
@@ -5018,6 +5030,8 @@
       finderSort === "sp" ? per(b[0], b[1]) - per(a[0], a[1]) : b[1] - a[1],
     );
     const shown = finderAll ? res : res.slice(0, 25);
+    const fseg = (k, opts, cur) =>
+      `<span class="fseg" role="group">${opts.map(([v, l]) => `<button type="button" data-fopt="${k}" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join("")}</span>`;
     const rows = shown
       .map(([id, v, ch]) => {
         const c = finderCost(b, id);
@@ -5026,7 +5040,21 @@
       .join("");
     const done = cands.length - pending;
     return `<div class="${foldCls(open)} rfold">${foldHead("race-finder", "Skills to buy", pending ? `testing ${done}/${cands.length}…` : `${cands.length} skills tested`, open)}<div class="foldb">
-      <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<label>Show <select data-finh><option value="">Skills</option><option value="1" ${finderInh ? "selected" : ""}>Inherited uniques</option></select></label><label>Server <select data-fsrv><option value="g">Global</option><option value="" ${finderSrv ? "" : "selected"}>All (JP)</option></select></label><label>Sort <select data-fsort><option value="len" ${finderSort === "len" ? "selected" : ""}>Lengths</option><option value="sp" ${finderSort === "sp" ? "selected" : ""}>Lengths per 100 SP</option></select></label><small class="muted">${FINDER_RUNS} races each · ${finderInh ? "uniques from parents that fit" : "white and gold skills that fit"} this style, distance and surface</small></div>
+      <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<button type="button" class="fchip" data-fopt="inh" aria-pressed="${finderInh}">Inherited only</button>${fseg(
+        "srv",
+        [
+          ["g", "Global"],
+          ["", "All (JP)"],
+        ],
+        finderSrv,
+      )}${fseg(
+        "sort",
+        [
+          ["len", "Lengths"],
+          ["sp", "/100 SP"],
+        ],
+        finderSort,
+      )}</div>
       ${rows ? `<table class="rsktab rfind"><thead><tr><th>Skill</th><th>SP</th><th>Lengths</th><th class="nw">/100 SP</th>${canAdd ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` : ""}
       ${res.length > 25 ? `<button type="button" class="btn sm" data-fall>${finderAll ? "Show top 25" : `Show all ${res.length}`}</button>` : ""}
     </div></div>`;
@@ -7628,6 +7656,9 @@
     b.src = cheval
       ? "icons/cheval-chibi-hover.webp"
       : `icons/chibi/${card}-b.webp`;
+    // arte da Uma no cabeçalho
+    const st = (c || CHAR.get("Cheval Grand") || {}).s;
+    if (st) $("#hart").src = "img/s/" + st;
     const custom = !cheval && !card;
     btn.classList.toggle("custom", custom);
     $("#brand-icon").hidden = !custom;

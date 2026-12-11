@@ -498,9 +498,6 @@ function bindRaceEvents(card, t, persist) {
       raceCmpMore = [...raceCmpMore, el.value].slice(0, 2);
     else if (el.matches("[data-rview]")) raceView = el.value;
     else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
-    else if (el.matches("[data-fsort]")) finderSort = el.value;
-    else if (el.matches("[data-finh]")) finderInh = !!el.value;
-    else if (el.matches("[data-fsrv]")) finderSrv = el.value;
     else if (el.matches("[data-cst]") && raceCopy)
       raceCopy.st[+el.dataset.cst] = Math.max(
         1,
@@ -618,6 +615,15 @@ function bindRaceEvents(card, t, persist) {
     if (e.target.closest("[data-ffind]")) {
       const inp = engineInput(t, buildOfT(t), pickerPvp);
       if (inp) finderOn.add(JSON.stringify(inp));
+      refreshHp(card, t);
+      return;
+    }
+    const fopt = e.target.closest("[data-fopt]");
+    if (fopt) {
+      const k = fopt.dataset.fopt;
+      if (k === "inh") finderInh = !finderInh;
+      else if (k === "srv") finderSrv = fopt.dataset.v;
+      else if (k === "sort") finderSort = fopt.dataset.v;
       refreshHp(card, t);
       return;
     }

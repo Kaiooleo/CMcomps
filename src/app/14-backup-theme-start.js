@@ -114,6 +114,9 @@ function applyPartner(name) {
   b.src = cheval
     ? "icons/cheval-chibi-hover.webp"
     : `icons/chibi/${card}-b.webp`;
+  // arte da Uma no cabeçalho
+  const st = (c || CHAR.get("Cheval Grand") || {}).s;
+  if (st) $("#hart").src = "img/s/" + st;
   const custom = !cheval && !card;
   btn.classList.toggle("custom", custom);
   $("#brand-icon").hidden = !custom;
