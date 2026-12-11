@@ -1,0 +1,269 @@
+{
+  "cards": [
+    {
+      "card_id": 100101,
+      "char_id": 1001,
+      "costume": 100101,
+      "name_en": "Special Week",
+      "release": "2021-02-24",
+      "release_en": "2025-06-26",
+      "aptitude": ["A", "G", "F", "C", "A", "A", "G", "A", "A", "C"],
+      "skills_unique": [100011],
+      "obtained": "gacha",
+      "rarity": 3,
+      "title": "Special Dreamer"
+    },
+    {
+      "card_id": 106802,
+      "char_id": 1068,
+      "costume": 106810,
+      "name_en": "Kitasan Black",
+      "version": "new_year",
+      "release": "2022-12-29",
+      "release_en": "2026-10-20",
+      "aptitude": ["A", "G", "E", "C", "A", "A", "A", "B", "C", "G"],
+      "skills_unique": [110681],
+      "obtained": "gacha",
+      "rarity": 3,
+      "title": "Jubilant Star・Auspicious Crane"
+    },
+    {
+      "card_id": 108301,
+      "char_id": 1083,
+      "costume": 108301,
+      "name_en": "Symboli Kris S",
+      "release": "2023-03-20",
+      "aptitude": ["A", "G", "G", "E", "A", "A", "G", "A", "A", "D"],
+      "skills_unique": [100831],
+      "obtained": "gacha",
+      "rarity": 3,
+      "title": "Onyx Soldier"
+    },
+    {
+      "card_id": 100903,
+      "char_id": 1009,
+      "costume": 100902,
+      "name_en": "Daiwa Scarlet",
+      "version": "shuntaisai",
+      "release": "2026-10-26",
+      "aptitude": ["A", "G", "F", "B", "A", "A", "A", "A", "E", "G"],
+      "skills_unique": [120091],
+      "obtained": "gacha",
+      "rarity": 3,
+      "title": "Cobalt Gale"
+    },
+    {
+      "card_id": 102903,
+      "char_id": 1029,
+      "costume": 102902,
+      "name_en": "Yukino Bijin",
+      "version": "shuntaisai",
+      "release": "2026-11-10",
+      "aptitude": ["A", "B", "D", "A", "A", "E", "C", "A", "F", "G"],
+      "skills_unique": [120291],
+      "obtained": "gacha",
+      "rarity": 3,
+      "title": "Hail the Harvest Princess"
+    },
+    {
+      "card_id": 107501,
+      "char_id": 1075,
+      "costume": 107501,
+      "name_en": "Daring Tact",
+      "release": "2026-11-16",
+      "aptitude": ["A", "G", "F", "A", "A", "F", "G", "D", "A", "F"],
+      "skills_unique": [100751],
+      "obtained": "gacha",
+      "rarity": 3,
+      "title": "Regalia of White Light"
+    },
+    {
+      "card_id": 111102,
+      "char_id": 1111,
+      "costume": 111146,
+      "name_en": "Air Messiah",
+      "version": "christmas",
+      "release": "2026-11-30",
+      "aptitude": ["A", "G", "C", "B", "A", "G", "G", "B", "A", "E"],
+      "skills_unique": [111111],
+      "obtained": "gacha",
+      "rarity": 3,
+      "title": "On the Wings of Dreams"
+    },
+    {
+      "card_id": 112102,
+      "char_id": 1121,
+      "costume": 112146,
+      "name_en": "Durandal",
+      "version": "christmas",
+      "release": "2026-11-30",
+      "aptitude": ["A", "G", "A", "A", "F", "G", "G", "G", "C", "A"],
+      "skills_unique": [111211],
+      "obtained": "gacha",
+      "rarity": 3,
+      "title": "Décoration Sacrée"
+    }
+  ],
+  "sups": [
+    {
+      "support_id": 10149,
+      "char_name": "Azuma",
+      "char_id": 9052,
+      "title_ja": "[巫女]",
+      "type": "friend",
+      "rarity": 1,
+      "release": "2026-10-26"
+    },
+    {
+      "support_id": 10150,
+      "char_name": "Believe",
+      "char_id": 1095,
+      "title_ja": "[トレセン学園]",
+      "type": "speed",
+      "rarity": 1,
+      "release": "2026-11-30"
+    },
+    {
+      "support_id": 20001,
+      "char_name": "Fuji Kiseki",
+      "char_id": 1005,
+      "title_en": "[Well, Look Who's Home]",
+      "title_ja": "[やれやれ、お帰り]",
+      "type": "intelligence",
+      "rarity": 2,
+      "release": "2021-02-24",
+      "release_en": "2025-06-26"
+    },
+    {
+      "support_id": 20102,
+      "char_name": "Stay Gold",
+      "char_id": 1135,
+      "title_ja": "[黄昏に馳せる追憶]",
+      "type": "power",
+      "rarity": 2,
+      "release": "2026-11-10"
+    },
+    {
+      "support_id": 30322,
+      "char_name": "Mayano Top Gun",
+      "char_id": 1024,
+      "title_ja": "[Time of Departure]",
+      "type": "power",
+      "rarity": 3,
+      "release": "2026-10-26"
+    },
+    {
+      "support_id": 30323,
+      "char_name": "Azuma",
+      "char_id": 9052,
+      "title_ja": "[いとどめでたき、まつりかな]",
+      "type": "friend",
+      "rarity": 3,
+      "release": "2026-10-26"
+    },
+    {
+      "support_id": 30324,
+      "char_name": "No Reason",
+      "char_id": 1096,
+      "title_ja": "[馳せて奪うは映山紅]",
+      "type": "stamina",
+      "rarity": 3,
+      "release": "2026-11-10"
+    },
+    {
+      "support_id": 30325,
+      "char_name": "Dantsu Flame",
+      "char_id": 1092,
+      "title_ja": "[繋がる笑顔、ノエルの記憶]",
+      "type": "guts",
+      "rarity": 3,
+      "release": "2026-11-30"
+    },
+    {
+      "support_id": 30326,
+      "char_name": "Air Shakur",
+      "char_id": 1036,
+      "title_ja": "[silent_night.log]",
+      "type": "speed",
+      "rarity": 3,
+      "release": "2026-11-30"
+    },
+    {
+      "support_id": 30327,
+      "char_name": "Believe",
+      "char_id": 1095,
+      "title_ja": "[あたたかな影を並べて]",
+      "type": "speed",
+      "rarity": 3,
+      "release": "2026-11-30"
+    }
+  ],
+  "chars": [
+    {
+      "char_id": 1001,
+      "name_en": "Special Week",
+      "color_main": "EE6DCB",
+      "color_sub": "FFDEF9"
+    },
+    {
+      "char_id": 1009,
+      "name_en": "Daiwa Scarlet",
+      "color_main": "4F64D8",
+      "color_sub": "E73472"
+    },
+    {
+      "char_id": 1029,
+      "name_en": "Yukino Bijin",
+      "color_main": "AF7E51",
+      "color_sub": "C8D8EB"
+    },
+    {
+      "char_id": 1068,
+      "name_en": "Kitasan Black",
+      "color_main": "5a6065",
+      "color_sub": "fc6d31"
+    },
+    {
+      "char_id": 1075,
+      "name_en": "Daring Tact",
+      "color_main": "79c6db",
+      "color_sub": "6c5953"
+    },
+    {
+      "char_id": 1083,
+      "name_en": "Symboli Kris S",
+      "color_main": "12762f",
+      "color_sub": "292d45"
+    },
+    {
+      "char_id": 1111,
+      "name_en": "Air Messiah",
+      "color_main": "2c2f9d",
+      "color_sub": "fffd8c"
+    },
+    {
+      "char_id": 1121,
+      "name_en": "Durandal",
+      "color_main": "efa605",
+      "color_sub": "d22630"
+    }
+  ],
+  "skills": [
+    { "id": 100011, "name_en": "Shooting Star", "enname": "Shooting Star" },
+    {
+      "id": 110681,
+      "name_en": "Bring on the Banquet!",
+      "enname": "Lavish Feast"
+    },
+    {
+      "id": 100831,
+      "name_en": "Mission: Triumph",
+      "enname": "Mission: Triumph"
+    },
+    { "id": 120091, "enname": "Peerless Draw" },
+    { "id": 120291, "enname": "Time to Reap, Time to Celebrate" },
+    { "id": 100751, "enname": "Crown of Drifting Snow" },
+    { "id": 111111, "enname": "A Ribbon to Bind the Night Sky" },
+    { "id": 111211, "enname": "Hear the Angels' Applause" }
+  ]
+}

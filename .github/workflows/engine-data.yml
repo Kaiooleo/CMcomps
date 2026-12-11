@@ -1,6 +1,7 @@
 # Toda segunda-feira (e quando pedir pela aba Actions) busca os dados novos do Umalator Global
-# (skills e pistas do motor da aba Race) e o peso do Finder para as skills que dependem das outras
-# Umas (Hakuraku). Só publica se o motor for gerado de novo e os testes passarem.
+# (skills e pistas do motor da aba Race), o peso do Finder para as skills que dependem das outras
+# Umas (Hakuraku) e o catálogo de Umas e cartas do GameTora (lançamentos do JP, datas do Global,
+# aptidões, únicas, afinidade e imagens). Só publica se os testes passarem.
 name: Dados do motor de corrida
 
 on:
@@ -27,13 +28,18 @@ jobs:
       - name: Peso das skills que dependem das outras Umas (Hakuraku)
         continue-on-error: true
         run: node tools/update-situational.js && npm run build:engine
+      - name: Catálogo de Umas e cartas (GameTora)
+        continue-on-error: true
+        run: npm install --no-save --no-audit --no-fund sharp && node tools/update-catalog.js
       - name: Testes dos cálculos
         run: npm run test:unit
+      - name: Teste do site no navegador
+        run: npx playwright install --with-deps chromium && npm run test:e2e
       - name: Publicar se mudou
         run: |
-          if git diff --quiet; then echo "Nada mudou."; exit 0; fi
+          if [ -z "$(git status --porcelain)" ]; then echo "Nada mudou."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add engine/data raceengine.js grades.js
-          git commit -m "Dados do motor de corrida atualizados (Umalator Global)"
+          git add engine/data raceengine.js grades.js data.js skills.js theme.js affinity.js img/s img/c
+          git commit -m "Dados atualizados: motor de corrida (Umalator Global) e catálogo (GameTora)"
           git push
