@@ -141,6 +141,8 @@ $("#brand-uma").addEventListener("click", () => {
     } catch {}
     applyPartner(partner);
   });
+  // a busca (que redesenha a lista depois) também não filtra pelo PvP da página
+  picker.anyPvp = true;
   pickerPvp = keepPvp;
 });
 

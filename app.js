@@ -5871,7 +5871,7 @@
   // PvPs antes do Current usam o limite do Current (dá para registrar com o que
   // se tem hoje); o Current e os seguintes usam o próprio limite
   const inPvp = (item) => {
-    if (!pickerPvp) return true;
+    if (!pickerPvp || (picker && picker.anyPvp)) return true;
     // campeonato: Umas e cartas só se saíram no Global até a véspera da corrida
     // (pelo menos 1 dia para treinar)
     if (pickerPvp.tour) return !!item.re && item.re < pickerPvp.date;
@@ -7683,6 +7683,8 @@
       } catch {}
       applyPartner(partner);
     });
+    // a busca (que redesenha a lista depois) também não filtra pelo PvP da página
+    picker.anyPvp = true;
     pickerPvp = keepPvp;
   });
 
