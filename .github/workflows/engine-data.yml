@@ -1,5 +1,6 @@
 # Toda segunda-feira (e quando pedir pela aba Actions) busca os dados novos do Umalator Global
-# (skills e pistas do motor da aba Race). Só publica se o motor for gerado de novo e os testes passarem.
+# (skills e pistas do motor da aba Race) e o peso do Finder para as skills que dependem das outras
+# Umas (Hakuraku). Só publica se o motor for gerado de novo e os testes passarem.
 name: Dados do motor de corrida
 
 on:
@@ -23,6 +24,9 @@ jobs:
         run: node tools/update-engine-data.js
       - name: Gerar o motor de novo
         run: npm run build:engine
+      - name: Peso das skills que dependem das outras Umas (Hakuraku)
+        continue-on-error: true
+        run: node tools/update-situational.js && npm run build:engine
       - name: Testes dos cálculos
         run: npm run test:unit
       - name: Publicar se mudou

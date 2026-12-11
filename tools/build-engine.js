@@ -69,6 +69,13 @@ const skills = () => {
       };
   return JSON.stringify(g);
 };
+// Peso das skills que dependem das outras Umas (tools/update-situational.js, base Hakuraku)
+const situational = () => {
+  const f = path.join(dir, "data", "situational.json");
+  return fs.existsSync(f)
+    ? JSON.stringify(JSON.parse(fs.readFileSync(f, "utf8")).factor || {})
+    : "{}";
+};
 const bundle = `/*! Motor de corrida: uma-skill-tools / uma-tools (alpha123) e uma-course-skill-ranker (thdabezt),
  * adaptado para este site. GPL-3.0-or-later: veja LICENSE e engine/.
  * Arquivo gerado por tools/build-engine.js a partir de engine/ — não edite à mão. */
@@ -76,6 +83,7 @@ const bundle = `/*! Motor de corrida: uma-skill-tools / uma-tools (alpha123) e u
   "use strict";
   var COURSE_DATA = ${courses()};
   var SKILL_DATA = ${skills()};
+  var SITUATIONAL = ${situational()};
   var defs = {
 ${mods.join(",\n")}
   };

@@ -318,3 +318,42 @@ test("skills fora do motor não derrubam a corrida", () => {
   assert.ok(r.time.median > 0);
   assert.ok(r.skills["200331"]);
 });
+
+test("peso do Finder (base Hakuraku): só para skills que dependem das outras Umas", () => {
+  const { compute } = require("../tools/update-situational.js");
+  const raw = require("./fixtures/hakuraku-sample.json");
+  const vmx = require("vm");
+  const fs = require("fs");
+  const load = (f, n) => {
+    const ctx = { window: {} };
+    vmx.createContext(ctx);
+    vmx.runInContext(
+      fs.readFileSync(require("path").join(__dirname, "..", f), "utf8"),
+      ctx,
+    );
+    return ctx.window[n];
+  };
+  const sd = JSON.parse(
+    fs.readFileSync(
+      require("path").join(
+        __dirname,
+        "..",
+        "engine",
+        "data",
+        "skill_data.json",
+      ),
+      "utf8",
+    ),
+  );
+  const f = compute(
+    raw,
+    R,
+    load("data.js", "CM_CATALOG"),
+    load("courses.js", "CM_COURSES"),
+    sd,
+  );
+  // Barcarole numa End Closer: bem abaixo de "sempre"; Professor of Curvature não entra
+  assert.ok(f["110151"]["End Closer"] > 0.1 && f["110151"]["End Closer"] < 0.9);
+  assert.strictEqual(f["910151"], f["110151"]);
+  assert.strictEqual(f["200331"], undefined);
+});

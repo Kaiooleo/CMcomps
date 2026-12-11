@@ -41,6 +41,8 @@ function fixedPolicy(pos: number): ActivationSamplePolicy {
 
 declare const COURSE_DATA: Record<string, CourseData>;
 declare const SKILL_DATA: Record<string, any>;
+// peso das skills que dependem das outras Umas, por estilo (tools/update-situational.js)
+declare const SITUATIONAL: Record<string, Record<string, number>>;
 
 registerCourses(COURSE_DATA);
 // Debuffs recebidos: a Uma que usa o debuff não está na corrida simulada, então as condições
@@ -772,6 +774,10 @@ export function skillGainVs(o: SimInput, id: string, base: [number, number][]) {
     return gainOf(base, finishRuns(o, others, debs, [others, debs], base.length));
   });
   if (!g) return null;
+  // Finder: skills que dependem das outras Umas pesam pelo quanto ativam de verdade numa sala
+  // (base Hakuraku); sem essa base, as de rival rushed usam a estimativa
+  const w = situationalWeight(id, o.style);
+  if (w != null) return { mean: g.mean * w, median: g.median * w, min: g.min * w, max: g.max * w };
   const c = rivalChance(o, id);
   return c == null ? g : { mean: g.mean * c, median: g.median * c, min: g.min * c, max: g.max * c, chance: c };
 }
@@ -781,6 +787,11 @@ export function skillGainVs(o: SimInput, id: string, base: [number, number][]) {
  * acontece; para o Finder, a chance de acontecer, pela estimativa com 8 rivais de Wit 1200 (~10%
  * de rushed cada, como nos replays): ativações com a estimativa / ativações supondo.
  */
+export function situationalWeight(id: string, style: string): number | null {
+  const t = typeof SITUATIONAL !== 'undefined' ? SITUATIONAL[id] : null;
+  const w = t && t[style === 'Runaway' ? 'Runaway' : style];
+  return w == null ? null : w;
+}
 const RIVAL_WIT = 1200;
 const rivalCache = new Map<string, number | null>();
 export function rivalChance(o: SimInput, id: string): number | null {
