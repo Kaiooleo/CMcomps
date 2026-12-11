@@ -4992,11 +4992,16 @@ button.cc-sk {
   margin: 0 0 6px;
   font-size: 15px;
 }
-.rcmpL.up b {
-  color: #2f9e57;
+/* quem chega na frente, na cor da linha dela no gráfico */
+.rcmpL.a b {
+  color: #2f6fd6;
 }
-.rcmpL.down b {
+.rcmpL.b b {
   color: #d64545;
+}
+.rcmpD {
+  margin: -2px 0 8px;
+  font-size: 12px;
 }
 .rcmp table {
   border-collapse: collapse;

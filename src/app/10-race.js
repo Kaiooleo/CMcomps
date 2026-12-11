@@ -685,11 +685,22 @@ function raceTabHtml(t) {
   // comparação: quem chega na frente (em corpos, mesmas corridas sorteadas) e o resumo lado a lado
   let cmpBox = "";
   if (o && o.finish && r.finish) {
+    // corpos de vantagem da Uma A em cada corrida (as mesmas corridas sorteadas)
     const n = Math.min(o.finish.length, r.finish.length);
-    let sum = 0;
+    const diffs = [];
     for (let i = 0; i < n; i++)
-      sum += ((o.finish[i][0] - r.finish[i][0]) * r.finish[i][1]) / 2.5;
-    const len = sum / n;
+      diffs.push(((o.finish[i][0] - r.finish[i][0]) * r.finish[i][1]) / 2.5);
+    const len = diffs.reduce((a, v) => a + v, 0) / n;
+    const sorted = diffs.slice().sort((a, v) => a - v);
+    const med =
+      n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+    // do ponto de vista da Uma B (positivo = B na frente), como o título
+    const sgn = (v) =>
+      Math.abs(v) < 0.005
+        ? "0.00"
+        : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}`;
+    const lead = len >= 0 ? "Uma A" : "Uma B";
+    const pov = len >= 0 ? 1 : -1;
     const pctS = (x) => `${Math.round(x.fullSpurt * 100)}%`;
     const lenVs = (x) => {
       const m = Math.min(x.finish.length, r.finish.length);
@@ -706,7 +717,8 @@ function raceTabHtml(t) {
     const row = (k, a, z, more = []) =>
       `<tr><th>${k}</th><td class="num">${a}</td><td class="num">${z}</td>${more.map((v) => `<td class="num">${v}</td>`).join("")}</tr>`;
     cmpBox = `<div class="rcmp">
-      <p class="rcmpL ${len >= 0.05 ? "up" : len <= -0.05 ? "down" : ""}">${Math.abs(len) < 0.05 ? "Same finish" : `${len > 0 ? "Uma A" : "Uma B"} finishes <b>${Math.abs(len).toFixed(2)}</b> lengths ahead`}</p>
+      <p class="rcmpL ${Math.abs(len) >= 0.05 ? (len > 0 ? "a" : "b") : ""}">${Math.abs(len) < 0.05 ? "Same finish" : `${lead} finishes <b>${Math.abs(len).toFixed(2)}</b> lengths ahead`}</p>
+      <p class="rcmpD muted">Median ${sgn(med * pov)} · range ${sgn(sorted[pov > 0 ? 0 : n - 1] * pov)} to ${sgn(sorted[pov > 0 ? n - 1 : 0] * pov)} lengths for ${lead}</p>
       <div class="rcmpw"><table><thead><tr><th></th><th><span class="lg v1"></span>Uma A</th><th><span class="lg v2"></span>${esc(cmpName)}</th>${xs.map((e, i) => `<th><span class="lg c${i + 2}"></span>${esc(e.label)}</th>`).join("")}</tr></thead><tbody>
         ${
           xs.length
@@ -765,6 +777,24 @@ function raceTabHtml(t) {
           `${Math.round(r.rushed * 100)}%`,
           `${Math.round(o.rushed * 100)}%`,
           xs.map((e) => `${Math.round(e.r.rushed * 100)}%`),
+        )}
+        ${
+          raceDuel && r.dueling != null && o.dueling != null
+            ? row(
+                "Dueling",
+                `${Math.round(r.dueling * 100)}%`,
+                `${Math.round(o.dueling * 100)}%`,
+              )
+            : ""
+        }
+        ${row(
+          "Stamina for 95%",
+          r.staminaFor[95] != null
+            ? r.staminaFor[95].toLocaleString("en")
+            : "–",
+          o.staminaFor && o.staminaFor[95] != null
+            ? o.staminaFor[95].toLocaleString("en")
+            : "–",
         )}
       </tbody></table></div></div>`;
   }
@@ -972,7 +1002,7 @@ function raceTabHtml(t) {
     )
     .join(
       "",
-    )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${engineNoteHtml(inp)}${pinChipsHtml(t, inp)}${stats}${courseChartHtml(
+    )}</select></label><small class="muted">${fmtTime(vr.time)}${vr.rushed ? " · rushed" : ""}</small></span></div>${engineNoteHtml(inp)}${pinChipsHtml(t, inp)}${o ? "" : stats}${courseChartHtml(
     cm,
     cd,
     {
