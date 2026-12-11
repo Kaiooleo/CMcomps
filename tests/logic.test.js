@@ -361,10 +361,21 @@ test("affinity: segmentos com alguém faltando ficam vazios e não somam", () =>
 });
 
 test("affinity: Umas ainda incompletas no global usam os números do JP", () => {
-  // Fuji Kiseki × Daitaku Helios: 1 nos dados do global, 29 no JP
-  assert.equal(L.affinityOf(["1005", "1065"], AFF), 29);
-  // Satono Diamond × Kitasan Black continua pelo global (33; no JP é 34)
-  assert.equal(L.affinityOf(["1067", "1068"], AFF), 33);
+  // conta pelos grupos de uma das bases
+  const by = (db, ids) => {
+    const sets = ids.map((c) => new Set(db.g[c] || []));
+    let s = 0;
+    for (const t of sets[0]) if (sets.every((x) => x.has(t))) s += db.p[t] || 1;
+    return s;
+  };
+  // Umas que já saíram no global: números do global (Satono Diamond × Kitasan Black)
+  assert.equal(
+    L.affinityOf(["1067", "1068"], AFF),
+    by(AFF.gl, ["1067", "1068"]),
+  );
+  // a que ainda não saiu (jpOnly) puxa o par inteiro para os números do JP
+  const j = (AFF.jpOnly || [])[0];
+  if (j) assert.equal(L.affinityOf(["1005", j], AFF), by(AFF.jp, ["1005", j]));
 });
 
 test("rounds: WR usa as corridas realmente feitas", () => {

@@ -234,8 +234,8 @@ function plan(src, site) {
 
 /**
  * Afinidade (affinity.js): grupos de cada personagem e pontos de cada grupo (os de 1 ponto
- * ficam de fora), no JP e no Global. jpOnly: quem está nos dados do Global com menos grupos
- * que no JP (ainda não saiu como Uma jogável lá): o site usa os números do JP.
+ * ficam de fora), no JP e no Global. jpOnly: quem já está nos dados do Global mas ainda não
+ * saiu lá como Uma jogável (os grupos dela ainda estão incompletos): o site usa os do JP.
  */
 function writeAffinity(aff, src) {
   const build = ([rel, mem]) => {
@@ -250,9 +250,10 @@ function writeAffinity(aff, src) {
   const jp = build(aff.jp);
   const gl = build(aff.gl);
   const names = new Map(src.chars.map((c) => [String(c.char_id), c.name_en]));
-  const jpOnly = Object.keys(gl.g).filter(
-    (id) => jp.g[id] && gl.g[id].length < jp.g[id].length,
+  const outGl = new Set(
+    src.cards.filter((c) => c.release_en).map((c) => String(c.char_id)),
   );
+  const jpOnly = Object.keys(gl.g).filter((id) => jp.g[id] && !outGl.has(id));
   const p = path.join(ROOT, "affinity.js");
   let text = fs.readFileSync(p, "utf8");
   text = text.replace(
