@@ -73,7 +73,7 @@ async function fetchRaw() {
 /** A pista do CM no nosso catálogo (mesma escolha da aba Race). */
 function cmCourse(cmId, catalog, courses) {
   const cm = catalog.cms.find(
-    (c) => c.id.toLowerCase() === String(cmId).toLowerCase(),
+    (c) => c.id.toLowerCase() === String(cmId).toLowerCase().split("-")[0],
   );
   if (!cm) return null;
   const su = cm.su === "Dirt" ? 2 : 1;
