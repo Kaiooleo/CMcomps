@@ -142,7 +142,7 @@ function compute(raw, R, catalog, courses, skillData) {
           surfApt: "A",
           styleApt: "A",
           skills: [id],
-          samples: 150,
+          samples: 40,
           witChecks: false,
         };
         let ours = 0;
