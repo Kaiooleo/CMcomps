@@ -108,7 +108,12 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
     pickerBlocked = runnerBlocked;
     openPicker("char", t.n, umaLabel(k), (v) =>
       change(() => {
-        if (v && v !== t.n) rebaseApt(t.plan, v);
+        if (v && v !== t.n) {
+          rebaseApt(t.plan, v);
+          const card = CARD_OF_NAME.get(v);
+          const base = card && (window.CM_BASE_APT || {})[card];
+          if (base) t.st = styleFor(base, t.st);
+        }
         t.n = v;
       }),
     );

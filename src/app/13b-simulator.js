@@ -389,6 +389,7 @@ function viewSim() {
       if (!v || v === t.n) return;
       const plan = t.plan && t.plan.st.some(Boolean) ? t.plan : null;
       sim.t = simUma(v, t.st, rebaseApt(plan, v), { ulv: t.ulv });
+      sim.t.st = styleFor(sim.t.plan && sim.t.plan.apt, sim.t.st);
       // aptidões base da nova Uma, se a build ainda não tinha status
       if (!plan) sim.t.plan = newPlan(sim.t);
       redo();

@@ -192,6 +192,7 @@ function bindUmab(root, t, rerender) {
         ulv: x && x.ulv,
       });
       if (!plan) nx.plan = newPlan(nx);
+      nx.st = styleFor(nx.plan && nx.plan.apt, nx.st);
       done(nx);
     });
     picker.anyPvp = true;

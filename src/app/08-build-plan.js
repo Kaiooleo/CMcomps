@@ -37,6 +37,19 @@ function rebaseApt(plan, n) {
   if (plan && base && base.some(Boolean)) plan.apt = base.slice();
   return plan;
 }
+/**
+ * Estilo para a Uma nova: o atual, se ela tem aptidão A ou S nele; senão o de maior
+ * aptidão (no empate, o mais perto do atual). Runaway usa a aptidão de Front.
+ */
+function styleFor(apt, cur) {
+  const col = (s) => 6 + Math.max(0, STYLES.indexOf(s) - 1); // apt: Front, Pace, Late, End
+  if (!apt || !apt.slice(6, 10).some(Boolean)) return cur;
+  if (cur && (apt[col(cur)] || 0) >= 7) return cur;
+  const at = Math.max(1, STYLES.indexOf(cur));
+  return STYLES.slice(1)
+    .map((s, i) => [s, apt[6 + i] || 0, Math.abs(i + 1 - at)])
+    .sort((a, b) => b[1] - a[1] || a[2] - b[2])[0][0];
+}
 /* ---------- calculadora de HP (stamina) da build, na pista do PvP ---------- */
 const MOOD_KEY = "cmcomps:mood";
 let hpMood = 0; // índice em L.MOODS (0 = Great)
