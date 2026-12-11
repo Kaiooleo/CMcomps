@@ -2332,7 +2332,12 @@
           : [],
       );
       pickerBlocked = runnerBlocked;
-      openPicker("char", t.n, umaLabel(k), (v) => change(() => (t.n = v)));
+      openPicker("char", t.n, umaLabel(k), (v) =>
+        change(() => {
+          if (v && v !== t.n) rebaseApt(t.plan, v);
+          t.n = v;
+        }),
+      );
       pickerUmas = new Map();
       pickerBlocked = null;
     };
@@ -2949,6 +2954,13 @@
       sk: [],
       fast: false,
     });
+  }
+  /** Trocou a Uma: a build fica (status e skills), mas as aptidões passam a ser as dela. */
+  function rebaseApt(plan, n) {
+    const card = CARD_OF_NAME.get(n);
+    const base = card && (window.CM_BASE_APT || {})[card];
+    if (plan && base && base.some(Boolean)) plan.apt = base.slice();
+    return plan;
   }
   /* ---------- calculadora de HP (stamina) da build, na pista do PvP ---------- */
   const MOOD_KEY = "cmcomps:mood";
@@ -5111,7 +5123,9 @@
       openPicker("char", x && x.n, "Uma B", (v) => {
         if (!v || (x && v === x.n)) return;
         const plan = x && x.plan && x.plan.st.some(Boolean) ? x.plan : null;
-        const nx = simUma(v, (x && x.st) || t.st, plan, { ulv: x && x.ulv });
+        const nx = simUma(v, (x && x.st) || t.st, rebaseApt(plan, v), {
+          ulv: x && x.ulv,
+        });
         if (!plan) nx.plan = newPlan(nx);
         done(nx);
       });
@@ -7592,7 +7606,7 @@
       openPicker("char", t.n, "Uma", (v) => {
         if (!v || v === t.n) return;
         const plan = t.plan && t.plan.st.some(Boolean) ? t.plan : null;
-        sim.t = simUma(v, t.st, plan, { ulv: t.ulv });
+        sim.t = simUma(v, t.st, rebaseApt(plan, v), { ulv: t.ulv });
         // aptidões base da nova Uma, se a build ainda não tinha status
         if (!plan) sim.t.plan = newPlan(sim.t);
         redo();

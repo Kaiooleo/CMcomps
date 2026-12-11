@@ -106,7 +106,12 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
         : [],
     );
     pickerBlocked = runnerBlocked;
-    openPicker("char", t.n, umaLabel(k), (v) => change(() => (t.n = v)));
+    openPicker("char", t.n, umaLabel(k), (v) =>
+      change(() => {
+        if (v && v !== t.n) rebaseApt(t.plan, v);
+        t.n = v;
+      }),
+    );
     pickerUmas = new Map();
     pickerBlocked = null;
   };

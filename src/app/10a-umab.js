@@ -188,7 +188,9 @@ function bindUmab(root, t, rerender) {
     openPicker("char", x && x.n, "Uma B", (v) => {
       if (!v || (x && v === x.n)) return;
       const plan = x && x.plan && x.plan.st.some(Boolean) ? x.plan : null;
-      const nx = simUma(v, (x && x.st) || t.st, plan, { ulv: x && x.ulv });
+      const nx = simUma(v, (x && x.st) || t.st, rebaseApt(plan, v), {
+        ulv: x && x.ulv,
+      });
       if (!plan) nx.plan = newPlan(nx);
       done(nx);
     });

@@ -30,6 +30,13 @@ function newPlan(t) {
     fast: false,
   });
 }
+/** Trocou a Uma: a build fica (status e skills), mas as aptidões passam a ser as dela. */
+function rebaseApt(plan, n) {
+  const card = CARD_OF_NAME.get(n);
+  const base = card && (window.CM_BASE_APT || {})[card];
+  if (plan && base && base.some(Boolean)) plan.apt = base.slice();
+  return plan;
+}
 /* ---------- calculadora de HP (stamina) da build, na pista do PvP ---------- */
 const MOOD_KEY = "cmcomps:mood";
 let hpMood = 0; // índice em L.MOODS (0 = Great)
