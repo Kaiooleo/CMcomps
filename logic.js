@@ -1444,7 +1444,7 @@
       Array.isArray(a) ? a.map((f) => f && f.factor_id) : [];
     return normalizeVet({
       src: "json",
-      ext: `${x.trained_chara_id}@${x.create_time || ""}`,
+      ext: vetExt(x),
       card: x.card_id,
       n: nameOf(x.card_id),
       st: [x.speed, x.stamina, x.power, x.guts, x.wiz],
@@ -1474,8 +1474,16 @@
    * Junta veterans importadas às já salvas: a mesma veteran do jogo (ext) é atualizada,
    * mantendo apelido e nota; as novas entram. Devolve { vets, added, updated }.
    */
-  function mergeVets(saved, incoming, newId) {
-    const out = saved.slice();
+  /**
+   * Só as veterans do próprio jogador: o JSON do jogo também traz a Uma emprestada de outro
+   * jogador usada como pai num treino (use_type 1, com owner_trained_chara_id).
+   */
+  const isOwnVet = (x) => !x.use_type;
+  const vetExt = (x) => `${x.trained_chara_id}@${x.create_time || ""}`;
+
+  function mergeVets(saved, incoming, newId, drop = new Set()) {
+    // as que não são do jogador (importadas antes desta correção) saem
+    const out = saved.filter((v) => !drop.has(v.ext));
     const byExt = new Map(out.map((v, i) => [v.ext, i]).filter(([e]) => e));
     let added = 0,
       updated = 0;
@@ -1736,6 +1744,8 @@
     factorKind,
     vetFromGame,
     mergeVets,
+    isOwnVet,
+    vetExt,
     parseVets,
   };
 });

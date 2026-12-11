@@ -1163,10 +1163,11 @@
             : null;
         if (!list || !list.length || !("trained_chara_id" in list[0]))
           throw new Error("This file is not a veterans JSON.");
-        const incoming = list.map((x) =>
-          L.vetFromGame(x, (c) => CARD_NAME[c] || null),
-        );
-        const r = L.mergeVets(VETS, incoming, newVetId);
+        const incoming = list
+          .filter(L.isOwnVet)
+          .map((x) => L.vetFromGame(x, (c) => CARD_NAME[c] || null));
+        const drop = new Set(list.filter((x) => !L.isOwnVet(x)).map(L.vetExt));
+        const r = L.mergeVets(VETS, incoming, newVetId, drop);
         VETS = r.vets;
         saveVets();
         status(`Imported: ${r.added} new, ${r.updated} updated`);

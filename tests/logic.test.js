@@ -701,6 +701,28 @@ test("veterans: importa do JSON do jogo, normaliza e junta sem duplicar", () => 
   assert.equal(again.vets[0].id, "v1");
 });
 
+test("veterans: a Uma emprestada de outro jogador (use_type 1) não entra e sai se já tinha entrado", () => {
+  const own = { trained_chara_id: 1, create_time: "a", use_type: 0 };
+  const rent = {
+    trained_chara_id: 8750,
+    owner_trained_chara_id: 2039,
+    create_time: "b",
+    use_type: 1,
+  };
+  assert.equal(L.isOwnVet(own), true);
+  assert.equal(L.isOwnVet({ trained_chara_id: 2 }), true);
+  assert.equal(L.isOwnVet(rent), false);
+  const saved = [
+    { id: "v1", ext: L.vetExt(rent) },
+    { id: "v2", ext: L.vetExt(own) },
+  ];
+  const r = L.mergeVets(saved, [], () => "x", new Set([L.vetExt(rent)]));
+  assert.deepEqual(
+    r.vets.map((v) => v.id),
+    ["v2"],
+  );
+});
+
 test("affinity: bônus de G1 em comum (3 por G1, pelo grupo da corrida)", () => {
   // 10 e 31 são G1; 158 é outra sela da mesma G1 que 31 (mesmo grupo 43); 42 não é G1
   const g1 = new Map([
