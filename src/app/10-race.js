@@ -1193,7 +1193,8 @@ function debuffBarHtml(r, gains = {}) {
    douradas que servem para o estilo, a distância e o piso) e ordena pelo ganho. */
 const finderOn = new Set(); // builds em que a busca foi pedida
 let finderSort = "len"; // len (corpos) ou sp (corpos por 100 SP)
-let finderInh = false; // true: só as únicas herdadas (dos pais)
+let finderInh = false; // true: mostra só as únicas herdadas (dos pais)
+let finderSrv = "g"; // "g": só as que já existem no Global; "": também as do JP
 let finderAll = false;
 const FINDER_RUNS = 300;
 // rodada rápida: quem não chega a FINDER_KEEP corpos em nenhuma corrida para aí
@@ -1209,10 +1210,8 @@ function finderCandidates(t, b) {
     const owner = inhCard(id);
     if (owner && owner === myCard) return false;
     const x = SKILLS[id];
-    // herdadas (únicas de outras Umas, 9xxxxx) só no filtro "Inherited"
-    const inh = id >= 900000;
-    if (!x || x[1] < 1 || x[1] > 2 || inh !== finderInh || have.has(id))
-      return false;
+    // herdadas (únicas de outras Umas, 9xxxxx) entram no mesmo cálculo; o filtro só escolhe o que mostra
+    if (!x || x[1] < 1 || x[1] > 2 || have.has(id)) return false;
     if (!skillOk(id) || L.skillBlocker(id, sk, SKILLS)) return false;
     // só as que o motor conhece
     const eng = window.CMRace && window.CMRace.skill(String(id));
@@ -1450,6 +1449,15 @@ function finderHtml(t, b, inp, redraw) {
     const c = finderCost(b, id);
     return c ? (v / c) * 100 : 0;
   };
+  // o que mostrar: herdadas ou não; Global/JP (a skill que o Global ainda não tem usa os dados do JP)
+  const seen = (id) => {
+    if (id >= 900000 !== finderInh) return false;
+    if (!finderSrv) return true;
+    const e = window.CMRace && window.CMRace.skill(String(id));
+    return !(e && e.jp);
+  };
+  for (let i = res.length - 1; i >= 0; i--)
+    if (!seen(res[i][0])) res.splice(i, 1);
   res.sort((a, b) =>
     finderSort === "sp" ? per(b[0], b[1]) - per(a[0], a[1]) : b[1] - a[1],
   );
@@ -1462,7 +1470,7 @@ function finderHtml(t, b, inp, redraw) {
     .join("");
   const done = cands.length - pending;
   return `<div class="${foldCls(open)} rfold">${foldHead("race-finder", "Skills to buy", pending ? `testing ${done}/${cands.length}…` : `${cands.length} skills tested`, open)}<div class="foldb">
-    <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<label>Show <select data-finh><option value="">Skills</option><option value="1" ${finderInh ? "selected" : ""}>Inherited uniques</option></select></label><label>Sort <select data-fsort><option value="len" ${finderSort === "len" ? "selected" : ""}>Lengths</option><option value="sp" ${finderSort === "sp" ? "selected" : ""}>Lengths per 100 SP</option></select></label><small class="muted">${FINDER_RUNS} races each · ${finderInh ? "uniques from parents that fit" : "white and gold skills that fit"} this style, distance and surface</small></div>
+    <div class="rfind-head">${pending ? `<div class="rfprog"><span style="width:${(done / Math.max(1, cands.length)) * 100}%"></span></div>` : ""}<label>Show <select data-finh><option value="">Skills</option><option value="1" ${finderInh ? "selected" : ""}>Inherited uniques</option></select></label><label>Server <select data-fsrv><option value="g">Global</option><option value="" ${finderSrv ? "" : "selected"}>All (JP)</option></select></label><label>Sort <select data-fsort><option value="len" ${finderSort === "len" ? "selected" : ""}>Lengths</option><option value="sp" ${finderSort === "sp" ? "selected" : ""}>Lengths per 100 SP</option></select></label><small class="muted">${FINDER_RUNS} races each · ${finderInh ? "uniques from parents that fit" : "white and gold skills that fit"} this style, distance and surface</small></div>
     ${rows ? `<table class="rsktab rfind"><thead><tr><th>Skill</th><th>SP</th><th>Lengths</th><th class="nw">/100 SP</th>${canAdd ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` : ""}
     ${res.length > 25 ? `<button type="button" class="btn sm" data-fall>${finderAll ? "Show top 25" : `Show all ${res.length}`}</button>` : ""}
   </div></div>`;
