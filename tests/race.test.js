@@ -360,3 +360,26 @@ test("peso do Finder (base Hakuraku): só para skills que dependem das outras Um
   assert.strictEqual(f["910151"], f["110151"]);
   assert.strictEqual(f["200331"], undefined);
 });
+
+test("peso de colocação no Finder: Barcarole (1º–4º na reta final) por estilo", () => {
+  const E = R;
+  const o = (style) => ({
+    courseId: 10606,
+    style,
+    st: [1200, 1400, 1200, 1000, 1100],
+    ground: 1,
+    weather: 1,
+    season: 1,
+    mood: 2,
+    distApt: "S",
+    surfApt: "A",
+    styleApt: "A",
+    skills: [],
+    debuffs: [],
+  });
+  assert.equal(E.positionWeight(o("Front Runner"), "110151"), 1);
+  assert.equal(E.positionWeight(o("Pace Chaser"), "110151"), 1);
+  assert.equal(E.positionWeight(o("Late Surger"), "110151"), 0.75);
+  assert.equal(E.positionWeight(o("End Closer"), "110151"), 0.4);
+  assert.equal(E.positionWeight(o("End Closer"), "200331"), null);
+});

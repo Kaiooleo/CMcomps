@@ -776,7 +776,10 @@ export function skillGainVs(o: SimInput, id: string, base: [number, number][]) {
   if (!g) return null;
   // Finder: skills que dependem das outras Umas pesam pelo quanto ativam de verdade numa sala
   // (base Hakuraku); sem essa base, as de rival rushed usam a estimativa
-  const w = situationalWeight(id, o.style);
+  const pw = positionWeight(o, id);
+  const sw = situationalWeight(id, o.style);
+  // colocação pela tabela de posições; Hakuraku só quando a skill também depende de outra coisa
+  const w = pw == null ? sw : sw != null && OTHER_SIT.test(condsOf(id)) ? Math.min(pw, sw) : pw;
   if (w != null) return { mean: g.mean * w, median: g.median * w, min: g.min * w, max: g.max * w };
   const c = rivalChance(o, id);
   return c == null ? g : { mean: g.mean * c, median: g.median * c, min: g.min * c, max: g.max * c, chance: c };
@@ -792,6 +795,117 @@ export function situationalWeight(id: string, style: string): number | null {
   const w = t && t[style === 'Runaway' ? 'Runaway' : style];
   return w == null ? null : w;
 }
+
+/**
+ * Colocação típica de cada estilo (num CM de 9) no início/meio, no fim e na reta final,
+ * por distância. Tabela combinada com o usuário (guias de CM do JP como base).
+ */
+type Rng = [number, number];
+const POS: Record<string, { early: Rng; end: Record<string, [Rng, Rng]> }> = {
+  Runaway: { early: [1, 2], end: { s: [[1, 2], [1, 2]], m: [[1, 2], [1, 2]], d: [[1, 2], [1, 2]], l: [[1, 2], [1, 2]] } },
+  'Front Runner': { early: [1, 2], end: { s: [[1, 2], [1, 2]], m: [[1, 2], [1, 2]], d: [[1, 2], [1, 2]], l: [[1, 2], [1, 2]] } },
+  'Pace Chaser': { early: [2, 5], end: { s: [[1, 4], [1, 4]], m: [[1, 4], [1, 4]], d: [[1, 4], [1, 4]], l: [[1, 4], [1, 4]] } },
+  'Late Surger': { early: [5, 7], end: { s: [[5, 7], [4, 7]], m: [[3, 6], [3, 6]], d: [[3, 6], [3, 6]], l: [[3, 6], [2, 6]] } },
+  'End Closer': { early: [7, 9], end: { s: [[6, 9], [5, 9]], m: [[4, 8], [4, 8]], d: [[4, 8], [4, 8]], l: [[3, 7], [3, 7]] } },
+};
+const N_UMAS = 9;
+const OTHER_SIT = /overtake|blocked|near_count|near_lane|bashin_diff|change_order|surrounded|temptation|compete_fight|is_behind_in|visiblehorse|distance_diff/;
+const condsOf = (id: string) => ((SKILL_DATA[id] || { alternatives: [] }).alternatives as any[]).map((a) => a.precondition + '&' + a.condition).join('@');
+
+/** Posições que a parte da condição pede (null se não fala de colocação). */
+function orderRange(terms: string[]): Rng | null {
+  let lo = 1, hi = N_UMAS, any = false;
+  const at = (r: number) => Math.round((r * N_UMAS) / 100);
+  for (const t of terms) {
+    let m = t.match(/^order(<=|>=|==|<|>)(\d+)$/);
+    if (m) {
+      const v = +m[2]; any = true;
+      if (m[1] === '<=' ) hi = Math.min(hi, v); else if (m[1] === '<') hi = Math.min(hi, v - 1);
+      else if (m[1] === '>=') lo = Math.max(lo, v); else if (m[1] === '>') lo = Math.max(lo, v + 1);
+      else { lo = Math.max(lo, v); hi = Math.min(hi, v); }
+      continue;
+    }
+    m = t.match(/^order_rate(<=|>=|<|>)(\d+)$/);
+    if (m) {
+      const v = at(+m[2]); any = true;
+      if (m[1][0] === '<') hi = Math.min(hi, v); else lo = Math.max(lo, v + (m[1] === '>' ? 1 : 0));
+      continue;
+    }
+    m = t.match(/^order_rate_(in|out)(\d+)_continue==1$/);
+    if (m) {
+      const v = at(+m[2]); any = true;
+      if (m[1] === 'in') hi = Math.min(hi, v); else lo = Math.max(lo, v + 1);
+    }
+  }
+  return any ? [lo, hi] : null;
+}
+
+/** Fase em que a parte da condição se passa: 0 início/meio, 1 fim, 2 reta final. */
+function phaseOf(terms: string[]): number {
+  const j = terms.join('&');
+  if (/last_straight|is_lastspurt|phase(_random)?==3|phase>=3/.test(j)) return 2;
+  const rd = j.match(/remain_distance<=?(\d+)/);
+  if (rd && +rd[1] <= 500) return 2;
+  if (/phase(_random|_laterhalf_random|_firsthalf_random|_firstquarter_random)?(==|>=)2|is_finalcorner|final_corner|remain_distance/.test(j)) return 1;
+  const dr = j.match(/distance_rate>=?(\d+)/);
+  if (dr && +dr[1] >= 67) return 1;
+  return 0;
+}
+
+const distKey = (d: number) => (d <= 1400 ? 's' : d <= 1800 ? 'm' : d <= 2400 ? 'd' : 'l');
+const spurtCache = new Map<string, number>();
+function fullSpurtOf(o: SimInput): number {
+  const k = [o.courseId, o.style, o.ground, o.weather, o.season, o.st.join(','), o.distApt, o.surfApt, o.styleApt, o.skills.join(',')].join('|');
+  if (!spurtCache.has(k)) {
+    let f = 1;
+    try {
+      f = simulate({ ...o, fixedAt: undefined, onlyAlt: undefined, samples: 100 }).fullSpurt;
+    } catch {
+      f = 1;
+    }
+    spurtCache.set(k, f);
+  }
+  return spurtCache.get(k)!;
+}
+
+/**
+ * Finder: peso de uma skill que pede colocação (order/order_rate) para o estilo: a fração das
+ * posições típicas do estilo (tabela POS, deslocada 1 posição a favor da skill) que a skill aceita.
+ * No fim da corrida, cada 25% de corridas sem spurt completo empurra a faixa 1 posição para trás
+ * (no máximo 2). Mínimo 0,1. null se a skill não pede colocação.
+ */
+export function positionWeight(o: SimInput, id: string): number | null {
+  const def = SKILL_DATA[id];
+  const tab = POS[o.style];
+  if (!def || !tab) return null;
+  const branches: string[][] = [];
+  for (const a of def.alternatives as any[]) {
+    const pre = a.precondition ? a.precondition.split('@') : [''];
+    for (const p of pre) for (const c of String(a.condition || '').split('@')) branches.push([...p.split('&'), ...c.split('&')].filter(Boolean));
+  }
+  const d = distKey(CourseHelpers.getCourse(o.courseId).distance);
+  let best: number | null = null;
+  let back: number | null = null;
+  for (const b of branches) {
+    const need = orderRange(b);
+    if (!need) continue;
+    const ph = phaseOf(b);
+    let [lo, hi] = ph === 0 ? tab.early : tab.end[d][ph - 1];
+    if (ph > 0) {
+      if (back == null) back = Math.min(2, Math.floor((1 - fullSpurtOf(o)) / 0.25 + 1e-9));
+      lo = Math.min(N_UMAS, lo + back);
+      hi = Math.min(N_UMAS, hi + back);
+    }
+    // otimismo: 1 posição para o lado que a skill pede
+    const step = (need[0] + need[1]) / 2 < (lo + hi) / 2 ? -1 : (need[0] + need[1]) / 2 > (lo + hi) / 2 ? 1 : 0;
+    if (lo + step >= 1 && hi + step <= N_UMAS) { lo += step; hi += step; }
+    const ov = Math.max(0, Math.min(hi, need[1]) - Math.max(lo, need[0]) + 1);
+    const w = Math.max(0.1, Math.round((ov / (hi - lo + 1)) * 100) / 100);
+    best = best == null ? w : Math.max(best, w);
+  }
+  return best;
+}
+
 const RIVAL_WIT = 1200;
 const rivalCache = new Map<string, number | null>();
 export function rivalChance(o: SimInput, id: string): number | null {
