@@ -27,6 +27,7 @@ const pickerState = {
   type: new Set(),
   mode: "chars", // "chars" ou "vets" (lista de veterans)
   sameOnly: false,
+  srv: "g", // Simulator livre: "g" só as do Global; "" todas (JP)
 };
 
 function openPicker(
@@ -133,6 +134,45 @@ function byAffinityGrouped(a, b) {
   );
 }
 
+/**
+ * Simulator livre: todas as Umas, com o filtro Global (as que já saíram no Global) ou
+ * All (JP). Chamar logo depois de openPicker.
+ */
+function pickerAllUmas() {
+  picker.anyPvp = true;
+  picker.srv = true;
+  const fil = $("#pk-fil");
+  fil.hidden = false;
+  fil.insertAdjacentHTML(
+    "afterbegin",
+    `<span class="pksrv">${[
+      ["g", "Global"],
+      ["", "All (JP)"],
+    ]
+      .map(
+        ([v, l]) =>
+          `<button type="button" class="tog" data-srv="${v}" aria-pressed="${pickerState.srv === v}">${l}</button>`,
+      )
+      .join("")}</span>`,
+  );
+  fil.querySelectorAll("[data-srv]").forEach((b) =>
+    b.addEventListener("click", () => {
+      pickerState.srv = b.dataset.srv;
+      fil
+        .querySelectorAll("[data-srv]")
+        .forEach((x) => x.setAttribute("aria-pressed", x === b));
+      renderPicker();
+    }),
+  );
+  renderPicker();
+}
+/** Já saiu no Global (data oficial ou estimada até hoje). */
+const outInGlobal = (item) => {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return !!item.re && item.re <= today;
+};
+
 function renderPicker() {
   const q = pickerState.q.toLowerCase();
   const list = $("#pk-list");
@@ -146,6 +186,7 @@ function renderPicker() {
             .filter(
               (c) =>
                 inPvp(c) &&
+                (!picker.srv || !pickerState.srv || outInGlobal(c)) &&
                 !(picker.blocked && picker.blocked.has(L.baseName(c.n))) &&
                 (!q || c.n.toLowerCase().includes(q)),
             )

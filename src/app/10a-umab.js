@@ -181,9 +181,10 @@ function bindUmab(root, t, rerender) {
     if (el.dataset.ub === "clear") return done(null);
     if (el.dataset.ub !== "uma") return;
     const x = umaB(t);
-    // todas as Umas, sem filtro de PvP
+    // Simulator livre: todas as Umas (Global ou JP); nos PvPs, as lançadas até ele
+    const free = !!(pickerPvp && pickerPvp.sim);
     const keep = pickerPvp;
-    pickerPvp = null;
+    if (free) pickerPvp = null;
     pickerUmas = new Map();
     openPicker("char", x && x.n, "Uma B", (v) => {
       if (!v || (x && v === x.n)) return;
@@ -195,7 +196,7 @@ function bindUmab(root, t, rerender) {
       nx.st = styleFor(nx.plan && nx.plan.apt, nx.st);
       done(nx);
     });
-    picker.anyPvp = true;
+    if (free) pickerAllUmas();
     pickerPvp = keep;
   });
   const x = umaB(t);

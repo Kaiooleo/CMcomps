@@ -5134,9 +5134,10 @@
       if (el.dataset.ub === "clear") return done(null);
       if (el.dataset.ub !== "uma") return;
       const x = umaB(t);
-      // todas as Umas, sem filtro de PvP
+      // Simulator livre: todas as Umas (Global ou JP); nos PvPs, as lançadas até ele
+      const free = !!(pickerPvp && pickerPvp.sim);
       const keep = pickerPvp;
-      pickerPvp = null;
+      if (free) pickerPvp = null;
       pickerUmas = new Map();
       openPicker("char", x && x.n, "Uma B", (v) => {
         if (!v || (x && v === x.n)) return;
@@ -5148,7 +5149,7 @@
         nx.st = styleFor(nx.plan && nx.plan.apt, nx.st);
         done(nx);
       });
-      picker.anyPvp = true;
+      if (free) pickerAllUmas();
       pickerPvp = keep;
     });
     const x = umaB(t);
@@ -5985,6 +5986,7 @@
     type: new Set(),
     mode: "chars", // "chars" ou "vets" (lista de veterans)
     sameOnly: false,
+    srv: "g", // Simulator livre: "g" só as do Global; "" todas (JP)
   };
 
   function openPicker(
@@ -6091,6 +6093,45 @@
     );
   }
 
+  /**
+   * Simulator livre: todas as Umas, com o filtro Global (as que já saíram no Global) ou
+   * All (JP). Chamar logo depois de openPicker.
+   */
+  function pickerAllUmas() {
+    picker.anyPvp = true;
+    picker.srv = true;
+    const fil = $("#pk-fil");
+    fil.hidden = false;
+    fil.insertAdjacentHTML(
+      "afterbegin",
+      `<span class="pksrv">${[
+        ["g", "Global"],
+        ["", "All (JP)"],
+      ]
+        .map(
+          ([v, l]) =>
+            `<button type="button" class="tog" data-srv="${v}" aria-pressed="${pickerState.srv === v}">${l}</button>`,
+        )
+        .join("")}</span>`,
+    );
+    fil.querySelectorAll("[data-srv]").forEach((b) =>
+      b.addEventListener("click", () => {
+        pickerState.srv = b.dataset.srv;
+        fil
+          .querySelectorAll("[data-srv]")
+          .forEach((x) => x.setAttribute("aria-pressed", x === b));
+        renderPicker();
+      }),
+    );
+    renderPicker();
+  }
+  /** Já saiu no Global (data oficial ou estimada até hoje). */
+  const outInGlobal = (item) => {
+    const d = new Date();
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return !!item.re && item.re <= today;
+  };
+
   function renderPicker() {
     const q = pickerState.q.toLowerCase();
     const list = $("#pk-list");
@@ -6104,6 +6145,7 @@
               .filter(
                 (c) =>
                   inPvp(c) &&
+                  (!picker.srv || !pickerState.srv || outInGlobal(c)) &&
                   !(picker.blocked && picker.blocked.has(L.baseName(c.n))) &&
                   (!q || c.n.toLowerCase().includes(q)),
               )
@@ -7631,6 +7673,7 @@
         if (!plan) sim.t.plan = newPlan(sim.t);
         redo();
       });
+      pickerAllUmas();
       pickerPvp = keep;
     });
     if (t.n && t.plan && umaSide !== "b") bindPlan(root, t, saveSim);

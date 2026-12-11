@@ -6949,3 +6949,10 @@ select.rwit.off {
   line-height: 1;
   padding: 0 4px;
 }
+
+/* seletor de Uma do Simulator livre: Global / All (JP) */
+.pksrv {
+  display: inline-flex;
+  gap: 4px;
+  margin-right: 8px;
+}

@@ -394,6 +394,7 @@ function viewSim() {
       if (!plan) sim.t.plan = newPlan(sim.t);
       redo();
     });
+    pickerAllUmas();
     pickerPvp = keep;
   });
   if (t.n && t.plan && umaSide !== "b") bindPlan(root, t, saveSim);
