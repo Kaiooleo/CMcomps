@@ -3,7 +3,7 @@
 // (SimData, times reais dos jogadores em cada CM), comparada com a do nosso simulador na mesma pista.
 // Para cada CM: (ativação no Hakuraku ÷ a de uma skill que sempre pode ativar, para tirar a Wit)
 // ÷ ativação no nosso simulador (sem Wit). O peso é a mediana disso entre os CMs: o meta de um CM
-// sozinho não decide.
+// sozinho não decide. Por fim, relativo ao estilo em que a skill é mais comum (esse fica com 1).
 // Uso: node tools/update-situational.js [--raw arquivo.json] [--save-raw arquivo.json]
 // Sem --raw, baixa do Hakuraku. Precisa do raceengine.js já gerado. Usado pela atualização automática.
 const fs = require("fs");
@@ -162,8 +162,14 @@ function compute(raw, R, catalog, courses, skillData) {
   for (const [g, byStyle] of Object.entries(ratios)) {
     const out = {};
     for (const [style, list] of Object.entries(byStyle))
-      if (list.length) out[style] = Math.round(median(list) * 100) / 100;
+      if (list.length) out[style] = median(list);
     if (!Object.keys(out).length) continue;
+    // relativo ao estilo em que a skill é mais comum: esse fica com 1 (sem desconto) e só perde
+    // valor o estilo em que ativar é incomum. A referência é pelo menos 0,8, para que uma skill rara
+    // em qualquer estilo (ou de um estilo só) ainda tenha desconto
+    const ref = Math.max(0.8, ...Object.values(out));
+    for (const st of Object.keys(out))
+      out[st] = Math.min(1, Math.round((out[st] / ref) * 100) / 100);
     for (const id of members[g] || [g]) factor[id] = out;
   }
   return factor;
