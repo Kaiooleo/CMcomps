@@ -298,7 +298,10 @@ test("rival rushed: ativa no Simulator, chance estimada no Finder", () => {
     "100502111",
     R.baseRuns(o, 40),
   );
-  assert.strictEqual(g.chance, c);
+  // com a base do Hakuraku para a skill, vale o peso dela; sem, a estimativa
+  if (R.situationalWeight("100502111", o.style) == null)
+    assert.strictEqual(g.chance, c);
+  else assert.strictEqual(g.chance, undefined);
 });
 
 test("skills fora do motor não derrubam a corrida", () => {
