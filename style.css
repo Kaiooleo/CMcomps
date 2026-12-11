@@ -2474,6 +2474,37 @@ header .mebtn {
 header .back {
   color: var(--hfg);
 }
+/* aviso (importação, backup, erro ao salvar): aparece embaixo e some sozinho */
+#status {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  pointer-events: none;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+#status.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#status.err {
+  border-color: var(--loh);
+}
 
 /* página da CM: o gráfico da pista logo depois do calendário; o mapa do GameTora pequeno, ao lado
    dos dados da pista */

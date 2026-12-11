@@ -164,10 +164,21 @@ const courseLine = (c) =>
     .filter(Boolean)
     .map(esc)
     .join(" · ");
+// aviso que aparece embaixo e some sozinho; salvar no navegador é automático e não avisa
+// (só se der erro)
+let statusTimer = null;
 const status = (text, isError = false) => {
+  if (!isError && /^(Saving…|Saved in this browser)$/.test(text)) return;
   const s = $("#status");
+  clearTimeout(statusTimer);
   s.textContent = text;
   s.classList.toggle("err", isError);
+  s.classList.toggle("show", !!text);
+  if (text)
+    statusTimer = setTimeout(
+      () => s.classList.remove("show"),
+      isError ? 8000 : 3500,
+    );
 };
 
 /* ---------- Current PvP (definido em data.js) ---------- */

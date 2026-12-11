@@ -137,9 +137,10 @@ test("preencher um PvP salva no navegador e continua lá depois de recarregar", 
   await page.fill('.runner [name="w"]', "30");
   assert.equal(await page.textContent(".runner .wrp"), "75%");
   await page.waitForFunction(
-    () =>
-      document.querySelector("#status").textContent === "Saved in this browser",
+    // salvar não mostra aviso: espera a gravação no navegador
+    () => !!localStorage.getItem("cmcomps:lastedit"),
   );
+  await page.waitForTimeout(900); // grava 0,5 s depois da última mudança
 
   await page.reload();
   await page.waitForSelector(".runner.big");
@@ -181,9 +182,10 @@ test("baixar backup e carregar em outro navegador traz os mesmos dados", async (
   await a.page.click('.pvptabs [data-tab="team"]');
   await a.page.click('[data-pl="2nd"]');
   await a.page.waitForFunction(
-    () =>
-      document.querySelector("#status").textContent === "Saved in this browser",
+    // salvar não mostra aviso: espera a gravação no navegador
+    () => !!localStorage.getItem("cmcomps:lastedit"),
   );
+  await a.page.waitForTimeout(900); // grava 0,5 s depois da última mudança
   // navegador sem "salvar no mesmo arquivo" (celular, Firefox): baixa com o nome da pessoa
   await a.page.evaluate(() => (window.showSaveFilePicker = undefined));
   // nome: digita uma vez e o campo some; "Change" abre o campo de novo
