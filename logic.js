@@ -1513,13 +1513,23 @@
     return list.map(normalizeVet).filter((v) => v.id);
   }
 
-  function makeBackup(data, now = new Date(), vets = []) {
+  function makeBackup(data, now = new Date(), vets = [], umab = {}) {
     return {
       app: "cmcomps",
       ...serialize(data),
       vets,
+      umab,
       saved: now.toISOString(),
     };
+  }
+  /** Umas B (comparação do Simulator) de um arquivo de backup; null em backups antigos. */
+  function backupUmab(text) {
+    try {
+      const u = JSON.parse(text).umab;
+      return u && typeof u === "object" && !Array.isArray(u) ? u : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /** Lê o conteúdo de um arquivo de backup. Lança erro se não for um backup do CM Comps. */
@@ -1744,6 +1754,7 @@
     factorKind,
     vetFromGame,
     mergeVets,
+    backupUmab,
     isOwnVet,
     vetExt,
     parseVets,

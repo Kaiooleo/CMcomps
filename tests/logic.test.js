@@ -926,3 +926,13 @@ test("Fases do CM batem com o calendário oficial (CM22 e CM23)", () => {
   assert.equal(L.phaseNow(cm23, new Date("2026-12-24T22:00:00Z")), null);
   assert.equal(L.phaseNow(cm23, new Date("2026-12-14T21:59:00Z")), null);
 });
+
+test("backup leva as Umas B (e lê backups antigos, sem elas)", () => {
+  const u = { sim: { a: null, n: "Special Week", st: "Late Surger" } };
+  const b = L.makeBackup({}, new Date(0), [], u);
+  assert.deepEqual(L.backupUmab(JSON.stringify(b)), u);
+  assert.equal(
+    L.backupUmab(JSON.stringify({ app: "cmcomps", data: {} })),
+    null,
+  );
+});

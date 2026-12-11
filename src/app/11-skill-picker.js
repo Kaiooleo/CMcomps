@@ -443,7 +443,7 @@ function planHtml(t) {
   ).join("");
   const gold = p.sk.filter(([id]) => skillRarity(id) === 2).length;
   return `<div class="rvet rplan">
-    <div class="label rvhead"><span>Plan ${ratingHtml(t, p)}</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
+    <div class="label rvhead"><span>Plan ${ratingHtml(t, p)}</span>${t.isB ? "" : '<span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span>'}</div>
     <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}</small><span class="pin"><b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></span></label>`).join("")}</div>
     <div class="papts">${apts}</div>
     <div class="label">Skills</div>
@@ -539,16 +539,17 @@ function ratingHtml(t, b) {
   );
 }
 /** Liga os campos da build planejada (redesenha só o bloco dela). */
-function bindPlan(card, t, persist) {
+/** owner: a Uma da aba Simulator (a Uma A, quando o editor é o da Uma B) */
+function bindPlan(card, t, persist, owner = t) {
   const box = card.querySelector(".rplan");
   if (!box) return;
   const p = t.plan;
   box.addEventListener("skinfo", () => redraw(), { once: true });
   const redraw = () => {
     persist();
-    refreshHp(card, t);
+    refreshHp(card, owner);
     box.outerHTML = planHtml(t);
-    bindPlan(card, t, persist);
+    bindPlan(card, t, persist, owner);
   };
   box.querySelectorAll("[data-st]").forEach((inp) =>
     inp.addEventListener("input", () => {
@@ -558,7 +559,7 @@ function bindPlan(card, t, persist) {
       const rk = box.querySelector(`[data-rk="${i}"]`);
       rk.innerHTML = rankHtml(p.st[i]);
       box.querySelector(".prate").outerHTML = ratingHtml(t, p);
-      refreshHp(card, t);
+      refreshHp(card, owner);
       persist();
     }),
   );
@@ -566,7 +567,7 @@ function bindPlan(card, t, persist) {
     sel.addEventListener("change", () => {
       p.apt[+sel.dataset.apt] = +sel.value;
       box.querySelector(".prate").outerHTML = ratingHtml(t, p);
-      refreshHp(card, t);
+      refreshHp(card, owner);
       persist();
     }),
   );
@@ -777,7 +778,7 @@ function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
               `<button type="button" role="tab" data-ctab="${id}" aria-selected="${cardTab === id}">${l}</button>`,
           )
           .join("")}</div>
-  <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${runnerVetHtml(t)}</div>
+  <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${t.n && umabCtx(t) ? umaSideHtml(t) : ""}${t.n && umabCtx(t) && umaSide === "b" ? umabHtml(t) : runnerVetHtml(t)}</div>
   <div class="ctab pdgrid" data-tab="pardeck" ${cardTab === "pardeck" ? "" : "hidden"}>
     <div><div class="label">Parents</div><div class="tree">
         ${parent(0)}${parent(3)}

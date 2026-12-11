@@ -212,7 +212,7 @@ function download(text) {
 
 $("#bk-down").addEventListener("click", async () => {
   if (saveTimer) flush();
-  const backup = L.makeBackup(DATA, new Date(), VETS);
+  const backup = L.makeBackup(DATA, new Date(), VETS, umabStore);
   if (getName()) backup.name = getName();
   const text = JSON.stringify(backup, null, 1);
   if (window.showSaveFilePicker) {
@@ -237,6 +237,7 @@ $("#bk-file").addEventListener("change", async (e) => {
     const text = await file.text();
     const data = L.parseBackup(text);
     const vets = L.backupVets(text);
+    const umab = L.backupUmab(text);
     const name = JSON.parse(text).name;
     const n = Object.keys(data).length;
     const hasData = Object.keys(L.serialize(DATA).data).length > 0;
@@ -251,6 +252,16 @@ $("#bk-file").addEventListener("change", async (e) => {
     if (vets.length || !VETS.length) {
       VETS = vets;
       saveVets();
+    }
+    // Umas B do backup (os de antes não têm: ficam as deste navegador)
+    if (umab) {
+      umabStore = umab;
+      umabLive.clear();
+      try {
+        localStorage.setItem(UMAB_KEY, JSON.stringify(umabStore));
+      } catch {
+        /* sem localStorage */
+      }
     }
     if (typeof name === "string" && name && !getName()) {
       setName(name);

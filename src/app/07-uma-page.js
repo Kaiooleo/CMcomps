@@ -52,7 +52,11 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
     save();
     if (redraw) rerender();
   };
-  bindPlan(card, t, save);
+  if (umaSide === "b" && umabCtx(t)) bindUmab(card, t, rerender);
+  else {
+    bindPlan(card, t, save);
+    bindUmab(card, t, rerender);
+  }
   bindRaceEvents(card, t, save);
   if (cardTab === "race") refreshHp(card, t);
   const spBox = card.querySelector(".lsparks");
@@ -493,16 +497,8 @@ function bindRaceEvents(card, t, persist) {
       } catch {
         /* sem localStorage */
       }
-    } else if (el.matches("[data-cmp]")) raceCmp = el.value;
-    else if (el.matches("[data-cmpadd]") && el.value)
-      raceCmpMore = [...raceCmpMore, el.value].slice(0, 2);
-    else if (el.matches("[data-rview]")) raceView = el.value;
+    } else if (el.matches("[data-rview]")) raceView = el.value;
     else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
-    else if (el.matches("[data-cst]") && raceCopy)
-      raceCopy.st[+el.dataset.cst] = Math.max(
-        1,
-        Math.min(2000, +el.value || 1),
-      );
     else if (el.matches("[data-ulv]")) {
       uniqueLv = t.ulv = +el.value;
       persist();
@@ -605,12 +601,6 @@ function bindRaceEvents(card, t, persist) {
       }
       return;
     }
-    const cmprm = e.target.closest("[data-cmprm]");
-    if (cmprm) {
-      raceCmpMore = raceCmpMore.filter((v) => v !== cmprm.dataset.cmprm);
-      refreshHp(card, t);
-      return;
-    }
     // skills para comprar: testar, mostrar todas, pôr no plano
     if (e.target.closest("[data-ffind]")) {
       const inp = engineInput(t, buildOfT(t), pickerPvp);
@@ -683,41 +673,6 @@ function bindRaceEvents(card, t, persist) {
         debuffsOf(pickerPvp).filter((x) => x !== +dbrm.dataset.dbrm),
       );
       refreshHp(card, t);
-      return;
-    }
-    if (raceCopy && e.target.closest("[data-crm]")) {
-      const id = +e.target.closest("[data-crm]").dataset.crm;
-      raceCopy.sk = raceCopy.sk.filter(([x]) => x !== id);
-      refreshHp(card, t);
-      return;
-    }
-    if (raceCopy && e.target.closest("[data-creset]")) {
-      raceCopy = null;
-      refreshHp(card, t);
-      return;
-    }
-    if (raceCopy && e.target.closest("[data-cadd]")) {
-      const c = raceCopy;
-      const blockedBy = (id) => L.skillBlocker(id, c.sk, SKILLS);
-      openSkillPicker(t, {
-        add: (id, ev) => {
-          if (blockedBy(id)) return;
-          const had = c.sk.find(([x]) => x === id);
-          if (had) {
-            if (ev) had[3] = 1;
-            return;
-          }
-          const pre = L.skillPrereq(id, SKILLS);
-          c.sk = c.sk.filter(
-            ([x]) => x !== pre && !L.skillBlocker(x, [[id]], SKILLS),
-          );
-          c.sk.push([id, 0, 0, ev ? 1 : 0]);
-        },
-        remove: (id) => (c.sk = c.sk.filter(([x]) => x !== id)),
-        blockedBy,
-        list: () => c.sk,
-        done: () => refreshHp(card, t),
-      });
       return;
     }
     if (e.target.closest("[data-skclose]")) {

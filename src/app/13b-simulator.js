@@ -145,8 +145,6 @@ function openInSim(t, b, cm) {
     { ulv: t.ulv, p: t.p.slice(), d: t.d.slice() },
   );
   saveSim();
-  raceCopy = null;
-  raceCmp = "";
   location.hash = "#sim";
 }
 /** Builds que dá para trazer: veteranas e Umas com build nos PvPs e campeonatos. */
@@ -252,12 +250,17 @@ function viewSim() {
       )
       .join("")}</div>
     <div class="stab" data-stabp="build" ${simTab === "build" ? "" : "hidden"}>
-    <div class="simrow">
+    ${t.n ? umaSideHtml(t) : ""}
+    ${
+      t.n && umaSide === "b"
+        ? umabHtml(t)
+        : `<div class="simrow">
       <button type="button" class="simuma" data-sim="uma">${t.n ? `<span class="av">${charImg(t.n)}</span><b>${esc(t.n)}</b>` : "<b>Choose an Uma</b>"}</button>
       <label>Style <select data-sim="st" class="${stClass(t.st)}">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
       ${vets.length || pvps.length ? `<label>Load a build <select data-sim="load"><option value="">—</option>${group("Veterans", vets)}${group("PvP builds", pvps)}</select></label>` : ""}
     </div>
-    ${t.n && t.plan ? planHtml(t) : ""}
+    ${t.n && t.plan ? planHtml(t) : ""}`
+    }
     </div>
     <div class="stab" data-stabp="race" ${simTab === "race" ? "" : "hidden"}>${
       t.n && cd
@@ -373,8 +376,6 @@ function viewSim() {
             { ulv: x.ulv, p: x.p.slice(), d: x.d.slice() },
           );
       }
-      raceCopy = null;
-      raceCmp = "";
     } else return;
     redo();
   });
@@ -390,11 +391,11 @@ function viewSim() {
       sim.t = simUma(v, t.st, plan, { ulv: t.ulv });
       // aptidões base da nova Uma, se a build ainda não tinha status
       if (!plan) sim.t.plan = newPlan(sim.t);
-      raceCopy = null;
       redo();
     });
     pickerPvp = keep;
   });
-  if (t.n && t.plan) bindPlan(root, t, saveSim);
+  if (t.n && t.plan && umaSide !== "b") bindPlan(root, t, saveSim);
+  if (t.n) bindUmab(root, t, redo);
   if (t.n && cd) bindRaceEvents(root, t, saveSim);
 }

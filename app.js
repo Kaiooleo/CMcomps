@@ -2278,7 +2278,11 @@
       save();
       if (redraw) rerender();
     };
-    bindPlan(card, t, save);
+    if (umaSide === "b" && umabCtx(t)) bindUmab(card, t, rerender);
+    else {
+      bindPlan(card, t, save);
+      bindUmab(card, t, rerender);
+    }
     bindRaceEvents(card, t, save);
     if (cardTab === "race") refreshHp(card, t);
     const spBox = card.querySelector(".lsparks");
@@ -2723,16 +2727,8 @@
         } catch {
           /* sem localStorage */
         }
-      } else if (el.matches("[data-cmp]")) raceCmp = el.value;
-      else if (el.matches("[data-cmpadd]") && el.value)
-        raceCmpMore = [...raceCmpMore, el.value].slice(0, 2);
-      else if (el.matches("[data-rview]")) raceView = el.value;
+      } else if (el.matches("[data-rview]")) raceView = el.value;
       else if (el.matches("[data-rdiff]")) raceDiff = el.checked;
-      else if (el.matches("[data-cst]") && raceCopy)
-        raceCopy.st[+el.dataset.cst] = Math.max(
-          1,
-          Math.min(2000, +el.value || 1),
-        );
       else if (el.matches("[data-ulv]")) {
         uniqueLv = t.ulv = +el.value;
         persist();
@@ -2835,12 +2831,6 @@
         }
         return;
       }
-      const cmprm = e.target.closest("[data-cmprm]");
-      if (cmprm) {
-        raceCmpMore = raceCmpMore.filter((v) => v !== cmprm.dataset.cmprm);
-        refreshHp(card, t);
-        return;
-      }
       // skills para comprar: testar, mostrar todas, pôr no plano
       if (e.target.closest("[data-ffind]")) {
         const inp = engineInput(t, buildOfT(t), pickerPvp);
@@ -2913,41 +2903,6 @@
           debuffsOf(pickerPvp).filter((x) => x !== +dbrm.dataset.dbrm),
         );
         refreshHp(card, t);
-        return;
-      }
-      if (raceCopy && e.target.closest("[data-crm]")) {
-        const id = +e.target.closest("[data-crm]").dataset.crm;
-        raceCopy.sk = raceCopy.sk.filter(([x]) => x !== id);
-        refreshHp(card, t);
-        return;
-      }
-      if (raceCopy && e.target.closest("[data-creset]")) {
-        raceCopy = null;
-        refreshHp(card, t);
-        return;
-      }
-      if (raceCopy && e.target.closest("[data-cadd]")) {
-        const c = raceCopy;
-        const blockedBy = (id) => L.skillBlocker(id, c.sk, SKILLS);
-        openSkillPicker(t, {
-          add: (id, ev) => {
-            if (blockedBy(id)) return;
-            const had = c.sk.find(([x]) => x === id);
-            if (had) {
-              if (ev) had[3] = 1;
-              return;
-            }
-            const pre = L.skillPrereq(id, SKILLS);
-            c.sk = c.sk.filter(
-              ([x]) => x !== pre && !L.skillBlocker(x, [[id]], SKILLS),
-            );
-            c.sk.push([id, 0, 0, ev ? 1 : 0]);
-          },
-          remove: (id) => (c.sk = c.sk.filter(([x]) => x !== id)),
-          blockedBy,
-          list: () => c.sk,
-          done: () => refreshHp(card, t),
-        });
         return;
       }
       if (e.target.closest("[data-skclose]")) {
@@ -3554,9 +3509,6 @@
   /** Terreno da corrida: o do CM/campeonato/Simulator; só no LoH dá para escolher. */
   const groundOf = (cm) =>
     !cm.sim && isLoh(cm.id || "") ? raceGround || cm.gr || "Firm" : cm.gr;
-  let raceCmpMore = []; // outras builds no mesmo gráfico (até 2, além da comparada)
-  let raceCmp = ""; // build com que comparar ("k:2" = Uma 3 do time, "v:id" = veteran, "p:plan", "c:copy")
-  let raceCopy = null; // cópia editável da build ({ t, st, apt, sk }), só nesta sessão
   const buildOfT = (t) => {
     const v = t && t.vet && vetById(t.vet);
     const b = v || (t && t.plan);
@@ -4087,11 +4039,15 @@
   const gainCache = new Map(); // entrada + skill → ganho em corpos
   const gainPending = new Set(); // ganhos na fila
   /** Ganho de cada skill (corpos); calcula aos poucos, uma skill por vez, e redesenha. */
-  function gainsOf(inp, redraw) {
+  function gainsOf(inp, redraw, debuffsOnly = false) {
     const n = Math.max(300, Math.min(500, inp.samples / 2));
     // debuffs: "d:<id>" = quanto aquele custa; "d:*" = todos juntos
     const jobs = [
-      ...inp.skills.map((id) => [id, "skillGain", [inp, id, n]]),
+      ...(debuffsOnly ? [] : inp.skills).map((id) => [
+        id,
+        "skillGain",
+        [inp, id, n],
+      ]),
       ...(inp.debuffs || []).map((id) => [
         "d:" + id,
         "debuffGain",
@@ -4102,7 +4058,8 @@
         : []),
     ];
     const key = JSON.stringify(inp);
-    gainTag = key;
+    // só os debuffs (Uma B): poucos, e sem tirar da fila os ganhos da Uma A
+    if (!debuffsOnly) gainTag = key;
     const out = {};
     const todo = [];
     for (const [id, fn, args] of jobs) {
@@ -4112,7 +4069,7 @@
     }
     for (const [k, fn, args] of todo) {
       gainPending.add(k);
-      raceCall(fn, args, 1, key).then((g) => {
+      raceCall(fn, args, 1, debuffsOnly ? "" : key).then((g) => {
         gainPending.delete(k);
         if (g === undefined) return; // build mudou: descartado
         gainCache.set(k, g);
@@ -4193,136 +4150,22 @@
     const f = L.raceSim(raceInput(t, b, cm));
     const inp = engineInput(t, b, cm);
     const r = inp && engineRun(inp, redraw);
-    // build para comparar
-    const team = pickerPvpId && !sim ? record(pickerPvpId).team : [];
-    const planB = t.vet && t.plan && t.plan.st.some(Boolean) ? t.plan : null;
-    const opts = [
-      ["c:copy", "Edited copy of this build"],
-      ...(debuffsOf(cm).length
-        ? [["x:nodeb", "This build without debuffs"]]
-        : []),
-      ...(planB ? [["p:plan", "Build plan"]] : []),
-      ...(sim
-        ? (() => {
-            // Simulator: qualquer veteran ou build de PvP, cada uma com a sua Uma
-            const { vets, pvps } = simSources();
-            return [
-              ...vets.map(([v, l]) => [v, `Veteran · ${l}`]),
-              ...pvps.map(([v, l]) => [`s${v}`, l]),
-            ];
-          })()
-        : VETS.filter(
-            (v) =>
-              L.baseName(vetTitle(v)) === L.baseName(t.n || "") &&
-              v.id !== t.vet,
-          )
-            .slice(0, 30)
-            .map((v) => [
-              `v:${v.id}`,
-              `Veteran · ${vetTitle(v)} · ${vetDate(v)}`,
-            ])),
-      ...team
-        .map((x, k) => [x, k])
-        .filter(([x]) => x !== t && x.n && buildOfT(x))
-        .map(([x, k]) => [`k:${k}`, `${x.n} (Uma ${k + 1})`]),
-    ];
+    // Uma B (aba Skills & Stats): a outra Uma do gráfico; vazia, não entra
     let o = null,
       of = null,
-      oInp = null;
-    const cmpOf = (x, ob) => {
-      of = L.raceSim(raceInput(x, ob, cm));
-      const ci = engineInput(x, ob, cm);
-      oInp = ci;
-      return ci && engineRun(ci, redraw);
-    };
-    // quem corre na build v: [Uma, build]
-    const subjectOf = (v) => {
-      if (v.startsWith("k:")) {
-        const x = team[+v.slice(2)];
-        return [x, x && buildOfT(x)];
-      }
-      if (v.startsWith("v:")) {
-        const vt = vetById(v.slice(2));
-        if (!vt || !sim) return [t, vt];
-        return [simUma(vetTitle(vt), L.VET_STYLES[vt.style] || t.st, vt), vt];
-      }
-      if (v.startsWith("sk:")) {
-        const [, cid, k] = v.split(":");
-        const x = DATA[cid] && DATA[cid].team[+k];
-        return [x, x && buildOfT(x)];
-      }
-      if (v === "p:plan" && planB) return [t, planB];
-      return [null, null];
-    };
-    // nome curto para legenda e tabela
-    const shortOf = (v) => {
-      if (v.startsWith("v:")) {
-        const vt = vetById(v.slice(2));
-        return vt ? vetTitle(vt) : v;
-      }
-      const [x] = subjectOf(v);
-      return v === "p:plan" ? "Build plan" : (x && x.n) || v;
-    };
-    // as outras builds do gráfico (âmbar e roxo): só o resultado e o resumo
-    const extraOf = (v) => {
-      const [x, ob] = subjectOf(v);
-      if (v === "x:nodeb" && inp && inp.debuffs) {
-        const ci = { ...inp };
-        delete ci.debuffs;
-        return { r: engineRun(ci, redraw), f, rt: ratingTotal(t, b) };
-      }
-      if (!x || !ob) return null;
-      const ci = engineInput(x, ob, cm);
-      return (
-        ci && {
-          r: engineRun(ci, redraw),
-          f: L.raceSim(raceInput(x, ob, cm)),
-          rt: ratingTotal(x, ob),
-        }
-      );
-    };
-    raceCmpMore = raceCmpMore.filter(
-      (v) => v !== raceCmp && opts.some(([k]) => k === v),
-    );
-    const extras = raceCmp
-      ? raceCmpMore
-          .map((v) => {
-            const e = extraOf(v);
-            return e && e.r && !e.r.error
-              ? { ...e, v, label: shortOf(v) }
-              : null;
-          })
-          .filter(Boolean)
-      : [];
-    let oRt = null; // rating da build comparada
-    if (/^(k|v|sk|p):/.test(raceCmp)) {
-      const [x, ob] = subjectOf(raceCmp);
-      if (x && ob) {
-        o = cmpOf(x, ob);
-        oRt = ratingTotal(x, ob);
-      }
-    } else if (raceCmp === "x:nodeb" && inp && inp.debuffs) {
-      // a mesma build sem os debuffs: a diferença é o que eles custam
-      of = f;
-      oInp = { ...inp };
-      delete oInp.debuffs;
-      o = engineRun(oInp, redraw);
-      oRt = ratingTotal(t, b);
-    } else if (raceCmp === "c:copy") {
-      if (!raceCopy || raceCopy.t !== t)
-        raceCopy = {
-          t,
-          st: b.st.slice(),
-          apt: b.apt.slice(),
-          sk: b.sk.map((x) => x.slice()),
-        };
-      o = cmpOf(t, raceCopy);
-      oRt = ratingTotal(t, raceCopy);
+      oInp = null,
+      oRt = null;
+    const ub = umaB(t);
+    const bB = ub && ub.n ? buildOfT(ub) : null;
+    if (bB) {
+      of = L.raceSim(raceInput(ub, bB, cm));
+      oInp = engineInput(ub, bB, cm);
+      o = oInp && engineRun(oInp, redraw);
+      oRt = ratingTotal(ub, bB);
     }
     if (o && o.error) o = null;
-    const cmpName = /^(k|v|sk|p):/.test(raceCmp)
-      ? shortOf(raceCmp)
-      : "Compared";
+    const extras = [];
+    const cmpName = `Uma B${ub && ub.n ? ` · ${ub.n}` : ""}`;
     const rateCell = (v) =>
       v
         ? `<span class="rrate">${rankIcon(L.rankOf(v).rank)}${v.toLocaleString("en")}</span>`
@@ -4337,35 +4180,6 @@
         )}</label>
         ${!sim && isLoh(cm.id || "") ? `<label>Ground <select data-ground>${grounds.map((g) => `<option ${groundOf(cm) === g ? "selected" : ""}>${g}</option>`).join("")}</select></label>` : ""}
         <label>Unique Lv <select data-ulv>${[1, 2, 3, 4, 5, 6].map((n) => `<option ${n === ulvOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        ${opts.length ? `<label>Compare <select data-cmp><option value="">—</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${raceCmp === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}
-        ${
-          raceCmp
-            ? raceCmpMore
-                .map(
-                  (v, i) =>
-                    `<span class="skill rcmore" title="${esc((opts.find(([k]) => k === v) || ["", v])[1])}"><span class="lg c${i + 2}"></span><span class="rcmn">${esc(shortOf(v))}</span><button type="button" class="x" data-cmprm="${esc(v)}" aria-label="Remove">×</button></span>`,
-                )
-                .join("") +
-              (raceCmpMore.length < 2 &&
-              opts.some(
-                ([k]) =>
-                  k !== "c:copy" && k !== raceCmp && !raceCmpMore.includes(k),
-              )
-                ? `<label>+ <select data-cmpadd aria-label="Also compare"><option value="">Also compare…</option>${opts
-                    .filter(
-                      ([k]) =>
-                        k !== "c:copy" &&
-                        k !== raceCmp &&
-                        !raceCmpMore.includes(k),
-                    )
-                    .map(
-                      ([v, l]) =>
-                        `<option value="${esc(v)}">${esc(l)}</option>`,
-                    )
-                    .join("")}</select></label>`
-                : "")
-            : ""
-        }
         ${inp && inp.skills.some((id) => skillKind(+id).lane) ? `<label title="Lane skills only give speed while moving sideways. Off: only the moves the simulator can see (Dodging Danger out and back in). On: as if always moving while the skill lasts (the most it can give).">Lane moves <select data-rlane><option value="" ${raceAssumeLane ? "" : "selected"}>Simulated</option><option value="1" ${raceAssumeLane ? "selected" : ""}>Always (max)</option></select></label>` : ""}
         ${inp && (inp.style === "Front Runner" || inp.style === "Runaway") ? `<label title="On: another Front Runner fights for the lead early on (costs HP). Off: she leads alone.">Spot struggle <select data-rstruggle class="rwit ${raceStruggle ? "on" : "off"}"><option value="1" ${raceStruggle ? "selected" : ""}>On</option><option value="" ${raceStruggle ? "" : "selected"}>Off</option></select></label>` : ""}
         <label title="On: a rival stays alongside on the final straight, so she duels as soon as she can (needs 15% HP; speed and acceleration from Guts). Off: no duel.">Dueling <select data-rduel class="rwit ${raceDuel ? "on" : "off"}"><option value="1" ${raceDuel ? "selected" : ""}>On</option><option value="" ${raceDuel ? "" : "selected"}>Off</option></select></label>
@@ -4373,10 +4187,10 @@
         <label>Runs <select data-runs>${RUN_OPTS.map((n) => `<option ${n === raceRuns ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <button type="button" class="btn sm" data-rerun title="Run again with new random races (pinned skills go back to random)">↻ Rerun</button>
         ${sim ? "" : '<button type="button" class="btn sm" data-tosim title="Open in Simulator">Simulator ↗</button>'}
-      </div>${debuffBarHtml(r, r && !r.error ? gainsOf(inp, redraw) : {})}`;
+      </div>${debuffBarHtml(r, r && !r.error ? gainsOf(inp, redraw) : {}, o && !o.error && oInp.debuffs ? gainsOf(oInp, redraw, true) : null)}`;
     if (!cd)
       return `<div class="racetab">${head}<p class="muted">No course data for ${esc(cm.tr || "this track")} yet.</p></div>`;
-    if (!r || (raceCmp && !o && raceQueue.size))
+    if (!r || (bB && !o && raceQueue.size))
       return `<div class="racetab">${head}<p class="muted rwait">Running ${raceRuns.toLocaleString("en")} races…</p></div>`;
     if (r.error)
       return `<div class="racetab">${head}<p class="muted">The race engine could not run this build.</p></div>`;
@@ -4404,8 +4218,8 @@
       const row = (k, a, z, more = []) =>
         `<tr><th>${k}</th><td class="num">${a}</td><td class="num">${z}</td>${more.map((v) => `<td class="num">${v}</td>`).join("")}</tr>`;
       cmpBox = `<div class="rcmp">
-        <p class="rcmpL ${len >= 0.05 ? "up" : len <= -0.05 ? "down" : ""}">${Math.abs(len) < 0.05 ? "Same finish" : `${len > 0 ? "This build" : "Compared"} finishes <b>${Math.abs(len).toFixed(2)}</b> lengths ahead`}</p>
-        <div class="rcmpw"><table><thead><tr><th></th><th><span class="lg v1"></span>This build</th><th><span class="lg v2"></span>${esc(cmpName)}</th>${xs.map((e, i) => `<th><span class="lg c${i + 2}"></span>${esc(e.label)}</th>`).join("")}</tr></thead><tbody>
+        <p class="rcmpL ${len >= 0.05 ? "up" : len <= -0.05 ? "down" : ""}">${Math.abs(len) < 0.05 ? "Same finish" : `${len > 0 ? "Uma A" : "Uma B"} finishes <b>${Math.abs(len).toFixed(2)}</b> lengths ahead`}</p>
+        <div class="rcmpw"><table><thead><tr><th></th><th><span class="lg v1"></span>Uma A</th><th><span class="lg v2"></span>${esc(cmpName)}</th>${xs.map((e, i) => `<th><span class="lg c${i + 2}"></span>${esc(e.label)}</th>`).join("")}</tr></thead><tbody>
           ${
             xs.length
               ? row(
@@ -4466,12 +4280,7 @@
           )}
         </tbody></table></div></div>`;
     }
-    // editor da cópia: status e skills
-    const copyEd =
-      raceCmp === "c:copy" && raceCopy
-        ? `<div class="rcopy"><div class="rcst">${STAT_NAMES.map((nm, i) => `<label><small>${nm}</small><input type="number" min="1" max="2000" step="10" inputmode="numeric" data-cst="${i}" value="${raceCopy.st[i] || ""}"></label>`).join("")}</div>
-          <div class="rcsk">${raceCopy.sk.map(([id]) => `<span class="skill ${skillClass(id)}">${skillIcon(id)}${esc(skillName(id))}<button type="button" class="x" data-crm="${id}" aria-label="Remove">×</button></span>`).join("")}<button type="button" class="btn" data-cadd>+ Add skill</button><button type="button" class="btn" data-creset>Reset</button></div></div>`
-        : "";
+    const copyEd = "";
     const bal = Math.round(r.balance.median);
     const ok = bal >= 0;
     const full = Math.round(r.fullSpurt * 100);
@@ -4579,7 +4388,7 @@
     g1.deb = g1.deb.filter((k) => !k.idle);
     const chartGroups = [
       {
-        label: g2 ? "This build" : "",
+        label: g2 ? "Uma A" : "",
         cls: "b1",
         lg: "v1",
         items: g1.items,
@@ -4704,7 +4513,7 @@
         inline: true,
       },
     )}
-      <div class="tleg"><span class="lg v1"></span>This build${o ? ` <span class="lg v2"></span>${esc(cmpName)}` : ""}${extras.map((e, i) => ` <span class="lg c${i + 2}"></span>${esc(e.label)}`).join("")}</div>
+      <div class="tleg"><span class="lg v1"></span>${o ? "Uma A" : "This build"}${o ? ` <span class="lg v2"></span>${esc(cmpName)}` : ""}${extras.map((e, i) => ` <span class="lg c${i + 2}"></span>${esc(e.label)}`).join("")}</div>
       <div class="rskinfo" hidden></div>
       ${cmpBox}
       ${skTable}
@@ -4739,7 +4548,7 @@
       : [];
     return DEBUFFS;
   }
-  function debuffBarHtml(r, gains = {}) {
+  function debuffBarHtml(r, gains = {}, gainsB = null) {
     const on = debuffsOf(pickerPvp || {});
     const label = debuffLabel;
     const chips = on
@@ -4754,13 +4563,23 @@
             : g
               ? ` <small class="dbcost ${g.mean < -0.005 ? "bad" : ""}" title="Lengths this debuff costs (with it vs without it)">${lenTxt(g.mean)}</small>`
               : "";
-        return `<span class="skill ${skillClass(id)} deb">${skillIcon(id)}<button type="button" class="lnk" data-skid="${id}">${esc(label(id))}</button>${rate}${cost}<button type="button" class="x" data-dbrm="${id}" aria-label="Remove">×</button></span>`;
+        // com a Uma B: o custo para cada uma
+        const gb = gainsB && gainsB["d:" + id];
+        const costB = !gainsB
+          ? ""
+          : gb === undefined
+            ? ' <small class="muted">B …</small>'
+            : gb
+              ? ` <small class="dbcost ${gb.mean < -0.005 ? "bad" : ""}" title="Lengths this debuff costs Uma B">B ${lenTxt(gb.mean)}</small>`
+              : "";
+        return `<span class="skill ${skillClass(id)} deb">${skillIcon(id)}<button type="button" class="lnk" data-skid="${id}">${esc(label(id))}</button>${rate}${gainsB && cost ? cost.replace('">', '">A ') : cost}${costB}<button type="button" class="x" data-dbrm="${id}" aria-label="Remove">×</button></span>`;
       })
       .join("");
     const all = gains["d:*"];
+    const allB = gainsB && gainsB["d:*"];
     const total =
       on.length > 1 && all
-        ? `<small class="dbtot" title="All debuffs together (with vs without)">Total <b class="${all.mean < -0.005 ? "bad" : ""}">${lenTxt(all.mean)}</b> lengths</small>`
+        ? `<small class="dbtot" title="All debuffs together (with vs without)">Total${allB ? " A" : ""} <b class="${all.mean < -0.005 ? "bad" : ""}">${lenTxt(all.mean)}</b>${allB ? ` · B <b class="${allB.mean < -0.005 ? "bad" : ""}">${lenTxt(allB.mean)}</b>` : ""} lengths</small>`
         : "";
     return `<div class="rdeb"><span class="label sub">Debuffs</span>${chips}${total}<button type="button" class="btn sm" data-dbpick>+ Add debuff</button></div>`;
   }
@@ -5070,6 +4889,207 @@
       ${rows ? `<table class="rsktab rfind"><thead><tr><th>Skill</th><th>SP</th><th>Lengths</th><th class="nw">/100 SP</th>${canAdd ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` : ""}
       ${res.length > 25 ? `<button type="button" class="btn sm" data-fall>${finderAll ? "Show top 25" : `Show all ${res.length}`}</button>` : ""}
     </div></div>`;
+  }
+
+  /* ---------- Uma B: a segunda Uma, para comparar com a A no Simulator ----------
+     Fica na aba Skills & Stats (Uma A | Uma B) e é lembrada no navegador: uma para o
+     Simulator livre e uma para cada Uma de cada PvP. Vazia, não entra na corrida. */
+  const UMAB_KEY = "cmcomps:umab";
+  let umaSide = "a"; // lado aberto em Skills & Stats
+  let umabStore = {};
+  try {
+    umabStore = JSON.parse(localStorage.getItem(UMAB_KEY) || "{}") || {};
+  } catch {
+    umabStore = {};
+  }
+  const umabLive = new Map(); // contexto → Uma B (objeto editável)
+  /** PvP ou corrida do campeonato da página aberta (onde está o time). */
+  const umabPid = () =>
+    pickerPvpId || (pickerPvp && pickerPvp.tour && pickerPvp.id) || null;
+  /** De quem é a Uma B: "sim" ou "<PvP ou corrida>:<posição no time>". */
+  function umabCtx(t) {
+    if (pickerPvp && pickerPvp.sim) return "sim";
+    const pid = umabPid();
+    if (!pid || !DATA[pid]) return null;
+    const k = DATA[pid].team.indexOf(t);
+    return k < 0 ? null : `${pid}:${k}`;
+  }
+  function umaB(t) {
+    const c = umabCtx(t);
+    if (!c) return null;
+    // guardada pela posição no time: se a Uma A dali mudou (trocada, ou o time andou
+    // porque uma saiu), a Uma B era de outra e é descartada
+    const sv0 = umabStore[c];
+    if (c !== "sim" && sv0 && sv0.a !== t.n) {
+      umabLive.delete(c);
+      delete umabStore[c];
+      saveUmaB(t);
+      return null;
+    }
+    if (!umabLive.has(c)) {
+      const sv = umabStore[c];
+      umabLive.set(
+        c,
+        sv && sv.n
+          ? simUma(sv.n, sv.st, sv.plan, {
+              ulv: sv.ulv || null,
+              p: sv.p || Array(6).fill(null),
+              d: sv.d || Array(6).fill(null),
+              isB: true,
+            })
+          : null,
+      );
+    }
+    return umabLive.get(c);
+  }
+  function setUmaB(t, x) {
+    const c = umabCtx(t);
+    if (!c) return;
+    if (x) x.isB = true; // o editor da Uma B não tem "Link a veteran" nem "Discard plan"
+    umabLive.set(c, x);
+    saveUmaB(t);
+  }
+  function saveUmaB(t) {
+    const c = umabCtx(t);
+    const x = c && umabLive.get(c);
+    if (!c) return;
+    if (x && x.n)
+      umabStore[c] = {
+        a: t.n,
+        n: x.n,
+        st: x.st,
+        plan: x.plan,
+        ulv: x.ulv,
+        p: x.p,
+        d: x.d,
+      };
+    else delete umabStore[c];
+    try {
+      localStorage.setItem(UMAB_KEY, JSON.stringify(umabStore));
+    } catch {
+      /* sem localStorage */
+    }
+  }
+  const cloneJ = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
+  /** Uma B a partir de uma Uma com build (cópia: mexer nela não muda a original). */
+  function umabFrom(x, b) {
+    return simUma(
+      x.n,
+      x.st,
+      { st: b.st.slice(), apt: b.apt.slice(), sk: cloneJ(b.sk), fast: b.fast },
+      {
+        ulv: x.ulv || null,
+        p: cloneJ(x.p) || Array(6).fill(null),
+        d: cloneJ(x.d) || Array(6).fill(null),
+      },
+    );
+  }
+
+  /** Seletor Uma A | Uma B, no topo de Skills & Stats. */
+  function umaSideHtml(t) {
+    const x = umabCtx(t) && umaB(t);
+    return `<div class="umaside fseg" role="tablist" aria-label="Uma A or Uma B"><button type="button" role="tab" data-side="a" aria-pressed="${umaSide === "a"}">Uma A</button><button type="button" role="tab" data-side="b" aria-pressed="${umaSide === "b"}">Uma B${x && x.n ? ` · ${esc(x.n)}` : ""}</button></div>`;
+  }
+
+  /** Aba da Uma B: Uma, estilo, de onde carregar a build e o editor. */
+  function umabHtml(t) {
+    const x = umaB(t);
+    const sim = !!(pickerPvp && pickerPvp.sim);
+    const pid = umabPid();
+    const team = !sim && pid ? DATA[pid].team : [];
+    const { vets, pvps } = simSources();
+    const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
+    const group = (label, list) =>
+      list.length
+        ? `<optgroup label="${label}">${list.map(([v, l]) => opt(v, l)).join("")}</optgroup>`
+        : "";
+    const mates = team
+      .map((m, k) => [m, k])
+      .filter(([m]) => m !== t && m.n && buildOfT(m))
+      .map(([m, k]) => [`t:${k}`, `${m.n} (Uma ${k + 1})`]);
+    const planB = t.vet && t.plan && t.plan.st.some(Boolean);
+    return `<div class="umab">
+      <div class="simrow">
+        <button type="button" class="simuma" data-ub="uma">${x && x.n ? `<span class="av">${charImg(x.n)}</span><b>${esc(x.n)}</b>` : "<b>Choose an Uma</b>"}</button>
+        ${x && x.n ? `<label>Style <select data-ub="st" class="${stClass(x.st)}">${STYLES.map((s) => `<option ${s === x.st ? "selected" : ""}>${s}</option>`).join("")}</select></label>` : ""}
+        <label>Load a build <select data-ub="load"><option value="">—</option>${buildOfT(t) ? opt("a", "Copy of Uma A") : ""}${planB ? opt("p", "Build plan of Uma A") : ""}${group(pickerPvp && pickerPvp.tour ? "Other options" : "This team", mates)}${group("Veterans", vets)}${sim ? group("PvP builds", pvps) : ""}</select></label>
+        ${x && x.n ? '<button type="button" class="btn sm" data-ub="clear">Clear</button>' : ""}
+      </div>
+      ${x && x.n && x.plan ? planHtml(x) : ""}
+    </div>`;
+  }
+
+  /** Liga a aba da Uma B (e o seletor A | B). rerender redesenha a página. */
+  function bindUmab(root, t, rerender) {
+    root.querySelectorAll("[data-side]").forEach((b) =>
+      b.addEventListener("click", () => {
+        if (umaSide === b.dataset.side) return;
+        umaSide = b.dataset.side;
+        rerender();
+      }),
+    );
+    if (umaSide !== "b") return;
+    const box = root.querySelector(".umab");
+    if (!box) return;
+    const done = (x) => {
+      setUmaB(t, x);
+      rerender();
+    };
+    box.addEventListener("change", (e) => {
+      const el = e.target.closest("[data-ub]");
+      if (!el) return;
+      const x = umaB(t);
+      if (el.dataset.ub === "st" && x) {
+        x.st = el.value;
+        return done(x);
+      }
+      if (el.dataset.ub !== "load" || !el.value) return;
+      const [kind, a, b] = el.value.split(":");
+      if (kind === "a") return done(umabFrom(t, buildOfT(t)));
+      if (kind === "p") return done(umabFrom(t, t.plan));
+      if (kind === "t") {
+        const m = DATA[umabPid()].team[+a];
+        return m && buildOfT(m) && done(umabFrom(m, buildOfT(m)));
+      }
+      if (kind === "v") {
+        const v = vetById(a);
+        if (v)
+          done(
+            simUma(vetTitle(v), L.VET_STYLES[v.style] || t.st, {
+              st: v.st.slice(),
+              apt: v.apt.slice(),
+              sk: cloneJ(v.sk),
+            }),
+          );
+        return;
+      }
+      if (kind === "k") {
+        const m = DATA[a] && DATA[a].team[+b];
+        if (m && buildOfT(m)) done(umabFrom(m, buildOfT(m)));
+      }
+    });
+    box.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-ub]");
+      if (!el) return;
+      if (el.dataset.ub === "clear") return done(null);
+      if (el.dataset.ub !== "uma") return;
+      const x = umaB(t);
+      // todas as Umas, sem filtro de PvP
+      const keep = pickerPvp;
+      pickerPvp = null;
+      pickerUmas = new Map();
+      openPicker("char", x && x.n, "Uma B", (v) => {
+        if (!v || (x && v === x.n)) return;
+        const plan = x && x.plan && x.plan.st.some(Boolean) ? x.plan : null;
+        const nx = simUma(v, (x && x.st) || t.st, plan, { ulv: x && x.ulv });
+        if (!plan) nx.plan = newPlan(nx);
+        done(nx);
+      });
+      picker.anyPvp = true;
+      pickerPvp = keep;
+    });
+    const x = umaB(t);
+    if (x && x.plan) bindPlan(root, x, () => saveUmaB(t), t);
   }
 
   /* ---------- tela de skills (busca com filtros, como a de cartas e parents) ---------- */
@@ -5517,7 +5537,7 @@
     ).join("");
     const gold = p.sk.filter(([id]) => skillRarity(id) === 2).length;
     return `<div class="rvet rplan">
-      <div class="label rvhead"><span>Plan ${ratingHtml(t, p)}</span><span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span></div>
+      <div class="label rvhead"><span>Plan ${ratingHtml(t, p)}</span>${t.isB ? "" : '<span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span>'}</div>
       <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}</small><span class="pin"><b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></span></label>`).join("")}</div>
       <div class="papts">${apts}</div>
       <div class="label">Skills</div>
@@ -5613,16 +5633,17 @@
     );
   }
   /** Liga os campos da build planejada (redesenha só o bloco dela). */
-  function bindPlan(card, t, persist) {
+  /** owner: a Uma da aba Simulator (a Uma A, quando o editor é o da Uma B) */
+  function bindPlan(card, t, persist, owner = t) {
     const box = card.querySelector(".rplan");
     if (!box) return;
     const p = t.plan;
     box.addEventListener("skinfo", () => redraw(), { once: true });
     const redraw = () => {
       persist();
-      refreshHp(card, t);
+      refreshHp(card, owner);
       box.outerHTML = planHtml(t);
-      bindPlan(card, t, persist);
+      bindPlan(card, t, persist, owner);
     };
     box.querySelectorAll("[data-st]").forEach((inp) =>
       inp.addEventListener("input", () => {
@@ -5632,7 +5653,7 @@
         const rk = box.querySelector(`[data-rk="${i}"]`);
         rk.innerHTML = rankHtml(p.st[i]);
         box.querySelector(".prate").outerHTML = ratingHtml(t, p);
-        refreshHp(card, t);
+        refreshHp(card, owner);
         persist();
       }),
     );
@@ -5640,7 +5661,7 @@
       sel.addEventListener("change", () => {
         p.apt[+sel.dataset.apt] = +sel.value;
         box.querySelector(".prate").outerHTML = ratingHtml(t, p);
-        refreshHp(card, t);
+        refreshHp(card, owner);
         persist();
       }),
     );
@@ -5851,7 +5872,7 @@
                 `<button type="button" role="tab" data-ctab="${id}" aria-selected="${cardTab === id}">${l}</button>`,
             )
             .join("")}</div>
-    <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${runnerVetHtml(t)}</div>
+    <div class="ctab" data-tab="build" ${cardTab === "build" ? "" : "hidden"}>${t.n && umabCtx(t) ? umaSideHtml(t) : ""}${t.n && umabCtx(t) && umaSide === "b" ? umabHtml(t) : runnerVetHtml(t)}</div>
     <div class="ctab pdgrid" data-tab="pardeck" ${cardTab === "pardeck" ? "" : "hidden"}>
       <div><div class="label">Parents</div><div class="tree">
           ${parent(0)}${parent(3)}
@@ -7297,8 +7318,6 @@
       { ulv: t.ulv, p: t.p.slice(), d: t.d.slice() },
     );
     saveSim();
-    raceCopy = null;
-    raceCmp = "";
     location.hash = "#sim";
   }
   /** Builds que dá para trazer: veteranas e Umas com build nos PvPs e campeonatos. */
@@ -7405,12 +7424,17 @@
         )
         .join("")}</div>
       <div class="stab" data-stabp="build" ${simTab === "build" ? "" : "hidden"}>
-      <div class="simrow">
+      ${t.n ? umaSideHtml(t) : ""}
+      ${
+        t.n && umaSide === "b"
+          ? umabHtml(t)
+          : `<div class="simrow">
         <button type="button" class="simuma" data-sim="uma">${t.n ? `<span class="av">${charImg(t.n)}</span><b>${esc(t.n)}</b>` : "<b>Choose an Uma</b>"}</button>
         <label>Style <select data-sim="st" class="${stClass(t.st)}">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
         ${vets.length || pvps.length ? `<label>Load a build <select data-sim="load"><option value="">—</option>${group("Veterans", vets)}${group("PvP builds", pvps)}</select></label>` : ""}
       </div>
-      ${t.n && t.plan ? planHtml(t) : ""}
+      ${t.n && t.plan ? planHtml(t) : ""}`
+      }
       </div>
       <div class="stab" data-stabp="race" ${simTab === "race" ? "" : "hidden"}>${
         t.n && cd
@@ -7526,8 +7550,6 @@
               { ulv: x.ulv, p: x.p.slice(), d: x.d.slice() },
             );
         }
-        raceCopy = null;
-        raceCmp = "";
       } else return;
       redo();
     });
@@ -7543,12 +7565,12 @@
         sim.t = simUma(v, t.st, plan, { ulv: t.ulv });
         // aptidões base da nova Uma, se a build ainda não tinha status
         if (!plan) sim.t.plan = newPlan(sim.t);
-        raceCopy = null;
         redo();
       });
       pickerPvp = keep;
     });
-    if (t.n && t.plan) bindPlan(root, t, saveSim);
+    if (t.n && t.plan && umaSide !== "b") bindPlan(root, t, saveSim);
+    if (t.n) bindUmab(root, t, redo);
     if (t.n && cd) bindRaceEvents(root, t, saveSim);
   }
 
@@ -7766,7 +7788,7 @@
 
   $("#bk-down").addEventListener("click", async () => {
     if (saveTimer) flush();
-    const backup = L.makeBackup(DATA, new Date(), VETS);
+    const backup = L.makeBackup(DATA, new Date(), VETS, umabStore);
     if (getName()) backup.name = getName();
     const text = JSON.stringify(backup, null, 1);
     if (window.showSaveFilePicker) {
@@ -7791,6 +7813,7 @@
       const text = await file.text();
       const data = L.parseBackup(text);
       const vets = L.backupVets(text);
+      const umab = L.backupUmab(text);
       const name = JSON.parse(text).name;
       const n = Object.keys(data).length;
       const hasData = Object.keys(L.serialize(DATA).data).length > 0;
@@ -7805,6 +7828,16 @@
       if (vets.length || !VETS.length) {
         VETS = vets;
         saveVets();
+      }
+      // Umas B do backup (os de antes não têm: ficam as deste navegador)
+      if (umab) {
+        umabStore = umab;
+        umabLive.clear();
+        try {
+          localStorage.setItem(UMAB_KEY, JSON.stringify(umabStore));
+        } catch {
+          /* sem localStorage */
+        }
       }
       if (typeof name === "string" && name && !getName()) {
         setName(name);

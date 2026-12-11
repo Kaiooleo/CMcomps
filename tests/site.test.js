@@ -440,19 +440,29 @@ test("aba Race: simula a build, mostra as skills, compara com uma cópia e guard
   // cada PvP com os seus debuffs; terreno do CM é o do CM (só o LoH escolhe)
   assert.equal(await page.locator(".racetab .rdeb .skill.deb").count(), 0);
   assert.equal(await page.locator(".racetab [data-ground]").count(), 0);
-  // cópia editada: sem mudanças chega igual; com mais Stamina, à frente
-  await page.selectOption("[data-cmp]", "c:copy");
+  // Uma B (em Skills & Stats): cópia da A chega igual; com mais Stamina, outra chegada
+  await page.click('[data-ctab="build"]');
+  await page.click('[data-side="b"]');
+  await page.selectOption('[data-ub="load"]', "a");
+  await page.click('[data-ctab="race"]');
   await page.waitForSelector(".rcmpL", { timeout: 60000 });
   assert.equal((await page.textContent(".rcmpL")).trim(), "Same finish");
-  await page.fill('[data-cst="1"]', "1000");
-  await page.press('[data-cst="1"]', "Tab");
+  await page.click('[data-ctab="build"]');
+  await page.fill('.umab [data-st="1"]', "1000");
+  await page.press('.umab [data-st="1"]', "Tab");
+  await page.click('[data-ctab="race"]');
   await page.waitForFunction(
     () =>
-      /Compared finishes/.test(
+      /Uma [AB] finishes/.test(
         document.querySelector(".rcmpL")?.textContent || "",
       ),
     null,
     { timeout: 60000 },
+  );
+  // a Uma B fica guardada no navegador
+  assert.match(
+    await page.evaluate(() => localStorage.getItem("cmcomps:umab")),
+    /"st":\[[^\]]*1000/,
   );
   // Unique Lv fica guardado na Uma
   await page.selectOption("[data-ulv]", "2");
@@ -489,11 +499,25 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   await page.locator("#skp-list button").first().click();
   await page.click("#skp-close");
   await page.waitForSelector(".rdeb .skill.deb", { timeout: 60000 });
-  // quanto o debuff custa e a mesma build sem debuffs para comparar
+  // quanto o debuff custa; com a Uma B, para as duas
   await page.waitForSelector(".rdeb .dbcost", { timeout: 60000 });
-  await page.selectOption("[data-cmp]", "x:nodeb");
+  await page.click('[data-stab="build"]');
+  await page.click('[data-side="b"]');
+  await page.selectOption('[data-ub="load"]', "a");
+  await page.click('[data-stab="race"]');
   await page.waitForSelector(".rcmpL", { timeout: 60000 });
-  await page.selectOption("[data-cmp]", "");
+  await page.waitForFunction(
+    () =>
+      /^B /.test(
+        document.querySelectorAll(".rdeb .dbcost")[1]?.textContent || "",
+      ),
+    null,
+    { timeout: 60000 },
+  );
+  await page.click('[data-stab="build"]');
+  await page.click('[data-ub="clear"]');
+  await page.click('[data-side="a"]');
+  await page.click('[data-stab="race"]');
   await page.click("[data-rerun]");
   await page.waitForSelector(".simroot .rsimsum", { timeout: 60000 });
   await page.selectOption("[data-runs]", "500");
