@@ -3846,6 +3846,8 @@
       ...(raceWit ? {} : { witChecks: false }),
       ...(raceStruggle ? {} : { spotStruggle: false }),
       ...(raceDuel ? { dueling: true } : {}),
+      // LoH: sala de 12 (6 NPCs); o simulador geral fica com 9
+      ...(!cm.sim && isLoh(cm.id || "") ? { numUmas: 12 } : {}),
       ...pinsFor(t, ids),
     };
   }

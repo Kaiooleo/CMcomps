@@ -117,6 +117,11 @@ const ORDER = {
     Sasi: [5, 9],
     Oikomi: [5, 9],
 };
+/** Faixa de posições do motor; numa sala maior (LoH) as de trás vão até o fim da sala. */
+const orderFor = (strategy, n) => {
+    const [a, b] = ORDER[strategy];
+    return b === 9 ? [a, n] : [a, b];
+};
 const HP_COEF = { Nige: 0.95, Senkou: 0.89, Sasi: 1.0, Oikomi: 0.995, Oonige: 0.86 };
 /** HP real, guardando o saldo que o próprio jogo calcula ao decidir o spurt. */
 class TrackedHp {
@@ -321,8 +326,8 @@ function skillCheck(o, id) {
         .mood(mood)
         .weather((o.weather || 1))
         .season((o.season || 1))
-        .order(...ORDER[strategy])
-        .numUmas(9)
+        .order(...orderFor(strategy, o.numUmas || 9))
+        .numUmas(o.numUmas || 9)
         .successionCount(o.skills.filter((id) => /^9/.test(id)).length);
     b.horse(horse).otherHorse(horse);
     return b.checkSkill(id);
@@ -379,8 +384,8 @@ function simulate0(o) {
         .mood(mood)
         .weather((o.weather || 1))
         .season((o.season || 1))
-        .order(...ORDER[strategy])
-        .numUmas(9)
+        .order(...orderFor(strategy, o.numUmas || 9))
+        .numUmas(o.numUmas || 9)
         .successionCount(o.skills.filter((id) => /^9/.test(id)).length)
         .assumeLaneMove(!!o.assumeLane)
         .dueling(!!o.dueling)
@@ -678,8 +683,8 @@ function finishRuns(o, others, allDeb, [skills, debs], samples) {
         .mood(mood)
         .weather((o.weather || 1))
         .season((o.season || 1))
-        .order(...ORDER[strategy])
-        .numUmas(9)
+        .order(...orderFor(strategy, o.numUmas || 9))
+        .numUmas(o.numUmas || 9)
         .successionCount(o.skills.filter((id) => /^9/.test(id)).length)
         .assumeLaneMove(!!o.assumeLane)
         .dueling(!!o.dueling)
@@ -791,12 +796,18 @@ const POS = {
     'End Closer': { early: [7, 9], end: { s: [[6, 9], [5, 9]], m: [[4, 8], [4, 8]], d: [[4, 8], [4, 8]], l: [[3, 7], [3, 7]] } },
 };
 const N_UMAS = 9;
+/**
+ * LoH: 12 Umas, 6 delas NPCs bem mais fracas. Início/meio: as de 9 esticadas para 12; no fim as
+ * NPCs ficam no fundo e as jogadoras disputam as 6 primeiras posições.
+ */
+const LOH_EARLY = { Runaway: [1, 2], 'Front Runner': [1, 3], 'Pace Chaser': [3, 6], 'Late Surger': [6, 9], 'End Closer': [9, 12] };
+const LOH_END = { Runaway: [1, 2], 'Front Runner': [1, 2], 'Pace Chaser': [1, 4], 'Late Surger': [2, 5], 'End Closer': [3, 6] };
 const OTHER_SIT = /overtake|blocked|near_count|near_lane|bashin_diff|change_order|surrounded|temptation|compete_fight|is_behind_in|visiblehorse|distance_diff/;
 const condsOf = (id) => (SKILL_DATA[id] || { alternatives: [] }).alternatives.map((a) => a.precondition + '&' + a.condition).join('@');
 /** Posições que a parte da condição pede (null se não fala de colocação). */
-function orderRange(terms) {
-    let lo = 1, hi = N_UMAS, any = false;
-    const at = (r) => Math.round((r * N_UMAS) / 100);
+function orderRange(terms, n = N_UMAS) {
+    let lo = 1, hi = n, any = false;
+    const at = (r) => Math.round((r * n) / 100);
     for (const t of terms) {
         let m = t.match(/^order(<=|>=|==|<|>)(\d+)$/);
         if (m) {
@@ -856,7 +867,7 @@ function phaseOf(terms) {
 const distKey = (d) => (d <= 1400 ? 's' : d <= 1800 ? 'm' : d <= 2400 ? 'd' : 'l');
 const spurtCache = new Map();
 function fullSpurtOf(o) {
-    const k = [o.courseId, o.style, o.ground, o.weather, o.season, o.st.join(','), o.distApt, o.surfApt, o.styleApt, o.skills.join(',')].join('|');
+    const k = [o.numUmas, o.courseId, o.style, o.ground, o.weather, o.season, o.st.join(','), o.distApt, o.surfApt, o.styleApt, o.skills.join(',')].join('|');
     if (!spurtCache.has(k)) {
         let f = 1;
         try {
@@ -888,23 +899,24 @@ function positionWeight(o, id) {
                 branches.push([...p.split('&'), ...c.split('&')].filter(Boolean));
     }
     const d = distKey(CourseData_1.CourseHelpers.getCourse(o.courseId).distance);
+    const n = o.numUmas || N_UMAS;
     let best = null;
     let back = null;
     for (const b of branches) {
-        const need = orderRange(b);
+        const need = orderRange(b, n);
         if (!need)
             continue;
         const ph = phaseOf(b);
-        let [lo, hi] = ph === 0 ? tab.early : tab.end[d][ph - 1];
+        let [lo, hi] = n === 12 ? (ph === 0 ? LOH_EARLY : LOH_END)[o.style] : ph === 0 ? tab.early : tab.end[d][ph - 1];
         if (ph > 0) {
             if (back == null)
                 back = Math.min(2, Math.floor((1 - fullSpurtOf(o)) / 0.25 + 1e-9));
-            lo = Math.min(N_UMAS, lo + back);
-            hi = Math.min(N_UMAS, hi + back);
+            lo = Math.min(n, lo + back);
+            hi = Math.min(n, hi + back);
         }
         // otimismo: 1 posição para o lado que a skill pede
         const step = (need[0] + need[1]) / 2 < (lo + hi) / 2 ? -1 : (need[0] + need[1]) / 2 > (lo + hi) / 2 ? 1 : 0;
-        if (lo + step >= 1 && hi + step <= N_UMAS) {
+        if (lo + step >= 1 && hi + step <= n) {
             lo += step;
             hi += step;
         }
@@ -920,7 +932,7 @@ function rivalChance(o, id) {
     const def = SKILL_DATA[id];
     if (!def || !def.alternatives.some((a) => /temptation_opponent_count/.test(a.condition + '&' + a.precondition)))
         return null;
-    const k = [id, o.courseId, o.style, o.ground, o.weather, o.season, o.st.join(','), o.distApt, o.surfApt, o.styleApt].join('|');
+    const k = [id, o.numUmas, o.courseId, o.style, o.ground, o.weather, o.season, o.st.join(','), o.distApt, o.surfApt, o.styleApt].join('|');
     if (rivalCache.has(k))
         return rivalCache.get(k);
     const q = { ...o, skills: [id], debuffs: [], fixedAt: undefined, onlyAlt: undefined, witChecks: false, samples: 300 };

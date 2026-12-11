@@ -383,3 +383,26 @@ test("peso de colocação no Finder: Barcarole (1º–4º na reta final) por est
   assert.equal(E.positionWeight(o("End Closer"), "110151"), 0.4);
   assert.equal(E.positionWeight(o("End Closer"), "200331"), null);
 });
+
+test("LoH: sala de 12 (order_rate e tabela de posições próprias)", () => {
+  const o = (style, numUmas) => ({
+    courseId: 10606,
+    style,
+    st: [1200, 1400, 1200, 1000, 1100],
+    ground: 1,
+    weather: 1,
+    season: 1,
+    mood: 2,
+    distApt: "S",
+    surfApt: "A",
+    styleApt: "A",
+    skills: ["110151"],
+    debuffs: [],
+    numUmas,
+    samples: 30,
+  });
+  assert.equal(R.positionWeight(o("End Closer", 12), "110151"), 1);
+  assert.equal(R.positionWeight(o("End Closer"), "110151"), 0.4);
+  const s = R.simulate(o("End Closer", 12));
+  assert.ok(s.skills["110151"].rate > 0);
+});
