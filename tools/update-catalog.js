@@ -202,8 +202,14 @@ function plan(src, site) {
   }
   // ícone (uma.guide, quando já tem) e chibis (GameTora) das que ainda não têm: a cada
   // semana tenta de novo
+  // conta como "tem" só se o arquivo está mesmo no site (o atlas pode apontar para um que
+  // não chegou a ser publicado)
+  const onDisk = (f) =>
+    typeof f !== "string" ||
+    !site.root ||
+    fs.existsSync(path.join(site.root, f));
   function extras(e, c) {
-    if (!atlas[e.i])
+    if (!atlas[e.i] || !onDisk(atlas[e.i]))
       out.images.push({
         urls: [...new Set([c.card_id, c.costume])].map(
           (d) => `${UG}/icon/uma/chr_icon_${c.char_id}_${d}_01.webp`,
@@ -217,7 +223,10 @@ function plan(src, site) {
         },
         optional: true,
       });
-    if (!chibi[e.n] && e.n !== "Cheval Grand")
+    if (
+      e.n !== "Cheval Grand" &&
+      (!chibi[e.n] || !onDisk(`icons/chibi/${chibi[e.n]}-a.webp`))
+    )
       out.images.push({
         chibi: true,
         urls: ["0010", "0011"].map(
@@ -384,6 +393,7 @@ async function main() {
       ? JSON.parse(fs.readFileSync(process.argv[i + 1], "utf8"))
       : await fromGameTora();
   const site = {
+    root: ROOT,
     atlas: readVar("data.js", "CM_ATLAS"),
     chibi: readVar("theme.js", "CM_CHIBI"),
     catalog: readVar("data.js", "CM_CATALOG"),
