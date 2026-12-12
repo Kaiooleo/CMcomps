@@ -40,6 +40,6 @@ jobs:
           if [ -z "$(git status --porcelain)" ]; then echo "Nada mudou."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add engine/data raceengine.js grades.js data.js skills.js theme.js affinity.js img/s img/c
+          git add engine/data raceengine.js grades.js data.js skills.js theme.js affinity.js img/s img/c img/i icons/chibi
           git commit -m "Dados atualizados: motor de corrida (Umalator Global) e catálogo (GameTora)"
           git push
