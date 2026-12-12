@@ -153,6 +153,12 @@ function plan(src, site) {
   const charOf = new Map(src.chars.map((c) => [c.char_id, c]));
   const byName = new Map(catalog.chars.map((c) => [c.n, c]));
   // Umas: carta nova pelo id (CM_CARD_NAME tem todas as já conhecidas)
+  // conta como "tem" só se o arquivo está mesmo no site (o atlas pode apontar para um que
+  // não chegou a ser publicado)
+  const onDisk = (f) =>
+    typeof f !== "string" ||
+    !site.root ||
+    fs.existsSync(path.join(site.root, f));
   for (const c of src.cards) {
     if (!c.release) continue;
     const n = c.version
@@ -202,12 +208,6 @@ function plan(src, site) {
   }
   // ícone (uma.guide, quando já tem) e chibis (GameTora) das que ainda não têm: a cada
   // semana tenta de novo
-  // conta como "tem" só se o arquivo está mesmo no site (o atlas pode apontar para um que
-  // não chegou a ser publicado)
-  const onDisk = (f) =>
-    typeof f !== "string" ||
-    !site.root ||
-    fs.existsSync(path.join(site.root, f));
   function extras(e, c) {
     if (!atlas[e.i] || !onDisk(atlas[e.i]))
       out.images.push({

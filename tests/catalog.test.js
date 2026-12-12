@@ -90,3 +90,15 @@ test("catálogo: nome da roupa e cor do tema", () => {
     "fc6d31",
   );
 });
+
+test("catálogo: ícone e chibi que apontam para um arquivo que não existe são baixados de novo", () => {
+  const s = site();
+  s.root = path.join(__dirname, "..");
+  s.atlas = { "chr_icon_1009_100903_01.webp": "img/i/nao-existe.webp" };
+  s.chibi = { "Daiwa Scarlet (Shuntaisai)": "999999" };
+  const out = plan(src, s);
+  assert.ok(
+    out.images.some((x) => x.key === "icon" && /1009_100903/.test(x.urls[0])),
+  );
+  assert.ok(out.images.some((x) => x.chibi && /100903_0010/.test(x.urls[0])));
+});
