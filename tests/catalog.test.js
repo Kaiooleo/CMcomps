@@ -66,7 +66,15 @@ test("catálogo: Umas e cartas novas do JP, com nome da roupa, aptidões e únic
     "2026-10-20",
   );
   assert.equal(s.catalog.chars.find((x) => x.n === "Symboli Kris S").est, true);
-  assert.equal(out.images.length, 11);
+  // pose e carta das novas; ícone (uma.guide) e chibis (GameTora) de quem ainda não tem
+  assert.equal(out.images.filter((x) => x.file && !x.urls).length, 11);
+  assert.equal(out.images.filter((x) => x.chibi).length, 8);
+  // as novas vão para o começo, da mais nova para a mais antiga
+  assert.deepEqual(
+    s.catalog.chars.slice(0, 2).map((c) => c.n),
+    ["Air Messiah (Christmas)", "Durandal (Christmas)"],
+  );
+  assert.equal(s.catalog.cards[0].id, "30325");
 });
 
 test("catálogo: nome da roupa e cor do tema", () => {

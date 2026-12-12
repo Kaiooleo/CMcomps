@@ -19,6 +19,7 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const GT = "https://gametora.com";
 const MEDIA = "https://media.gametora.com";
+const UG = "https://uma.guide";
 
 // versão (GameTora) → nome da roupa no site
 const VERSIONS = {
@@ -141,7 +142,11 @@ function themeColor(ch) {
 /** Mudanças no catálogo (sem tocar em arquivos): o que entra e o que muda. */
 function plan(src, site) {
   const { catalog, cardName, baseApt, uniqueSkill, uniqueName, themes } = site;
+  const atlas = site.atlas || {};
+  const chibi = site.chibi || {};
   const out = { chars: [], cards: [], dates: 0, images: [] };
+  const newChars = [];
+  const newCards = [];
   const skillName = new Map(
     src.skills.map((s) => [s.id, s.name_en || s.enname || null]),
   );
@@ -161,6 +166,7 @@ function plan(src, site) {
         delete e.est;
         out.dates++;
       }
+      if (e) extras(e, c);
       continue;
     }
     const e = {
@@ -170,7 +176,7 @@ function plan(src, site) {
       rj: c.release,
       ...(c.release_en ? { re: c.release_en } : {}),
     };
-    catalog.chars.push(e);
+    newChars.push(e);
     byName.set(n, e);
     cardName[c.card_id] = n;
     if (Array.isArray(c.aptitude) && c.aptitude.length === 10)
@@ -192,7 +198,42 @@ function plan(src, site) {
       key: e.s,
       size: [512, 512],
     });
+    extras(e, c);
   }
+  // ícone (uma.guide, quando já tem) e chibis (GameTora) das que ainda não têm: a cada
+  // semana tenta de novo
+  function extras(e, c) {
+    if (!atlas[e.i])
+      out.images.push({
+        urls: [...new Set([c.card_id, c.costume])].map(
+          (d) => `${UG}/icon/uma/chr_icon_${c.char_id}_${d}_01.webp`,
+        ),
+        file: "img/i/",
+        key: "icon",
+        size: [192, 192],
+        onDone: (url) => {
+          e.i = url.split("/").pop();
+          return `img/i/${e.i}`;
+        },
+        optional: true,
+      });
+    if (!chibi[e.n] && e.n !== "Cheval Grand")
+      out.images.push({
+        chibi: true,
+        urls: ["0010", "0011"].map(
+          (k) => `${MEDIA}/umamusume/characters/chibi/${c.card_id}_${k}.png`,
+        ),
+        files: ["a", "b"].map((k) => `icons/chibi/${c.card_id}-${k}.webp`),
+        size: [128, 128],
+        onDone: () => {
+          chibi[e.n] = String(c.card_id);
+        },
+        optional: true,
+      });
+  }
+  // as novas vão para o começo (o catálogo vai da mais nova para a mais antiga)
+  const desc = (a, b) => String(b.rj).localeCompare(String(a.rj));
+  catalog.chars.unshift(...newChars.sort(desc));
   // cartas SR e SSR
   const cardById = new Map(catalog.cards.map((c) => [String(c.id), c]));
   for (const s of src.sups) {
@@ -219,7 +260,7 @@ function plan(src, site) {
       rj: s.release,
       ...(s.release_en ? { re: s.release_en } : {}),
     };
-    catalog.cards.push(ne);
+    newCards.push(ne);
     cardById.set(ne.id, ne);
     out.cards.push(`${name} [${t}]`);
     out.images.push({
@@ -229,6 +270,7 @@ function plan(src, site) {
       size: [360, 480],
     });
   }
+  catalog.cards.unshift(...newCards.sort(desc));
   return out;
 }
 
@@ -278,7 +320,43 @@ async function saveImages(list, atlas) {
       "Instale o sharp para as imagens: npm install --no-save sharp",
     );
   }
+  const get = async (url) => {
+    const r = await fetch(url);
+    return r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+  };
   for (const im of list) {
+    if (im.chibi) {
+      const bufs = await Promise.all(im.urls.map(get));
+      if (bufs.some((b) => !b)) continue;
+      for (let k = 0; k < bufs.length; k++)
+        await sharp(bufs[k])
+          .trim()
+          .resize(im.size[0], im.size[1], {
+            fit: "contain",
+            background: { r: 0, g: 0, b: 0, alpha: 0 },
+          })
+          .webp({ quality: 85 })
+          .toFile(path.join(ROOT, im.files[k]));
+      im.onDone();
+      continue;
+    }
+    if (im.urls) {
+      for (const u of im.urls) {
+        const buf = await get(u);
+        if (!buf) continue;
+        const file = im.onDone(u);
+        await sharp(buf)
+          .resize(im.size[0], im.size[1], {
+            fit: "contain",
+            background: { r: 0, g: 0, b: 0, alpha: 0 },
+          })
+          .webp({ quality: 85 })
+          .toFile(path.join(ROOT, file));
+        atlas[file.split("/").pop()] = file;
+        break;
+      }
+      continue;
+    }
     const p = path.join(ROOT, im.file);
     if (!fs.existsSync(p)) {
       const r = await fetch(im.url);
@@ -306,6 +384,8 @@ async function main() {
       ? JSON.parse(fs.readFileSync(process.argv[i + 1], "utf8"))
       : await fromGameTora();
   const site = {
+    atlas: readVar("data.js", "CM_ATLAS"),
+    chibi: readVar("theme.js", "CM_CHIBI"),
     catalog: readVar("data.js", "CM_CATALOG"),
     cardName: readVar("skills.js", "CM_CARD_NAME"),
     baseApt: readVar("skills.js", "CM_BASE_APT"),
@@ -315,9 +395,9 @@ async function main() {
   };
   const out = plan(src, site);
   if (i < 0 && out.images.length) {
-    const atlas = readVar("data.js", "CM_ATLAS");
-    await saveImages(out.images, atlas);
-    writeVar("data.js", "CM_ATLAS", atlas);
+    await saveImages(out.images, site.atlas);
+    writeVar("data.js", "CM_ATLAS", site.atlas);
+    writeVar("theme.js", "CM_CHIBI", site.chibi);
   }
   writeVar("data.js", "CM_CATALOG", site.catalog);
   writeVar("skills.js", "CM_CARD_NAME", site.cardName);
