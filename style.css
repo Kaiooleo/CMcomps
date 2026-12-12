@@ -2421,7 +2421,6 @@ select[name="st"] option {
   --hcur: oklch(from var(--hc) 0.82 0.12 h);
 }
 header {
-  overflow: hidden;
   background: var(--hbg);
   border-bottom: 0;
 }
@@ -2431,6 +2430,13 @@ header .hrow {
 }
 header .brand {
   color: var(--hfg);
+}
+/* a arte fica recortada no cabeçalho; o cabeçalho não recorta (o menu do perfil sai dele) */
+.hartbox {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 .hart {
   position: absolute;
