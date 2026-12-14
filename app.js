@@ -1123,7 +1123,7 @@
         ${v.nick ? `<span class="nick">${esc(v.nick)}</span>` : ""}
         <span class="tags">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${vetRateChip(v)}</span>
         <span class="vstats">${v.st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="num">${x || "–"}</b></span>`).join("")}</span>
-        <small class="muted">${esc(vetDate(v))}${v.sk.length ? ` · ${v.sk.filter(([id]) => id >= 200000).length} skills · ${L.effectiveSp(v, SKILLS).toLocaleString("en")} SP` : ""}</small>
+        <small class="muted">${esc(vetDate(v))}${v.sk.length ? ` · ${v.sk.filter(([id]) => id >= 200000).length + (v.sk.some(([id]) => id < 200000) ? 1 : 0)} skills · ${L.effectiveSp(v, SKILLS).toLocaleString("en")} SP` : ""}</small>
       </span>
     </a>`;
     };
@@ -1338,15 +1338,16 @@
     };
     const left = (n) =>
       n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
-    // CM: antes de abrir, quando começa; durante, a fase aberta; LoH: a final, como antes
+    // CM: começa de verdade no Round 1 (a League Selection é só a escolha da liga); antes
+    // dele, quando começa; durante, a fase aberta; LoH: a final, como antes
     const ph = !isLoh(cm.id) && !CONF.manual ? pvpPhases(cm.id) : null;
     const now = ph && L.phaseNow(ph.phases);
-    const start = ph && L.phaseOpen(ph.phases[0].from);
+    const start = ph && L.phaseOpen(ph.phases[1].from);
     const est = ph && ph.est ? " (estimated)" : "";
     const when = passed
       ? `Final on ${finalLabel()} · done`
       : ph && new Date() < start
-        ? `Starts ${phaseWhen(ph.phases[0].from)}${est} · ${left(calDays(start))}`
+        ? `Round 1 starts ${phaseWhen(ph.phases[1].from)}${est} · ${left(calDays(start))}`
         : now && now.k !== "Final"
           ? `${now.k} now · final ${phaseWhen(ph.phases[4].from)}${est}`
           : days != null
@@ -5617,7 +5618,7 @@
         .join(
           "",
         )}<li class="padd"><button type="button" data-browse>+ Add skill</button></li></ol>
-      <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span class="psum"><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span><small class="muted" title="Like Hakuraku: every skill at full price (no hints, no Fast Learner), plus the white inside each gold">Effective <b class="num">${L.effectiveSp(p, SKILLS).toLocaleString("en")}</b> SP</small></span></div>
+      <div class="ptotal"><span class="muted">${p.sk.length + (uniqueRow(t) ? 1 : 0)} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span class="psum"><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span><small class="muted" title="Like Hakuraku: every skill at full price (no hints, no Fast Learner), plus the white inside each gold">Effective <b class="num">${L.effectiveSp(p, SKILLS).toLocaleString("en")}</b> SP</small></span></div>
     </div>`;
   }
   /** Rating da build (評価点), do jeito que o jogo calcula no fim do treino. */
@@ -5654,7 +5655,9 @@
     const sk = v.sk.filter(([id]) => id >= 200000);
     if (!sk.length) return "";
     const gold = sk.filter(([id]) => skillRarity(id) === 2).length;
-    return `<div class="ptotal vsp"><span class="muted">${sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><span class="psum"><span title="Like Hakuraku: every skill at full price, plus the white inside each gold">Effective <b class="num">${L.effectiveSp(v, SKILLS).toLocaleString("en")}</b> SP</span></span></div>`;
+    // a única conta como skill também
+    const n = sk.length + (v.sk.some(([id]) => id < 200000) ? 1 : 0);
+    return `<div class="ptotal vsp"><span class="muted">${n} skills${gold ? ` · ${gold} gold` : ""}</span><span class="psum"><span title="Like Hakuraku: every skill at full price, plus the white inside each gold">Effective <b class="num">${L.effectiveSp(v, SKILLS).toLocaleString("en")}</b> SP</span></span></div>`;
   }
   /** Chip com o rating de uma veteran (ícone do rank e o total). */
   function vetRateChip(v) {

@@ -459,7 +459,7 @@ function planHtml(t) {
       .join(
         "",
       )}<li class="padd"><button type="button" data-browse>+ Add skill</button></li></ol>
-    <div class="ptotal"><span class="muted">${p.sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span class="psum"><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span><small class="muted" title="Like Hakuraku: every skill at full price (no hints, no Fast Learner), plus the white inside each gold">Effective <b class="num">${L.effectiveSp(p, SKILLS).toLocaleString("en")}</b> SP</small></span></div>
+    <div class="ptotal"><span class="muted">${p.sk.length + (uniqueRow(t) ? 1 : 0)} skills${gold ? ` · ${gold} gold` : ""}</span><label class="pfast"><input type="checkbox" data-fast ${p.fast ? "checked" : ""}> Fast Learner <small class="muted">−10%</small></label><span class="psum"><span>Total <b class="num">${total.toLocaleString("en")}</b> SP</span><small class="muted" title="Like Hakuraku: every skill at full price (no hints, no Fast Learner), plus the white inside each gold">Effective <b class="num">${L.effectiveSp(p, SKILLS).toLocaleString("en")}</b> SP</small></span></div>
   </div>`;
 }
 /** Rating da build (評価点), do jeito que o jogo calcula no fim do treino. */
@@ -496,7 +496,9 @@ function vetSpHtml(v) {
   const sk = v.sk.filter(([id]) => id >= 200000);
   if (!sk.length) return "";
   const gold = sk.filter(([id]) => skillRarity(id) === 2).length;
-  return `<div class="ptotal vsp"><span class="muted">${sk.length} skills${gold ? ` · ${gold} gold` : ""}</span><span class="psum"><span title="Like Hakuraku: every skill at full price, plus the white inside each gold">Effective <b class="num">${L.effectiveSp(v, SKILLS).toLocaleString("en")}</b> SP</span></span></div>`;
+  // a única conta como skill também
+  const n = sk.length + (v.sk.some(([id]) => id < 200000) ? 1 : 0);
+  return `<div class="ptotal vsp"><span class="muted">${n} skills${gold ? ` · ${gold} gold` : ""}</span><span class="psum"><span title="Like Hakuraku: every skill at full price, plus the white inside each gold">Effective <b class="num">${L.effectiveSp(v, SKILLS).toLocaleString("en")}</b> SP</span></span></div>`;
 }
 /** Chip com o rating de uma veteran (ícone do rank e o total). */
 function vetRateChip(v) {

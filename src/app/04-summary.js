@@ -12,15 +12,16 @@ function currentHero() {
   };
   const left = (n) =>
     n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
-  // CM: antes de abrir, quando começa; durante, a fase aberta; LoH: a final, como antes
+  // CM: começa de verdade no Round 1 (a League Selection é só a escolha da liga); antes
+  // dele, quando começa; durante, a fase aberta; LoH: a final, como antes
   const ph = !isLoh(cm.id) && !CONF.manual ? pvpPhases(cm.id) : null;
   const now = ph && L.phaseNow(ph.phases);
-  const start = ph && L.phaseOpen(ph.phases[0].from);
+  const start = ph && L.phaseOpen(ph.phases[1].from);
   const est = ph && ph.est ? " (estimated)" : "";
   const when = passed
     ? `Final on ${finalLabel()} · done`
     : ph && new Date() < start
-      ? `Starts ${phaseWhen(ph.phases[0].from)}${est} · ${left(calDays(start))}`
+      ? `Round 1 starts ${phaseWhen(ph.phases[1].from)}${est} · ${left(calDays(start))}`
       : now && now.k !== "Final"
         ? `${now.k} now · final ${phaseWhen(ph.phases[4].from)}${est}`
         : days != null
