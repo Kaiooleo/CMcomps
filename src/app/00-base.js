@@ -221,6 +221,13 @@ try {
   VETS = [];
 }
 const vetById = (id) => VETS.find((v) => v.id === id);
+/** Veteranas da lista (as apagadas que ficaram só pelos vínculos não aparecem). */
+const listedVets = () => VETS.filter((v) => !v.gone);
+/** Alguma Uma (PvP, LoH ou campeonato) usa essa veteran? */
+const vetInUse = (id) =>
+  Object.values(DATA).some(
+    (d) => d && Array.isArray(d.team) && d.team.some((t) => t && t.vet === id),
+  );
 const newVetId = () =>
   "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function saveVets() {

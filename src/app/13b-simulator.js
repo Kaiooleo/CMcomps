@@ -149,7 +149,8 @@ function openInSim(t, b, cm) {
 }
 /** Builds que dá para trazer: veteranas e Umas com build nos PvPs e campeonatos. */
 function simSources() {
-  const vets = VETS.filter((v) => v.st && v.st.some(Boolean))
+  const vets = listedVets()
+    .filter((v) => v.st && v.st.some(Boolean))
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
     .map((v) => [`v:${v.id}`, `${vetTitle(v)} · ${vetDate(v)}`]);
   const pvps = [];

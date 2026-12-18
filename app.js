@@ -231,6 +231,14 @@
     VETS = [];
   }
   const vetById = (id) => VETS.find((v) => v.id === id);
+  /** Veteranas da lista (as apagadas que ficaram só pelos vínculos não aparecem). */
+  const listedVets = () => VETS.filter((v) => !v.gone);
+  /** Alguma Uma (PvP, LoH ou campeonato) usa essa veteran? */
+  const vetInUse = (id) =>
+    Object.values(DATA).some(
+      (d) =>
+        d && Array.isArray(d.team) && d.team.some((t) => t && t.vet === id),
+    );
   const newVetId = () =>
     "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   function saveVets() {
@@ -1106,14 +1114,21 @@
     setNav("vets");
     pickerPvp = null;
     pickerPvpId = null;
+    // as apagadas que nenhuma Uma usa mais saem de vez
+    if (VETS.some((v) => v.gone && !vetInUse(v.id))) {
+      VETS = VETS.filter((v) => !v.gone || vetInUse(v.id));
+      saveVets();
+    }
     const q = vetFilter.q.toLowerCase();
-    const list = VETS.filter(
-      (v) =>
-        (!vetFilter.style || v.style === vetFilter.style) &&
-        (!q ||
-          vetTitle(v).toLowerCase().includes(q) ||
-          v.nick.toLowerCase().includes(q)),
-    ).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const list = listedVets()
+      .filter(
+        (v) =>
+          (!vetFilter.style || v.style === vetFilter.style) &&
+          (!q ||
+            vetTitle(v).toLowerCase().includes(q) ||
+            v.nick.toLowerCase().includes(q)),
+      )
+      .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const card = (v) => {
       const style = L.VET_STYLES[v.style];
       return `<a class="panel vcard" href="#vet-${esc(v.id)}">
@@ -1136,7 +1151,7 @@
     $("#app").innerHTML = `
   <section class="cmhead">
     <div class="ttl"><div class="label">Trained Umas</div><h1>Veterans</h1></div>
-    <div class="meta"><span class="chip">${VETS.length} saved</span></div>
+    <div class="meta"><span class="chip">${listedVets().length} saved</span></div>
     <div class="nav2">
       <label class="btn">Import JSON<input type="file" id="vet-file" accept=".json,application/json" hidden></label>
     </div>
@@ -1146,7 +1161,7 @@
     <input type="search" id="vet-q" placeholder="Search by name or nickname" aria-label="Search veterans by name or nickname" value="${esc(vetFilter.q)}">
     <div class="seg">${styles}</div>
   </div>
-  <section class="vgrid">${list.map(card).join("") || `<p class="note">${VETS.length ? "No veteran matches the filter." : "No veterans yet."}</p>`}</section>`;
+  <section class="vgrid">${list.map(card).join("") || `<p class="note">${listedVets().length ? "No veteran matches the filter." : "No veterans yet."}</p>`}</section>`;
     $("#vet-q").addEventListener("input", (e) => {
       vetFilter.q = e.target.value;
       const pos = e.target.selectionStart;
@@ -1307,7 +1322,7 @@
   }
   ${v.par.length ? `<section class="panel"><div class="label">Parents</div>${parents}</section>` : ""}
   ${v.deck.length ? `<section class="panel"><div class="label">Deck used in training</div>${deck}</section>` : ""}
-  <div class="toptbar"><button type="button" class="btn danger" id="vet-del">Delete veteran</button></div>`;
+  <div class="toptbar">${v.gone ? '<span class="muted">Deleted from your list, kept for the Umas that use it.</span><button type="button" class="btn" id="vet-back">Put back in the list</button>' : '<button type="button" class="btn danger" id="vet-del">Delete veteran</button>'}</div>`;
     $("#vet-nick").addEventListener("input", (e) => {
       v.nick = e.target.value.slice(0, 40);
       saveVets();
@@ -1316,12 +1331,27 @@
       v.note = e.target.value.slice(0, 500);
       saveVets();
     });
-    $("#vet-del").addEventListener("click", () => {
-      if (!confirm(`Delete this veteran (${vetTitle(v)})?`)) return;
-      VETS = VETS.filter((x) => x.id !== v.id);
-      saveVets();
-      location.replace("#vets");
-    });
+    // apagar: se alguma Uma de PvP usa essa veteran, ela sai só da lista e o vínculo fica
+    if (v.gone)
+      $("#vet-back").addEventListener("click", () => {
+        delete v.gone;
+        saveVets();
+        route();
+      });
+    else
+      $("#vet-del").addEventListener("click", () => {
+        const used = vetInUse(v.id);
+        if (
+          !confirm(
+            `Delete this veteran (${vetTitle(v)})?${used ? "\n\nIt stays linked to the Umas that use it in your PvPs." : ""}`,
+          )
+        )
+          return;
+        if (used) v.gone = true;
+        else VETS = VETS.filter((x) => x.id !== v.id);
+        saveVets();
+        location.replace("#vets");
+      });
   }
 
   /* ---------- Resumo ---------- */
@@ -6035,7 +6065,7 @@
     if (vets) {
       fil.innerHTML =
         (kind === "char"
-          ? `<button type="button" class="tog" data-mode="chars" aria-pressed="true">Characters</button><button type="button" class="tog" data-mode="vets" aria-pressed="false">My veterans (${VETS.filter((v) => v.fac.length || v.par.length).length})</button>`
+          ? `<button type="button" class="tog" data-mode="chars" aria-pressed="true">Characters</button><button type="button" class="tog" data-mode="vets" aria-pressed="false">My veterans (${listedVets().filter((v) => v.fac.length || v.par.length).length})</button>`
           : "") +
         (vets.base
           ? `<button type="button" class="tog" data-same aria-pressed="true">Only ${esc(L.baseName(vets.base))}</button>`
@@ -6197,14 +6227,17 @@
     const base = picker.vets.base ? L.baseName(picker.vets.base) : null;
     // como parent só servem as importadas (têm sparks e os próprios pais)
     const asParent = picker.kind === "char";
-    const rows = VETS.filter(
-      (v) =>
-        (!asParent || v.fac.length || v.par.length) &&
-        (!pickerState.sameOnly || !base || L.baseName(vetTitle(v)) === base) &&
-        (!q ||
-          vetTitle(v).toLowerCase().includes(q) ||
-          v.nick.toLowerCase().includes(q)),
-    )
+    const rows = listedVets()
+      .filter(
+        (v) =>
+          (!asParent || v.fac.length || v.par.length) &&
+          (!pickerState.sameOnly ||
+            !base ||
+            L.baseName(vetTitle(v)) === base) &&
+          (!q ||
+            vetTitle(v).toLowerCase().includes(q) ||
+            v.nick.toLowerCase().includes(q)),
+      )
       .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
       .map((v) => {
         const b = L.baseName(vetTitle(v));
@@ -6228,7 +6261,7 @@
       });
     list.innerHTML = rows.length
       ? rows.join("")
-      : `<p class="empty">${VETS.length ? "No veteran matches." : "No veterans yet. Add them in the Veterans tab."}${asParent ? " Only veterans imported from the game JSON can be parents." : ""}</p>`;
+      : `<p class="empty">${listedVets().length ? "No veteran matches." : "No veterans yet. Add them in the Veterans tab."}${asParent ? " Only veterans imported from the game JSON can be parents." : ""}</p>`;
     list.querySelectorAll("[data-vid]").forEach((b) =>
       b.addEventListener("click", () => {
         const v = vetById(b.dataset.vid);
@@ -7430,7 +7463,8 @@
   }
   /** Builds que dá para trazer: veteranas e Umas com build nos PvPs e campeonatos. */
   function simSources() {
-    const vets = VETS.filter((v) => v.st && v.st.some(Boolean))
+    const vets = listedVets()
+      .filter((v) => v.st && v.st.some(Boolean))
       .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
       .map((v) => [`v:${v.id}`, `${vetTitle(v)} · ${vetDate(v)}`]);
     const pvps = [];

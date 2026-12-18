@@ -73,7 +73,7 @@ function openPicker(
   if (vets) {
     fil.innerHTML =
       (kind === "char"
-        ? `<button type="button" class="tog" data-mode="chars" aria-pressed="true">Characters</button><button type="button" class="tog" data-mode="vets" aria-pressed="false">My veterans (${VETS.filter((v) => v.fac.length || v.par.length).length})</button>`
+        ? `<button type="button" class="tog" data-mode="chars" aria-pressed="true">Characters</button><button type="button" class="tog" data-mode="vets" aria-pressed="false">My veterans (${listedVets().filter((v) => v.fac.length || v.par.length).length})</button>`
         : "") +
       (vets.base
         ? `<button type="button" class="tog" data-same aria-pressed="true">Only ${esc(L.baseName(vets.base))}</button>`
@@ -235,14 +235,15 @@ function renderVetPicker(q, list) {
   const base = picker.vets.base ? L.baseName(picker.vets.base) : null;
   // como parent só servem as importadas (têm sparks e os próprios pais)
   const asParent = picker.kind === "char";
-  const rows = VETS.filter(
-    (v) =>
-      (!asParent || v.fac.length || v.par.length) &&
-      (!pickerState.sameOnly || !base || L.baseName(vetTitle(v)) === base) &&
-      (!q ||
-        vetTitle(v).toLowerCase().includes(q) ||
-        v.nick.toLowerCase().includes(q)),
-  )
+  const rows = listedVets()
+    .filter(
+      (v) =>
+        (!asParent || v.fac.length || v.par.length) &&
+        (!pickerState.sameOnly || !base || L.baseName(vetTitle(v)) === base) &&
+        (!q ||
+          vetTitle(v).toLowerCase().includes(q) ||
+          v.nick.toLowerCase().includes(q)),
+    )
     .sort((a, b) => (b.date || "").localeCompare(a.date || ""))
     .map((v) => {
       const b = L.baseName(vetTitle(v));
@@ -266,7 +267,7 @@ function renderVetPicker(q, list) {
     });
   list.innerHTML = rows.length
     ? rows.join("")
-    : `<p class="empty">${VETS.length ? "No veteran matches." : "No veterans yet. Add them in the Veterans tab."}${asParent ? " Only veterans imported from the game JSON can be parents." : ""}</p>`;
+    : `<p class="empty">${listedVets().length ? "No veteran matches." : "No veterans yet. Add them in the Veterans tab."}${asParent ? " Only veterans imported from the game JSON can be parents." : ""}</p>`;
   list.querySelectorAll("[data-vid]").forEach((b) =>
     b.addEventListener("click", () => {
       const v = vetById(b.dataset.vid);

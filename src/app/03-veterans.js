@@ -110,14 +110,21 @@ function viewVets() {
   setNav("vets");
   pickerPvp = null;
   pickerPvpId = null;
+  // as apagadas que nenhuma Uma usa mais saem de vez
+  if (VETS.some((v) => v.gone && !vetInUse(v.id))) {
+    VETS = VETS.filter((v) => !v.gone || vetInUse(v.id));
+    saveVets();
+  }
   const q = vetFilter.q.toLowerCase();
-  const list = VETS.filter(
-    (v) =>
-      (!vetFilter.style || v.style === vetFilter.style) &&
-      (!q ||
-        vetTitle(v).toLowerCase().includes(q) ||
-        v.nick.toLowerCase().includes(q)),
-  ).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const list = listedVets()
+    .filter(
+      (v) =>
+        (!vetFilter.style || v.style === vetFilter.style) &&
+        (!q ||
+          vetTitle(v).toLowerCase().includes(q) ||
+          v.nick.toLowerCase().includes(q)),
+    )
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   const card = (v) => {
     const style = L.VET_STYLES[v.style];
     return `<a class="panel vcard" href="#vet-${esc(v.id)}">
@@ -140,7 +147,7 @@ function viewVets() {
   $("#app").innerHTML = `
 <section class="cmhead">
   <div class="ttl"><div class="label">Trained Umas</div><h1>Veterans</h1></div>
-  <div class="meta"><span class="chip">${VETS.length} saved</span></div>
+  <div class="meta"><span class="chip">${listedVets().length} saved</span></div>
   <div class="nav2">
     <label class="btn">Import JSON<input type="file" id="vet-file" accept=".json,application/json" hidden></label>
   </div>
@@ -150,7 +157,7 @@ function viewVets() {
   <input type="search" id="vet-q" placeholder="Search by name or nickname" aria-label="Search veterans by name or nickname" value="${esc(vetFilter.q)}">
   <div class="seg">${styles}</div>
 </div>
-<section class="vgrid">${list.map(card).join("") || `<p class="note">${VETS.length ? "No veteran matches the filter." : "No veterans yet."}</p>`}</section>`;
+<section class="vgrid">${list.map(card).join("") || `<p class="note">${listedVets().length ? "No veteran matches the filter." : "No veterans yet."}</p>`}</section>`;
   $("#vet-q").addEventListener("input", (e) => {
     vetFilter.q = e.target.value;
     const pos = e.target.selectionStart;
@@ -311,7 +318,7 @@ ${
 }
 ${v.par.length ? `<section class="panel"><div class="label">Parents</div>${parents}</section>` : ""}
 ${v.deck.length ? `<section class="panel"><div class="label">Deck used in training</div>${deck}</section>` : ""}
-<div class="toptbar"><button type="button" class="btn danger" id="vet-del">Delete veteran</button></div>`;
+<div class="toptbar">${v.gone ? '<span class="muted">Deleted from your list, kept for the Umas that use it.</span><button type="button" class="btn" id="vet-back">Put back in the list</button>' : '<button type="button" class="btn danger" id="vet-del">Delete veteran</button>'}</div>`;
   $("#vet-nick").addEventListener("input", (e) => {
     v.nick = e.target.value.slice(0, 40);
     saveVets();
@@ -320,10 +327,25 @@ ${v.deck.length ? `<section class="panel"><div class="label">Deck used in traini
     v.note = e.target.value.slice(0, 500);
     saveVets();
   });
-  $("#vet-del").addEventListener("click", () => {
-    if (!confirm(`Delete this veteran (${vetTitle(v)})?`)) return;
-    VETS = VETS.filter((x) => x.id !== v.id);
-    saveVets();
-    location.replace("#vets");
-  });
+  // apagar: se alguma Uma de PvP usa essa veteran, ela sai só da lista e o vínculo fica
+  if (v.gone)
+    $("#vet-back").addEventListener("click", () => {
+      delete v.gone;
+      saveVets();
+      route();
+    });
+  else
+    $("#vet-del").addEventListener("click", () => {
+      const used = vetInUse(v.id);
+      if (
+        !confirm(
+          `Delete this veteran (${vetTitle(v)})?${used ? "\n\nIt stays linked to the Umas that use it in your PvPs." : ""}`,
+        )
+      )
+        return;
+      if (used) v.gone = true;
+      else VETS = VETS.filter((x) => x.id !== v.id);
+      saveVets();
+      location.replace("#vets");
+    });
 }

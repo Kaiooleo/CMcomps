@@ -947,3 +947,17 @@ test("backup leva as Umas B (e lê backups antigos, sem elas)", () => {
     null,
   );
 });
+
+test("veterans: a apagada que ainda é usada fica guardada (gone) e continua assim ao importar de novo", () => {
+  const [v] = L.parseVets([
+    { id: "v1", ext: "1@a", n: "Special Week", gone: true },
+  ]);
+  assert.equal(v.gone, true);
+  const r = L.mergeVets(
+    [v],
+    [{ ...v, gone: undefined, st: [1, 2, 3, 4, 5] }],
+    () => "x",
+  );
+  assert.equal(r.vets[0].gone, true);
+  assert.equal(L.parseVets([{ id: "v2" }])[0].gone, undefined);
+});

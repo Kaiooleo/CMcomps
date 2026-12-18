@@ -1408,6 +1408,8 @@
       ? String(v.date).slice(0, 19)
       : "";
     b.note = str(v.note, 500);
+    // apagada da lista, mas guardada porque alguma Uma de PvP ainda usa a build dela
+    if (v.gone) b.gone = true;
     return b;
   }
 
@@ -1491,7 +1493,13 @@
       const i = v.ext ? byExt.get(v.ext) : undefined;
       if (i != null) {
         const old = out[i];
-        out[i] = { ...v, id: old.id, nick: old.nick, note: old.note };
+        out[i] = {
+          ...v,
+          id: old.id,
+          nick: old.nick,
+          note: old.note,
+          ...(old.gone ? { gone: true } : {}),
+        };
         updated++;
       } else {
         const nv = { ...v, id: newId() };
