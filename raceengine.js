@@ -796,6 +796,7 @@ const POS = {
     'End Closer': { early: [7, 9], end: { s: [[6, 9], [5, 9]], m: [[4, 8], [4, 8]], d: [[4, 8], [4, 8]], l: [[3, 7], [3, 7]] } },
 };
 const N_UMAS = 9;
+const POS_OBS_MIN = 20;
 /**
  * LoH: 12 Umas, 6 delas NPCs bem mais fracas. Início/meio: as de 9 esticadas para 12; no fim as
  * NPCs ficam no fundo e as jogadoras disputam as 6 primeiras posições.
@@ -900,6 +901,7 @@ function positionWeight(o, id) {
     }
     const d = distKey(CourseData_1.CourseHelpers.getCourse(o.courseId).distance);
     const n = o.numUmas || N_UMAS;
+    const obs = n === N_UMAS && o.posObs && o.posObs.length >= POS_OBS_MIN ? o.posObs : null;
     let best = null;
     let back = null;
     for (const b of branches) {
@@ -907,6 +909,20 @@ function positionWeight(o, id) {
         if (!need)
             continue;
         const ph = phaseOf(b);
+        if (obs) {
+            // replays: fração das vezes em que a Uma do estilo estava nas posições que a skill pede
+            const cols = ph === 0 ? [0, 1] : [ph + 1];
+            let ok = 0, all = 0;
+            for (const q of obs)
+                for (const c of cols) {
+                    all++;
+                    if (q[c] >= need[0] && q[c] <= need[1])
+                        ok++;
+                }
+            const w = Math.max(0.1, Math.round((ok / all) * 100) / 100);
+            best = best == null ? w : Math.max(best, w);
+            continue;
+        }
         let [lo, hi] = n === 12 ? (ph === 0 ? LOH_EARLY : LOH_END)[o.style] : ph === 0 ? tab.early : tab.end[d][ph - 1];
         if (ph > 0) {
             if (back == null)

@@ -207,6 +207,11 @@ export interface SimInput {
   witChecks?: boolean;
   /** Umas na sala: 9 (CM, padrão) ou 12 (LoH, 6 delas NPCs) */
   numUmas?: number;
+  /**
+   * Colocações reais do estilo nas salas do jogador (replays): cada item é [início, meio, fim,
+   * reta final]. Com POS_OBS_MIN ou mais, o Finder usa isso no lugar da tabela POS.
+   */
+  posObs?: number[][];
   /** false: Front Runner sem a disputa pela ponta (spot struggle), como quando corre sozinho */
   spotStruggle?: boolean;
   /** true: dueling na reta final assim que der (como se uma rival ficasse ao lado) */
@@ -816,6 +821,7 @@ const POS: Record<string, { early: Rng; end: Record<string, [Rng, Rng]> }> = {
   'End Closer': { early: [7, 9], end: { s: [[6, 9], [5, 9]], m: [[4, 8], [4, 8]], d: [[4, 8], [4, 8]], l: [[3, 7], [3, 7]] } },
 };
 const N_UMAS = 9;
+const POS_OBS_MIN = 20;
 /**
  * LoH: 12 Umas, 6 delas NPCs bem mais fracas. Início/meio: as de 9 esticadas para 12; no fim as
  * NPCs ficam no fundo e as jogadoras disputam as 6 primeiras posições.
@@ -898,12 +904,22 @@ export function positionWeight(o: SimInput, id: string): number | null {
   }
   const d = distKey(CourseHelpers.getCourse(o.courseId).distance);
   const n = o.numUmas || N_UMAS;
+  const obs = n === N_UMAS && o.posObs && o.posObs.length >= POS_OBS_MIN ? o.posObs : null;
   let best: number | null = null;
   let back: number | null = null;
   for (const b of branches) {
     const need = orderRange(b, n);
     if (!need) continue;
     const ph = phaseOf(b);
+    if (obs) {
+      // replays: fração das vezes em que a Uma do estilo estava nas posições que a skill pede
+      const cols = ph === 0 ? [0, 1] : [ph + 1];
+      let ok = 0, all = 0;
+      for (const q of obs) for (const c of cols) { all++; if (q[c] >= need[0] && q[c] <= need[1]) ok++; }
+      const w = Math.max(0.1, Math.round((ok / all) * 100) / 100);
+      best = best == null ? w : Math.max(best, w);
+      continue;
+    }
     let [lo, hi] = n === 12 ? (ph === 0 ? LOH_EARLY : LOH_END)[o.style] : ph === 0 ? tab.early : tab.end[d][ph - 1];
     if (ph > 0) {
       if (back == null) back = Math.min(2, Math.floor((1 - fullSpurtOf(o)) / 0.25 + 1e-9));

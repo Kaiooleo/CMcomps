@@ -315,6 +315,10 @@ function engineInput(t, b, cm) {
     ...(raceDuel ? { dueling: true } : {}),
     // LoH: sala de 12 (6 NPCs); o simulador geral fica com 9
     ...(!cm.sim && isLoh(cm.id || "") ? { numUmas: 12 } : {}),
+    // colocações reais do estilo nas salas desse CM (replays importados)
+    ...(!cm.sim && cm.id && posObsFor(cm.id, t.st || "Pace Chaser")
+      ? { posObs: posObsFor(cm.id, t.st || "Pace Chaser") }
+      : {}),
     ...pinsFor(t, ids),
   };
 }

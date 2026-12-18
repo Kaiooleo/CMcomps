@@ -1521,12 +1521,19 @@
     return list.map(normalizeVet).filter((v) => v.id);
   }
 
-  function makeBackup(data, now = new Date(), vets = [], umab = {}) {
+  function makeBackup(
+    data,
+    now = new Date(),
+    vets = [],
+    umab = {},
+    replays = {},
+  ) {
     return {
       app: "cmcomps",
       ...serialize(data),
       vets,
       umab,
+      replays,
       saved: now.toISOString(),
     };
   }
@@ -1534,6 +1541,16 @@
   function backupUmab(text) {
     try {
       const u = JSON.parse(text).umab;
+      return u && typeof u === "object" && !Array.isArray(u) ? u : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** Replays importados de um arquivo de backup; null em backups antigos. */
+  function backupReplays(text) {
+    try {
+      const u = JSON.parse(text).replays;
       return u && typeof u === "object" && !Array.isArray(u) ? u : null;
     } catch (_) {
       return null;
@@ -1668,6 +1685,254 @@
     return true;
   }
 
+  /* ---------- replays das corridas (JSON exportado do jogo) ---------- */
+  /**
+   * Lê os dados binários da corrida (simDataBase64 já descomprimido): quadros (distância,
+   * HP e rushed de cada Uma), resultado e eventos (tipo 3 = skill ativou: [Uma, skill]).
+   */
+  function readSimData(bytes) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let o = 0;
+    const i32 = () => {
+      const v = dv.getInt32(o, true);
+      o += 4;
+      return v;
+    };
+    // bloco com tamanho na frente, que não usamos
+    const skip = () => {
+      const n = i32();
+      o += n;
+    };
+    const maxlen = dv.getInt32(0, true);
+    o = 4 + maxlen;
+    o += 4; // distância máxima
+    const hn = i32();
+    const hfs = i32();
+    const hrs = i32();
+    skip();
+    const fc = i32();
+    const fs = i32();
+    const frames = [];
+    for (let f = 0; f < fc; f++) {
+      const t = dv.getFloat32(o, true);
+      const hs = [];
+      for (let h = 0; h < hn; h++) {
+        const b = o + 4 + h * hfs;
+        hs.push([
+          dv.getFloat32(b, true),
+          dv.getUint16(b + 8, true),
+          dv.getInt8(b + 10),
+        ]);
+      }
+      frames.push([t, hs]);
+      o += fs;
+    }
+    skip();
+    o += hn * hrs;
+    skip();
+    const ec = i32();
+    const events = [];
+    for (let e = 0; e < ec; e++) {
+      const sz = dv.getInt16(o, true);
+      o += 2;
+      const typ = dv.getInt8(o + 4);
+      const pc = dv.getInt8(o + 5);
+      const ps = [];
+      for (let k = 0; k < pc; k++) ps.push(dv.getInt32(o + 6 + 4 * k, true));
+      events.push([typ, ps]);
+      o += sz;
+    }
+    return { hn, frames, events };
+  }
+  // estilo no replay: 1–4 como no jogo, 5 = Runaway (Front Runner com o estilo especial)
+  const REPLAY_STYLES = [
+    "",
+    "Front Runner",
+    "Pace Chaser",
+    "Late Surger",
+    "End Closer",
+    "Runaway",
+  ];
+  // pontos da corrida em que guardamos a colocação de cada Uma: início, meio, fim e reta final
+  const REPLAY_CHECKS = [1 / 6, 1 / 2, 3 / 4, 7 / 8];
+  /**
+   * Resumo compacto de uma corrida, para guardar: semente (s), quando foi jogada (t, em ms)
+   * e, de cada Uma (h), carta (c), estilo (y), time da sala (m), colocação final (p) e
+   * colocação nos pontos de REPLAY_CHECKS (q). As do jogador têm o: 1, o id dela no jogo
+   * (tid), as skills que tinha (k) e as que ativaram (a), e se ficou rushed (r), entrou em
+   * spot struggle (ss) ou em dueling (du).
+   */
+  function replaySummary(j, sim, t = 0) {
+    const own = new Set(
+      (j.playerTeamMemberArray || []).map((m) => m.horseIndex),
+    );
+    const dist = (j.raceCourseSet && j.raceCourseSet.distance) || 0;
+    const fr = sim ? sim.frames : [];
+    // colocação da Uma i quando ela mesma passa pelo ponto
+    const rankAt = (i, frac) => {
+      const f = fr.find(([, hs]) => hs[i] && hs[i][0] >= dist * frac);
+      if (!f) return 0;
+      const me = f[1][i][0];
+      return 1 + f[1].filter((h, k) => k !== i && h[0] > me).length;
+    };
+    const evOf = (typ, i) =>
+      sim && sim.events.some(([y, p]) => y === typ && p[0] === i);
+    const h = (j.raceHorse || []).map((rh) => {
+      const rd = rh.responseHorseData || {};
+      const i = rh.horseIndex;
+      const y =
+        rh.runningStyleEx && rh.runningStyleEx !== "None"
+          ? 5
+          : rd.running_style || 0;
+      const o = {
+        c: rd.card_id || 0,
+        y,
+        m: rd.team_id || 0,
+        p: (rh.finishOrder || 0) + 1,
+        q: sim ? REPLAY_CHECKS.map((x) => rankAt(i, x)) : [],
+      };
+      if (own.has(i)) {
+        o.o = 1;
+        o.tid = rd.trained_chara_id || 0;
+        o.k = (rd.skill_array || []).map((x) => x.skill_id).filter(Boolean);
+        if (sim) {
+          o.a = [
+            ...new Set(
+              sim.events
+                .filter(([y2, p]) => y2 === 3 && p[0] === i)
+                .map(([, p]) => p[1]),
+            ),
+          ];
+          o.r = fr.some(([, hs]) => hs[i] && hs[i][2] !== 0) ? 1 : 0;
+          o.ss = evOf(4, i) ? 1 : 0;
+          o.du = evOf(5, i) ? 1 : 0;
+        }
+      }
+      return o;
+    });
+    return { s: j.randomSeed, t, ty: j.raceType || "", dist, h };
+  }
+  /**
+   * Em que dia do CM (que termina em `end`) a corrida foi jogada: 0–3 os dias dos rounds,
+   * 5 a final; -1 fora do CM. Os dias viram às 22:00 UTC, como as fases.
+   */
+  function replayDay(t, end) {
+    if (!validDate(end) || !t) return -1;
+    const k = Math.floor((t - phaseOpen(addDays(end, -6)).getTime()) / 864e5);
+    return k >= 0 && k <= 3 ? k : k === 5 ? 5 : -1;
+  }
+  /** Juntou corridas novas às guardadas (sem repetir a mesma corrida). */
+  function mergeReplays(saved, incoming) {
+    const seen = new Set((saved || []).map((r) => `${r.s}@${r.t}`));
+    const out = [...(saved || [])];
+    for (const r of incoming) {
+      const k = `${r.s}@${r.t}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(r);
+    }
+    return out.sort((a, b) => a.t - b.t);
+  }
+  const replayWon = (r) => r.h.some((x) => x.o && x.p === 1);
+  /**
+   * O que os replays de um CM dizem dos rounds: vitórias/corridas de cada dia ("13/20";
+   * "" se não tem corrida do dia) e, por Uma do jogador (tid), corridas e vitórias.
+   */
+  function replayRounds(list, end) {
+    const days = Array.from({ length: ROUNDS }, () => ({ w: 0, n: 0 }));
+    const umas = new Map();
+    let final = null;
+    for (const r of list) {
+      const d = replayDay(r.t, end);
+      if (d === 5) final = r;
+      if (d < 0 || d > 3) continue;
+      days[d].n++;
+      if (replayWon(r)) days[d].w++;
+      for (const x of r.h) {
+        if (!x.o) continue;
+        const u = umas.get(x.tid) || { tid: x.tid, c: x.c, n: 0, w: 0 };
+        u.n++;
+        if (x.p === 1) u.w++;
+        umas.set(x.tid, u);
+      }
+    }
+    return {
+      rat: days.map((x) => (x.n ? `${x.w}/${x.n}` : "")),
+      umas: [...umas.values()],
+      final,
+    };
+  }
+  /**
+   * Estatísticas de cada Uma do jogador nos replays: corridas, vitórias, colocação média,
+   * rushed, spot struggle, dueling, colocações nos pontos da corrida e a taxa de ativação
+   * de cada skill que ela tinha.
+   */
+  function replayStats(list) {
+    const by = new Map();
+    for (const r of list)
+      for (const x of r.h) {
+        if (!x.o) continue;
+        const u = by.get(x.tid) || {
+          tid: x.tid,
+          c: x.c,
+          y: x.y,
+          n: 0,
+          w: 0,
+          pl: 0,
+          r: 0,
+          ss: 0,
+          du: 0,
+          q: [],
+          sk: {},
+        };
+        u.n++;
+        if (x.p === 1) u.w++;
+        u.pl += x.p;
+        u.r += x.r || 0;
+        u.ss += x.ss || 0;
+        u.du += x.du || 0;
+        u.q.push(x.q);
+        const acts = new Set(x.a || []);
+        for (const k of x.k || []) {
+          const e = u.sk[k] || [0, 0];
+          e[1]++;
+          if (acts.has(k)) e[0]++;
+          u.sk[k] = e;
+        }
+        by.set(x.tid, u);
+      }
+    return [...by.values()].map((u) => ({ ...u, pl: u.n ? u.pl / u.n : 0 }));
+  }
+  /**
+   * Meta das salas: estilos e Umas das rivais (corridas × Uma) e, por estilo, as colocações
+   * de todas as Umas da sala nos pontos da corrida (para o Finder).
+   */
+  function replayMeta(list) {
+    const styles = {};
+    const cards = {};
+    const pos = {};
+    let races = 0;
+    for (const r of list) {
+      races++;
+      const ownTeam = (r.h.find((x) => x.o) || {}).m;
+      for (const x of r.h) {
+        const st = REPLAY_STYLES[x.y];
+        if (!st) continue;
+        if (x.m !== ownTeam) {
+          styles[st] = (styles[st] || 0) + 1;
+          cards[x.c] = (cards[x.c] || 0) + 1;
+        }
+        if (
+          x.q &&
+          x.q.length === REPLAY_CHECKS.length &&
+          x.q.every((v) => v > 0)
+        )
+          (pos[st] = pos[st] || []).push(x.q);
+      }
+    }
+    return { races, styles, cards, pos };
+  }
+
   return {
     releasedBy,
     charaId,
@@ -1689,6 +1954,14 @@
     resolveCurrent,
     dist,
     RACES_PER_DAY,
+    readSimData,
+    replaySummary,
+    replayDay,
+    mergeReplays,
+    replayRounds,
+    replayStats,
+    replayMeta,
+    REPLAY_STYLES,
     parseRound,
     isValidRound,
     roundTotals,
@@ -1763,6 +2036,7 @@
     vetFromGame,
     mergeVets,
     backupUmab,
+    backupReplays,
     isOwnVet,
     vetExt,
     parseVets,

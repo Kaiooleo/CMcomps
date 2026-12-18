@@ -384,6 +384,34 @@ test("peso de colocação no Finder: Barcarole (1º–4º na reta final) por est
   assert.equal(E.positionWeight(o("End Closer"), "200331"), null);
 });
 
+test("peso de colocação no Finder: posições reais dos replays no lugar da tabela", () => {
+  const o = {
+    courseId: 10606,
+    style: "End Closer",
+    st: [1200, 1400, 1200, 1000, 1100],
+    ground: 1,
+    weather: 1,
+    season: 1,
+    mood: 2,
+    distApt: "S",
+    surfApt: "A",
+    styleApt: "A",
+    skills: [],
+    debuffs: [],
+  };
+  // Barcarole pede 1º–4º na reta final: em 30 de 40 corridas a End Closer estava lá
+  const posObs = [
+    ...Array(30).fill([8, 8, 6, 3]),
+    ...Array(10).fill([9, 9, 8, 7]),
+  ];
+  assert.equal(R.positionWeight({ ...o, posObs }, "110151"), 0.75);
+  // poucas corridas: fica a tabela
+  assert.equal(
+    R.positionWeight({ ...o, posObs: posObs.slice(0, 10) }, "110151"),
+    0.4,
+  );
+});
+
 test("LoH: sala de 12 (order_rate e tabela de posições próprias)", () => {
   const o = (style, numUmas) => ({
     courseId: 10606,

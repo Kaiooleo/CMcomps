@@ -13,6 +13,8 @@ const browser = [
   "URL",
   "Image",
   "Blob",
+  "DecompressionStream",
+  "atob",
   "File",
   "FileReader",
   "confirm",

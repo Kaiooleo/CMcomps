@@ -6962,3 +6962,128 @@ select.rwit.off {
   gap: 4px;
   margin-right: 8px;
 }
+
+/* ---------- Replays (página do PvP) ---------- */
+.rpanel {
+  display: grid;
+  gap: 12px;
+}
+.rpbtns {
+  display: flex;
+  gap: 8px;
+}
+.rpbtns label {
+  cursor: pointer;
+}
+.rprounds,
+.rpnums,
+.rppos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.rprounds span,
+.rpnums span,
+.rppos span {
+  display: grid;
+  gap: 1px;
+}
+.rprounds small,
+.rpnums small,
+.rppos small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rpumas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+.rpuma {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.rphead {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.rpuma .av {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex: none;
+}
+.rpuma .av :is(img, .spr) {
+  width: 100%;
+  height: 100%;
+}
+.rpsk summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rpsk ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.rpsk li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 40px;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.rpsk .rsn {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rpsk .t {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.rpsk .t i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.rpsk b {
+  text-align: right;
+}
+.rpposrow {
+  display: grid;
+  grid-template-columns: 110px 32px 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.rpposrow > small {
+  color: var(--muted);
+}
+.rpanel .mumas {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+}
+@media (max-width: 640px) {
+  .rpposrow {
+    grid-template-columns: 1fr auto;
+  }
+  .rpposrow .rppos {
+    grid-column: 1 / -1;
+  }
+}

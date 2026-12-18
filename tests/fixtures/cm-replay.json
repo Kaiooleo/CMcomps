@@ -1,0 +1,288 @@
+{
+  "raceType": "Champions",
+  "randomSeed": 1032490848,
+  "raceCourseSet": { "distance": 1600 },
+  "playerTeamMemberArray": [
+    { "horseIndex": 1 },
+    { "horseIndex": 4 },
+    { "horseIndex": 8 }
+  ],
+  "raceHorse": [
+    {
+      "horseIndex": 0,
+      "finishOrder": 7,
+      "runningStyleEx": "None",
+      "responseHorseData": {
+        "card_id": 101902,
+        "running_style": 3,
+        "team_id": 1,
+        "trained_chara_id": 1238,
+        "skill_array": [
+          { "skill_id": 110191, "level": 4 },
+          { "skill_id": 200012, "level": 1 },
+          { "skill_id": 200132, "level": 1 },
+          { "skill_id": 200192, "level": 1 },
+          { "skill_id": 200371, "level": 1 },
+          { "skill_id": 200461, "level": 1 },
+          { "skill_id": 200491, "level": 1 },
+          { "skill_id": 200512, "level": 1 },
+          { "skill_id": 200582, "level": 1 },
+          { "skill_id": 201032, "level": 1 },
+          { "skill_id": 201052, "level": 1 },
+          { "skill_id": 201062, "level": 1 },
+          { "skill_id": 201532, "level": 1 },
+          { "skill_id": 201591, "level": 1 },
+          { "skill_id": 201601, "level": 1 },
+          { "skill_id": 202282, "level": 1 },
+          { "skill_id": 202341, "level": 1 }
+        ]
+      }
+    },
+    {
+      "horseIndex": 1,
+      "finishOrder": 8,
+      "runningStyleEx": "None",
+      "responseHorseData": {
+        "card_id": 101701,
+        "running_style": 4,
+        "team_id": 2,
+        "trained_chara_id": 5332,
+        "skill_array": [
+          { "skill_id": 100171, "level": 4 },
+          { "skill_id": 200642, "level": 1 },
+          { "skill_id": 200691, "level": 1 },
+          { "skill_id": 200801, "level": 1 },
+          { "skill_id": 200811, "level": 1 },
+          { "skill_id": 200851, "level": 1 },
+          { "skill_id": 200881, "level": 1 },
+          { "skill_id": 200891, "level": 1 },
+          { "skill_id": 200911, "level": 1 },
+          { "skill_id": 200941, "level": 1 },
+          { "skill_id": 201151, "level": 1 },
+          { "skill_id": 201512, "level": 1 },
+          { "skill_id": 201611, "level": 1 },
+          { "skill_id": 202362, "level": 1 },
+          { "skill_id": 210022, "level": 1 },
+          { "skill_id": 210032, "level": 1 },
+          { "skill_id": 210042, "level": 1 },
+          { "skill_id": 910071, "level": 1 }
+        ]
+      }
+    },
+    {
+      "horseIndex": 2,
+      "finishOrder": 6,
+      "runningStyleEx": "None",
+      "responseHorseData": {
+        "card_id": 100601,
+        "running_style": 2,
+        "team_id": 3,
+        "trained_chara_id": 2387,
+        "skill_array": [
+          { "skill_id": 100061, "level": 5 },
+          { "skill_id": 200331, "level": 1 },
+          { "skill_id": 200341, "level": 1 },
+          { "skill_id": 200352, "level": 1 },
+          { "skill_id": 200362, "level": 1 },
+          { "skill_id": 200372, "level": 1 },
+          { "skill_id": 201062, "level": 1 },
+          { "skill_id": 201311, "level": 1 },
+          { "skill_id": 201351, "level": 1 },
+          { "skill_id": 201362, "level": 1 },
+          { "skill_id": 201531, "level": 1 },
+          { "skill_id": 201662, "level": 1 },
+          { "skill_id": 202282, "level": 1 },
+          { "skill_id": 900191, "level": 1 },
+          { "skill_id": 900991, "level": 1 },
+          { "skill_id": 910071, "level": 1 }
+        ]
+      }
+    },
+    {
+      "horseIndex": 3,
+      "finishOrder": 4,
+      "runningStyleEx": "None",
+      "responseHorseData": {
+        "card_id": 104602,
+        "running_style": 1,
+        "team_id": 1,
+        "trained_chara_id": 1295,
+        "skill_array": [
+          { "skill_id": 110461, "level": 4 },
+          { "skill_id": 200371, "level": 1 },
+          { "skill_id": 200492, "level": 1 },
+          { "skill_id": 200502, "level": 1 },
+          { "skill_id": 200542, "level": 1 },
+          { "skill_id": 201062, "level": 1 },
+          { "skill_id": 201252, "level": 1 },
+          { "skill_id": 201272, "level": 1 },
+          { "skill_id": 201521, "level": 1 },
+          { "skill_id": 201611, "level": 1 },
+          { "skill_id": 201662, "level": 1 },
+          { "skill_id": 201671, "level": 1 },
+          { "skill_id": 202132, "level": 1 },
+          { "skill_id": 202262, "level": 1 },
+          { "skill_id": 202282, "level": 1 },
+          { "skill_id": 900111, "level": 1 },
+          { "skill_id": 900201, "level": 1 }
+        ]
+      }
+    },
+    {
+      "horseIndex": 4,
+      "finishOrder": 0,
+      "runningStyleEx": "None",
+      "responseHorseData": {
+        "card_id": 100602,
+        "running_style": 1,
+        "team_id": 2,
+        "trained_chara_id": 7962,
+        "skill_array": [
+          { "skill_id": 110061, "level": 5 },
+          { "skill_id": 200032, "level": 1 },
+          { "skill_id": 200202, "level": 1 },
+          { "skill_id": 200331, "level": 1 },
+          { "skill_id": 200431, "level": 1 },
+          { "skill_id": 200531, "level": 1 },
+          { "skill_id": 200681, "level": 1 },
+          { "skill_id": 201082, "level": 1 },
+          { "skill_id": 201252, "level": 1 },
+          { "skill_id": 201271, "level": 1 },
+          { "skill_id": 201282, "level": 1 },
+          { "skill_id": 201522, "level": 1 },
+          { "skill_id": 201571, "level": 1 },
+          { "skill_id": 201601, "level": 1 },
+          { "skill_id": 201621, "level": 1 },
+          { "skill_id": 201662, "level": 1 },
+          { "skill_id": 201682, "level": 1 },
+          { "skill_id": 900141, "level": 1 },
+          { "skill_id": 900201, "level": 1 },
+          { "skill_id": 910261, "level": 1 }
+        ]
+      }
+    },
+    {
+      "horseIndex": 5,
+      "finishOrder": 5,
+      "runningStyleEx": "None",
+      "responseHorseData": {
+        "card_id": 101401,
+        "running_style": 2,
+        "team_id": 1,
+        "trained_chara_id": 1317,
+        "skill_array": [
+          { "skill_id": 100141, "level": 4 },
+          { "skill_id": 200232, "level": 1 },
+          { "skill_id": 200362, "level": 1 },
+          { "skill_id": 200371, "level": 1 },
+          { "skill_id": 200492, "level": 1 },
+          { "skill_id": 200582, "level": 1 },
+          { "skill_id": 201112, "level": 1 },
+          { "skill_id": 201312, "level": 1 },
+          { "skill_id": 201322, "level": 1 },
+          { "skill_id": 201332, "level": 1 },
+          { "skill_id": 201362, "level": 1 },
+          { "skill_id": 201532, "level": 1 },
+          { "skill_id": 201611, "level": 1 },
+          { "skill_id": 201662, "level": 1 },
+          { "skill_id": 201902, "level": 1 },
+          { "skill_id": 202371, "level": 1 },
+          { "skill_id": 210012, "level": 1 },
+          { "skill_id": 910461, "level": 1 }
+        ]
+      }
+    },
+    {
+      "horseIndex": 6,
+      "finishOrder": 2,
+      "runningStyleEx": "None",
+      "responseHorseData": {
+        "card_id": 109901,
+        "running_style": 2,
+        "team_id": 3,
+        "trained_chara_id": 2385,
+        "skill_array": [
+          { "skill_id": 100991, "level": 4 },
+          { "skill_id": 200022, "level": 1 },
+          { "skill_id": 200332, "level": 1 },
+          { "skill_id": 200342, "level": 1 },
+          { "skill_id": 200561, "level": 1 },
+          { "skill_id": 201062, "level": 1 },
+          { "skill_id": 201311, "level": 1 },
+          { "skill_id": 201531, "level": 1 },
+          { "skill_id": 201662, "level": 1 },
+          { "skill_id": 201671, "level": 1 },
+          { "skill_id": 202272, "level": 1 },
+          { "skill_id": 202282, "level": 1 },
+          { "skill_id": 202312, "level": 1 },
+          { "skill_id": 202322, "level": 1 },
+          { "skill_id": 202371, "level": 1 },
+          { "skill_id": 900061, "level": 1 }
+        ]
+      }
+    },
+    {
+      "horseIndex": 7,
+      "finishOrder": 3,
+      "runningStyleEx": "None",
+      "responseHorseData": {
+        "card_id": 101901,
+        "running_style": 3,
+        "team_id": 3,
+        "trained_chara_id": 2378,
+        "skill_array": [
+          { "skill_id": 100191, "level": 5 },
+          { "skill_id": 200132, "level": 1 },
+          { "skill_id": 200331, "level": 1 },
+          { "skill_id": 200362, "level": 1 },
+          { "skill_id": 200372, "level": 1 },
+          { "skill_id": 200512, "level": 1 },
+          { "skill_id": 201062, "level": 1 },
+          { "skill_id": 201381, "level": 1 },
+          { "skill_id": 201391, "level": 1 },
+          { "skill_id": 201422, "level": 1 },
+          { "skill_id": 201592, "level": 1 },
+          { "skill_id": 201662, "level": 1 },
+          { "skill_id": 202152, "level": 1 },
+          { "skill_id": 202282, "level": 1 },
+          { "skill_id": 900991, "level": 1 },
+          { "skill_id": 910071, "level": 1 }
+        ]
+      }
+    },
+    {
+      "horseIndex": 8,
+      "finishOrder": 1,
+      "runningStyleEx": "None",
+      "responseHorseData": {
+        "card_id": 109901,
+        "running_style": 2,
+        "team_id": 2,
+        "trained_chara_id": 7960,
+        "skill_array": [
+          { "skill_id": 100991, "level": 4 },
+          { "skill_id": 200162, "level": 1 },
+          { "skill_id": 200331, "level": 1 },
+          { "skill_id": 200431, "level": 1 },
+          { "skill_id": 200581, "level": 1 },
+          { "skill_id": 200681, "level": 1 },
+          { "skill_id": 201042, "level": 1 },
+          { "skill_id": 201322, "level": 1 },
+          { "skill_id": 201532, "level": 1 },
+          { "skill_id": 201591, "level": 1 },
+          { "skill_id": 201601, "level": 1 },
+          { "skill_id": 201611, "level": 1 },
+          { "skill_id": 201662, "level": 1 },
+          { "skill_id": 201671, "level": 1 },
+          { "skill_id": 201682, "level": 1 },
+          { "skill_id": 201902, "level": 1 },
+          { "skill_id": 202371, "level": 1 },
+          { "skill_id": 900011, "level": 1 },
+          { "skill_id": 900051, "level": 1 },
+          { "skill_id": 900061, "level": 1 }
+        ]
+      }
+    }
+  ],
+  "simDataBase64": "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"
+}

@@ -390,9 +390,14 @@ function viewCM(id) {
   const extra = metaHtml(id);
   // abre no Overview; volta em outra aba só se ela foi a última aberta neste PvP
   if (pvpTab.id !== id) pvpTab = { id, tab: pvpTabOf.get(id) || "course" };
-  const tab = pvpTab.tab === "meta" && !extra ? "team" : pvpTab.tab;
+  // replays: só nos CMs (LoH tem outro formato de sala)
+  const rp = !isLoh(id);
+  const tab =
+    (pvpTab.tab === "meta" && !extra) || (pvpTab.tab === "replays" && !rp)
+      ? "team"
+      : pvpTab.tab;
   const resOpen = foldOpen("pvp-result");
-  const tabs = `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="course" aria-pressed="${tab === "course"}">Overview</button><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button>${extra ? `<button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button>` : ""}</nav>`;
+  const tabs = `<nav class="seg pvptabs" aria-label="PvP sections"><button type="button" class="tog" data-tab="course" aria-pressed="${tab === "course"}">Overview</button><button type="button" class="tog" data-tab="team" aria-pressed="${tab === "team"}">My team</button>${extra ? `<button type="button" class="tog" data-tab="meta" aria-pressed="${tab === "meta"}">JP meta</button>` : ""}${rp ? `<button type="button" class="tog" data-tab="replays" aria-pressed="${tab === "replays"}">Replays</button>` : ""}</nav>`;
   $("#app").innerHTML = `
 ${pvpHead(cm)}
 ${currentNote(id)}
@@ -434,7 +439,8 @@ ${
 </div></section>`
 }
 </div>
-${extra ? `<div data-pane="meta" ${tab === "meta" ? "" : "hidden"}>${extra}</div>` : ""}`;
+${extra ? `<div data-pane="meta" ${tab === "meta" ? "" : "hidden"}>${extra}</div>` : ""}
+${rp ? `<div data-pane="replays" ${tab === "replays" ? "" : "hidden"}>${replaysHtml(id)}</div>` : ""}`;
   document.querySelectorAll(".pvptabs [data-tab]").forEach((b) =>
     b.addEventListener("click", () => {
       const v = b.dataset.tab;
@@ -457,6 +463,7 @@ ${extra ? `<div data-pane="meta" ${tab === "meta" ? "" : "hidden"}>${extra}</div
     }),
   );
 
+  if (rp) bindReplays(id);
   $("#share").addEventListener("click", () => openShare(id));
   const fte = $("#ft-edit");
   if (fte) fte.addEventListener("click", () => finalTeamPicker(id, d));
