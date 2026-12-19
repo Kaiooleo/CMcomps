@@ -1744,8 +1744,12 @@
     }
     return { hn, frames, events };
   }
-  // 2: rivais com os debuffs que levavam e os que ativaram
-  const REPLAY_VERSION = 2;
+  // 2: rivais com os debuffs que levavam e os que ativaram; 3: e a única da Gold Ship (Summer)
+  const REPLAY_VERSION = 3;
+  // única da Gold Ship (Summer), própria e herdada, e Dominator: quem leva as duas quase
+  // sempre está de debuffer
+  const DEBUFFER_UNIQUE = [110071, 910071];
+  const DOMINATOR = 201151;
   // estilo no replay: 1–4 como no jogo, 5 = Runaway (Front Runner com o estilo especial)
   const REPLAY_STYLES = [
     "",
@@ -1813,7 +1817,7 @@
         // rivais: debuffs que levava (dk) e os que ativaram (da)
         const held = (rd.skill_array || [])
           .map((x) => x.skill_id)
-          .filter((id) => debuffs.has(id));
+          .filter((id) => debuffs.has(id) || DEBUFFER_UNIQUE.includes(id));
         if (held.length) {
           o.dk = held;
           if (sim)
@@ -1966,6 +1970,7 @@
             q: [],
             at: -1,
             dn: 0,
+            gd: 0,
             dk: {},
             da: {},
           });
@@ -1979,6 +1984,13 @@
           if (x.q && x.q.length) c.q.push(x.q);
           // debuffs: corridas com algum (dn), e por skill quantas levou (dk) e ativou (da)
           if (x.dk && x.dk.length) c.dn++;
+          // única da Gold Ship (Summer) + Dominator
+          if (
+            x.dk &&
+            x.dk.includes(DOMINATOR) &&
+            x.dk.some((id) => DEBUFFER_UNIQUE.includes(id))
+          )
+            c.gd++;
           for (const id of x.dk || []) {
             c.dk[id] = (c.dk[id] || 0) + 1;
             const g = (debuffs[id] = debuffs[id] || {

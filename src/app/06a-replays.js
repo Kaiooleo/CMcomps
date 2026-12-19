@@ -267,6 +267,7 @@ function rivalList(meta) {
       st: {},
       q: [],
       dn: 0,
+      gd: 0,
       dk: {},
       da: {},
     };
@@ -275,6 +276,7 @@ function rivalList(meta) {
     f.w += x.w;
     f.pl += x.pl;
     f.dn += x.dn || 0;
+    f.gd += x.gd || 0;
     f.q.push(...x.q);
     for (const k of ["st", "dk", "da"])
       for (const [id, v] of Object.entries(x[k] || {}))
@@ -288,16 +290,25 @@ function rivalList(meta) {
       style: Object.entries(f.st).sort((a, b) => b[1] - a[1])[0][0],
       avg: f.pl / f.n,
       late: median(f.q.map((q) => q[2])),
-      // debuffer: leva 3 debuffs ou mais por corrida e chega lá atrás (as aces também levam
-      // os debuffs brancos que vêm das cartas)
-      debuffer: dsum / f.n >= 3 && f.pl / f.n >= 6,
+      // debuffer: 5 debuffs ou mais por corrida (a única da Gold Ship (Summer) conta como um),
+      // ou a única da Gold Ship (Summer) com Dominator na maioria das corridas
+      debuffer: dsum / f.n >= 5 || f.gd / f.n >= 0.5,
       dsum,
     };
   });
 }
+/** Estilos com que a rival correu: "Pace Chaser 80% · Front Runner 20%". */
+const styleMix = (f) =>
+  Object.entries(f.st)
+    .sort((a, b) => b[1] - a[1])
+    .map(
+      ([st, k], _, all) =>
+        `<span class="${stClass(st)}">${esc(st)}${all.length > 1 ? ` ${pctR(k, f.n)}` : ""}</span>`,
+    )
+    .join(" · ");
 const meter = (p, cls = "") =>
   `<span class="rpm ${cls}"><i style="width:${Math.round(Math.min(1, p) * 100)}%"></i></span>`;
-function rivalsHtml(meta) {
+function rivalsHtml(meta, old) {
   const all = rivalList(meta);
   const key = {
     rooms: (a, b) => b.rooms - a.rooms || b.w - a.w,
@@ -331,7 +342,7 @@ function rivalsHtml(meta) {
         ? `<b class="num">${(f.dsum / f.n).toFixed(1)}</b><small class="num">fired ${pctR(fired, f.dsum)}</small><span class="rpdbi">${icons}${more > 0 ? `<small>+${more}</small>` : ""}</span>`
         : "";
       return `<div class="rprow">
-  <span class="rpu"><span class="av">${charImg(f.nm)}</span><span class="rpun"><b>${esc(f.nm)}</b><small><span class="${stClass(f.style)}">${esc(f.style)}</span>${f.debuffer ? ' <i class="rptag">Debuffer</i>' : ""}</small></span></span>
+  <span class="rpu"><span class="av">${charImg(f.nm)}</span><span class="rpun"><b>${esc(f.nm)}</b><small>${styleMix(f)}${f.debuffer ? ' <i class="rptag">Debuffer</i>' : ""}</small></span></span>
   <span class="rpc" data-l="Seen">${meter(f.rooms / meta.races)}<b class="num">${pctR(f.rooms, meta.races)}</b></span>
   <span class="rpc" data-l="Beat you">${meter(f.w / maxW, "bad")}<b class="num">${f.w}×</b><small class="num">${pctR(f.w, f.n)}</small></span>
   <span class="rpc rpsm" data-l="Avg place"><b class="num">${f.avg.toFixed(1)}</b></span>
@@ -346,32 +357,9 @@ function rivalsHtml(meta) {
   ).join("");
   return `<div class="rpsubh"><div class="sublabel">Rival Umas · ${all.length}</div><nav class="seg" aria-label="Sort rivals">${seg}</nav></div>
   <div class="rptable"><div class="rprow rphd"><span>Uma</span><span>Seen in rooms</span><span>Beat you</span><span class="rpsm">Avg place</span><span class="rpsm">Late pos</span><span>Debuffs per race</span></div>${rows || '<p class="muted">None.</p>'}</div>
+  ${old ? `<p class="mnote">Import this PvP's replays again to see the rivals' debuffs.</p>` : ""}
   ${list.length > 15 ? `<button type="button" class="btn sm" id="rp-all">${rivalAll ? "Show less" : `Show all ${list.length}`}</button>` : ""}`;
 }
-/** Debuffs das rivais: em quantas salas apareceram, quanto ativaram e quem leva. */
-function debuffsHtml(meta, old) {
-  const ds = Object.entries(meta.debuffs || {}).sort(
-    (a, b) => b[1].held - a[1].held,
-  );
-  // replays lidos antes de guardarmos os debuffs das rivais
-  const again = old
-    ? `<p class="mnote">Import this PvP's replays again to see the rivals' debuffs.</p>`
-    : "";
-  if (!ds.length) return again;
-  const max = ds[0][1].held;
-  const rows = ds
-    .map(([id, g]) => {
-      const by = Object.entries(g.by)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 3)
-        .map(([c]) => esc(cardName(+c)))
-        .join(", ");
-      return `<div class="rpdrow"><span class="rsn">${skillIcon(+id)}${esc(skillName(+id))}</span>${meter(g.held / max)}<b class="num">${g.held}</b><small class="num">fired ${pctR(g.fired, g.held)}</small><small class="rpby">${by}</small></div>`;
-    })
-    .join("");
-  return `<div class="sublabel">Rival debuffs · times carried, how often they fired, who carries them</div><div class="rpdlist">${rows}</div>${again}`;
-}
-
 function replaysHtml(id) {
   const list = replaysOf(id);
   const d = record(id);
@@ -406,10 +394,9 @@ function replaysHtml(id) {
       return `<div class="bar ${stClass(s)}"><span>${esc(s)}</span><span class="t"><i style="width:${Math.round(p * 100)}%"></i></span><b class="num">${Math.round(p * 100)}%</b><small>${(meta.styles[s] / meta.races).toFixed(1)} per room</small></div>`;
     })
     .join("");
-  const rivalTable = rivalsHtml(meta);
-  const debuffs = debuffsHtml(
+  const rivalTable = rivalsHtml(
     meta,
-    list.some((r) => (r.v || 1) < 2),
+    list.some((r) => (r.v || 1) < 3),
   );
   const pos = L.REPLAY_STYLES.filter(
     (s) => meta.pos[s] && meta.pos[s].length >= 5,
@@ -430,7 +417,6 @@ function replaysHtml(id) {
     <div><div class="sublabel">Position by style · every Uma in the room</div>${pos}</div>
   </div>
   ${rivalTable}
-  ${debuffs}
   <p class="mnote">The Finder uses these positions for this PvP's position skills when a style has 20 or more races.</p>
 </section>`;
 }
