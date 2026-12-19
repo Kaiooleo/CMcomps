@@ -2513,6 +2513,7 @@
   </div>`;
   }
 
+  let replaySub = "mine"; // sub-aba dos replays: "mine" | "rivals"
   let rivalAll = false; // mostrar todas as rivais (não só as 15 primeiras)
   const RIVAL_SORTS = [
     ["rooms", "Most faced"],
@@ -2672,12 +2673,16 @@
           `<div class="rpposrow"><b class="${stClass(s)}">${esc(s)}</b><small class="num">${meta.pos[s].length}</small><div class="rppos">${posLine(meta.pos[s])}</div></div>`,
       )
       .join("");
+    const mine = replaySub === "mine";
     return `<section class="panel rpanel">${head}
     ${rounds}
+    <nav class="seg rpsub" aria-label="Replay sections"><button type="button" class="tog" data-rsub="mine" aria-pressed="${mine}">My Umas</button><button type="button" class="tog" data-rsub="rivals" aria-pressed="${!mine}">Rivals</button></nav>
+  </section>
+  <section class="panel rpanel" data-rpane="mine" ${mine ? "" : "hidden"}>
     <div class="rpumas">${umas}</div>
   </section>
-  <section class="panel rpanel">
-    <div class="phead"><div class="label">Your rooms</div><small class="msrc">rivals in ${meta.races} rooms</small></div>
+  <section class="panel rpanel" data-rpane="rivals" ${mine ? "hidden" : ""}>
+    <div class="phead"><div class="label">Rivals</div><small class="msrc">in ${meta.races} rooms</small></div>
     <div class="mgrid">
       <div><div class="sublabel">Rival styles</div><div class="bars wrbars">${styles}</div></div>
       <div><div class="sublabel">Position by style · every Uma in the room</div>${pos}</div>
@@ -2688,6 +2693,17 @@
   }
 
   function bindReplays(id) {
+    document.querySelectorAll("[data-rsub]").forEach((b) =>
+      b.addEventListener("click", () => {
+        replaySub = b.dataset.rsub;
+        document
+          .querySelectorAll("[data-rsub]")
+          .forEach((x) => x.setAttribute("aria-pressed", x === b));
+        document
+          .querySelectorAll("[data-rpane]")
+          .forEach((x) => (x.hidden = x.dataset.rpane !== replaySub));
+      }),
+    );
     const all = $("#rp-all");
     if (all)
       all.addEventListener("click", () => {
