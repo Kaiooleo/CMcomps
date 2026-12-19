@@ -18,17 +18,6 @@ function saveReplays() {
   }
 }
 const replaysOf = (id) => replayStore[id] || [];
-/** Nome da Uma no site pela carta do jogo (o id da carta está no nome da imagem). */
-const NAME_BY_CARD = new Map(
-  CAT.chars
-    .map((c) => {
-      const m =
-        /_(\d{6})\.\w+$/.exec(c.s || "") ||
-        /_(\d{6})_\d+\.\w+$/.exec(c.i || "");
-      return m ? [+m[1], c.n] : null;
-    })
-    .filter(Boolean),
-);
 /** Personagem (4 dígitos) de cada Uma do site. */
 const CHAR_ID = new Map(
   CAT.chars
@@ -44,7 +33,7 @@ for (const [n, ch] of CHAR_ID)
   if (!BASE_BY_CHAR.has(ch) || n.length < BASE_BY_CHAR.get(ch).length)
     BASE_BY_CHAR.set(ch, n);
 const cardName = (c) =>
-  NAME_BY_CARD.get(c) || BASE_BY_CHAR.get(Math.floor(c / 100)) || `Card ${c}`;
+  CARD_NAME[c] || BASE_BY_CHAR.get(Math.floor(c / 100)) || `Card ${c}`;
 
 async function gunzip(bytes) {
   const ds = new DecompressionStream("gzip");
