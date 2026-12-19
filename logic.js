@@ -1745,8 +1745,8 @@
     return { hn, frames, events };
   }
   // 2: rivais com os debuffs que levavam e os que ativaram; 3: e a única herdada da Gold Ship (Summer)
-  // 4: a ativação da única herdada também
-  const REPLAY_VERSION = 4;
+  // 4: a ativação da única herdada também; 5: HP que sobrou nas Umas do jogador
+  const REPLAY_VERSION = 5;
   // única herdada da Gold Ship (Summer): com 3 debuffs ou mais, é debuffer
   const DEBUFFER_UNIQUE = 910071;
   // estilo no replay: 1–4 como no jogo, 5 = Runaway (Front Runner com o estilo especial)
@@ -1800,6 +1800,9 @@
         o.o = 1;
         o.tid = rd.trained_chara_id || 0;
         o.k = (rd.skill_array || []).map((x) => x.skill_id).filter(Boolean);
+        // debuffs que ela levava (para saber se a sua Uma estava de debuffer)
+        if (debuffs)
+          o.dk = o.k.filter((id) => debuffs.has(id) || id === DEBUFFER_UNIQUE);
         if (sim) {
           o.a = [
             ...new Set(
@@ -1809,6 +1812,8 @@
             ),
           ];
           o.r = fr.some(([, hs]) => hs[i] && hs[i][2] !== 0) ? 1 : 0;
+          // HP que sobrou no fim (o menor HP da corrida)
+          o.hp = Math.min(...fr.map(([, hs]) => (hs[i] ? hs[i][1] : Infinity)));
           o.ss = evOf(4, i) ? 1 : 0;
           o.du = evOf(5, i) ? 1 : 0;
         }
@@ -1971,9 +1976,15 @@
       const ownTeam = (r.h.find((x) => x.o) || {}).m;
       const dbs = r.h.filter((x) => x.m !== ownTeam && isDebufferRun(x));
       const k = Math.min(3, dbs.length);
-      rooms[k] = rooms[k] || { n: 0, w: 0 };
+      rooms[k] = rooms[k] || { n: 0, w: 0, hp: 0, hn: 0 };
       rooms[k].n++;
       if (r.h.some((x) => x.o && x.p === 1)) rooms[k].w++;
+      // HP médio que sobrou nas suas Umas (as que não são debuffer)
+      for (const x of r.h)
+        if (x.o && !isDebufferRun(x) && x.hp != null && Number.isFinite(x.hp)) {
+          rooms[k].hp += x.hp;
+          rooms[k].hn++;
+        }
       for (const x of dbs) {
         const fired = new Set(x.da || []);
         for (const id of x.dk) {
@@ -2037,7 +2048,8 @@
       }
     }
     for (const c of Object.values(cards)) delete c.at;
-    for (let k = 0; k <= 3; k++) rooms[k] = rooms[k] || { n: 0, w: 0 };
+    for (let k = 0; k <= 3; k++)
+      rooms[k] = rooms[k] || { n: 0, w: 0, hp: 0, hn: 0 };
     return { races, styles, cards, pos, debuffs, rooms, dbSkills };
   }
 

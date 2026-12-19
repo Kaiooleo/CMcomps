@@ -348,7 +348,7 @@ function rivalsHtml(meta, old) {
       ? `<button type="button" class="btn sm" id="rp-all">${rivalAll ? "Show less" : `Show all ${list.length}`}</button>`
       : "";
   const note = old
-    ? `<p class="mnote">Import this PvP's replays again to see who is a debuffer.</p>`
+    ? `<p class="mnote">Import this PvP's replays again to update the debuffer data.</p>`
     : "";
   const headSeg = (lab) =>
     `<div class="rpsubh"><div class="sublabel">${lab}</div><nav class="seg" aria-label="Sort rivals">${seg}</nav></div>`;
@@ -368,7 +368,7 @@ function rivalsHtml(meta, old) {
   ${headSeg(`Rival Umas · ${all.length}`)}
   <div class="rvgrid">${shown.map((f) => rivalCard(f, meta)).join("") || '<p class="muted">None.</p>'}</div>${note}${more}`;
 }
-/** Debuffers rivais por sala: quantas salas com 0, 1, 2, 3+, seu WR nelas e o que eles levam. */
+/** Debuffers rivais por sala: quantas salas com 0, 1, 2, 3+, seu WR e o HP que sobrou nas suas Umas. */
 function debufferRoomsHtml(meta) {
   const rooms = meta.rooms || [];
   const total = rooms.reduce((a, r) => a + r.n, 0);
@@ -378,21 +378,10 @@ function debufferRoomsHtml(meta) {
   const bars = rooms
     .map(
       (r, k) =>
-        `<div class="bar rvdbbar"><span>${k === 3 ? "3+" : k} debuffer${k === 1 ? "" : "s"}</span><span class="t"><i style="width:${Math.round((r.n / total) * 100)}%"></i></span><b class="num">${pctR(r.n, total)}</b><small>${r.n ? `you won ${pctR(r.w, r.n)}` : ""}</small></div>`,
+        `<div class="bar rvdbbar"><span>${k === 3 ? "3+" : k} debuffer${k === 1 ? "" : "s"}</span><span class="t"><i style="width:${Math.round((r.n / total) * 100)}%"></i></span><b class="num">${pctR(r.n, total)}</b><small>${r.n ? `won ${pctR(r.w, r.n)}${r.hn ? ` · HP ${Math.round(r.hp / r.hn)}` : ""}` : ""}</small></div>`,
     )
     .join("");
-  const sk = Object.entries(meta.dbSkills || {})
-    .sort((a, b) => b[1].held - a[1].held)
-    .slice(0, 8)
-    .map(
-      ([id, g]) =>
-        `<li><span class="rsn">${skillIcon(+id)}${esc(skillName(+id))}</span><small class="num">fired ${pctR(g.fired, g.held)}</small></li>`,
-    )
-    .join("");
-  return `<div class="mgrid">
-    <div><div class="sublabel">Debuffers per room · ${avg.toFixed(1)} on average, in ${pctR(withDb, total)} of rooms</div><div class="bars wrbars">${bars}</div></div>
-    <div><div class="sublabel">What the debuffers bring</div><ul class="mlist rvdbsk">${sk || '<li class="muted">No debuffers yet.</li>'}</ul></div>
-  </div>`;
+  return `<div class="rvdbrooms"><div class="sublabel">Debuffers per room · ${avg.toFixed(1)} on average, in ${pctR(withDb, total)} of rooms · your wins and HP left</div><div class="bars wrbars">${bars}</div></div>`;
 }
 function replaysHtml(id) {
   const list = replaysOf(id);
@@ -430,7 +419,7 @@ function replaysHtml(id) {
     .join("");
   const rivalTable = rivalsHtml(
     meta,
-    list.some((r) => (r.v || 1) < 4),
+    list.some((r) => (r.v || 1) < 5),
   );
   const pos = L.REPLAY_STYLES.filter(
     (s) => meta.pos[s] && meta.pos[s].length >= 5,

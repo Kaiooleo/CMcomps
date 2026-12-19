@@ -24,6 +24,7 @@ test("replay: resumo marca as Umas do jogador, colocação e skills", () => {
   assert.equal(win.o, 1);
   assert.equal(win.c, 100602);
   assert.deepEqual(win.q, [1, 1, 1, 1]);
+  assert.ok(win.hp >= 0 && win.hp < 3000);
   // toda skill que ativou é uma skill que ela tinha
   for (const x of own) assert.ok(x.a.every((id) => x.k.includes(id)));
 });
@@ -77,4 +78,41 @@ test("replay: rounds e vitórias por Uma; sem repetir corridas", () => {
     fired: 12,
     by: { 101401: 25 },
   });
+});
+
+test("replay: debuffer pela única herdada da Gold Ship (Summer) e salas por debuffers", () => {
+  const gs = L.replayMeta([
+    {
+      s: 1,
+      t: 1,
+      h: [
+        { c: 1, y: 1, m: 1, p: 1, o: 1, hp: 300 },
+        // a sua debuffer não entra no HP
+        {
+          c: 2,
+          y: 4,
+          m: 1,
+          p: 7,
+          o: 1,
+          hp: 0,
+          dk: [910071, 201151, 201081, 201082],
+        },
+        { c: 101701, y: 1, m: 2, p: 9, dk: [910071, 201151, 201081, 201082] },
+        { c: 101801, y: 1, m: 3, p: 8, dk: [910071, 201151, 201081] },
+      ],
+    },
+    {
+      s: 2,
+      t: 2,
+      h: [
+        { c: 1, y: 1, m: 1, p: 2, o: 1, hp: 100 },
+        { c: 101801, y: 1, m: 3, p: 1, dk: [201081] },
+      ],
+    },
+  ]);
+  // só a de 4 debuffs com a única herdada conta
+  assert.equal(gs.cards[101701].gd, 1);
+  assert.equal(gs.cards[101801].gd, 0);
+  assert.deepEqual(gs.rooms[1], { n: 1, w: 1, hp: 300, hn: 1 });
+  assert.deepEqual(gs.rooms[0], { n: 1, w: 0, hp: 100, hn: 1 });
 });
