@@ -252,8 +252,8 @@ let rivalAll = false; // mostrar todas as rivais (não só as 15 primeiras)
 const RIVAL_SORTS = [
   ["rooms", "Most faced"],
   ["wins", "Beat you most"],
-  ["debuff", "Debuffers"],
 ];
+let rivalAces = false; // esconde os debuffers da lista
 /** Rivais da mesma Uma (cartas que o site não tem caem no nome dela) juntas. */
 function rivalList(meta) {
   const faced = new Map();
@@ -329,22 +329,20 @@ function rivalsHtml(meta, old) {
   const key = {
     rooms: (a, b) => b.rooms - a.rooms || b.w - a.w,
     wins: (a, b) => b.w - a.w || b.rooms - a.rooms,
-    debuff: (a, b) =>
-      b.debuffer - a.debuffer ||
-      b.dsum / b.n - a.dsum / a.n ||
-      b.rooms - a.rooms,
   }[rivalSort];
   const list = all
-    .filter((f) =>
-      rivalSort === "wins" ? f.w : rivalSort === "debuff" ? f.debuffer : true,
+    .filter(
+      (f) => (rivalSort === "wins" ? f.w : true) && !(rivalAces && f.debuffer),
     )
     .sort(key);
   const LIMIT = 12;
   const shown = rivalAll ? list : list.slice(0, LIMIT);
-  const seg = RIVAL_SORTS.map(
-    ([k, lab]) =>
-      `<button type="button" class="tog" data-rsort="${k}" aria-pressed="${rivalSort === k}">${lab}</button>`,
-  ).join("");
+  const seg =
+    RIVAL_SORTS.map(
+      ([k, lab]) =>
+        `<button type="button" class="tog" data-rsort="${k}" aria-pressed="${rivalSort === k}">${lab}</button>`,
+    ).join("") +
+    `<button type="button" class="tog rvaces" id="rp-aces" aria-pressed="${rivalAces}">Show only aces</button>`;
   const more =
     list.length > LIMIT
       ? `<button type="button" class="btn sm" id="rp-all">${rivalAll ? "Show less" : `Show all ${list.length}`}</button>`
@@ -366,9 +364,35 @@ function rivalsHtml(meta, old) {
         `<div class="rvthreat"><span class="av">${charImg(f.nm)}</span><div><b>${esc(f.nm)}</b><small>${mainStyle(f)}</small></div><span class="rvbig num">${f.w}<small>of your ${losses} losses</small></span></div>`,
     )
     .join("");
-  return `${threats.length ? `<div class="sublabel">Who beat you</div><div class="rvthreats">${podium}</div>` : ""}
+  return `${threats.length ? `<div class="sublabel">Losses</div><div class="rvthreats">${podium}</div>` : ""}
   ${headSeg(`Rival Umas · ${all.length}`)}
   <div class="rvgrid">${shown.map((f) => rivalCard(f, meta)).join("") || '<p class="muted">None.</p>'}</div>${note}${more}`;
+}
+/** Debuffers rivais por sala: quantas salas com 0, 1, 2, 3+, seu WR nelas e o que eles levam. */
+function debufferRoomsHtml(meta) {
+  const rooms = meta.rooms || [];
+  const total = rooms.reduce((a, r) => a + r.n, 0);
+  if (!total) return "";
+  const withDb = rooms.slice(1).reduce((a, r) => a + r.n, 0);
+  const avg = rooms.reduce((a, r, k) => a + r.n * k, 0) / total;
+  const bars = rooms
+    .map(
+      (r, k) =>
+        `<div class="bar rvdbbar"><span>${k === 3 ? "3+" : k} debuffer${k === 1 ? "" : "s"}</span><span class="t"><i style="width:${Math.round((r.n / total) * 100)}%"></i></span><b class="num">${pctR(r.n, total)}</b><small>${r.n ? `you won ${pctR(r.w, r.n)}` : ""}</small></div>`,
+    )
+    .join("");
+  const sk = Object.entries(meta.dbSkills || {})
+    .sort((a, b) => b[1].held - a[1].held)
+    .slice(0, 8)
+    .map(
+      ([id, g]) =>
+        `<li><span class="rsn">${skillIcon(+id)}${esc(skillName(+id))}</span><small class="num">fired ${pctR(g.fired, g.held)}</small></li>`,
+    )
+    .join("");
+  return `<div class="mgrid">
+    <div><div class="sublabel">Debuffers per room · ${avg.toFixed(1)} on average, in ${pctR(withDb, total)} of rooms</div><div class="bars wrbars">${bars}</div></div>
+    <div><div class="sublabel">What the debuffers bring</div><ul class="mlist rvdbsk">${sk || '<li class="muted">No debuffers yet.</li>'}</ul></div>
+  </div>`;
 }
 function replaysHtml(id) {
   const list = replaysOf(id);
@@ -406,7 +430,7 @@ function replaysHtml(id) {
     .join("");
   const rivalTable = rivalsHtml(
     meta,
-    list.some((r) => (r.v || 1) < 3),
+    list.some((r) => (r.v || 1) < 4),
   );
   const pos = L.REPLAY_STYLES.filter(
     (s) => meta.pos[s] && meta.pos[s].length >= 5,
@@ -430,6 +454,7 @@ function replaysHtml(id) {
     <div><div class="sublabel">Rival styles</div><div class="bars wrbars">${styles}</div></div>
     <div><div class="sublabel">Position by style · every Uma in the room</div>${pos}</div>
   </div>
+  ${debufferRoomsHtml(meta)}
   ${rivalTable}
   <p class="mnote">The Finder uses these positions for this PvP's position skills when a style has 20 or more races.</p>
 </section>`;
@@ -447,6 +472,12 @@ function bindReplays(id) {
         .forEach((x) => (x.hidden = x.dataset.rpane !== replaySub));
     }),
   );
+  const aces = $("#rp-aces");
+  if (aces)
+    aces.addEventListener("click", () => {
+      rivalAces = !rivalAces;
+      viewCM(id);
+    });
   const all = $("#rp-all");
   if (all)
     all.addEventListener("click", () => {

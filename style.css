@@ -7244,3 +7244,31 @@ select.rwit.off {
     font-size: 22px;
   }
 }
+.rvdbsk .rsn {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.rvdbsk small {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.rvdbbar .t i {
+  background: var(--loh);
+}
+.wrbars .bar.rvdbbar {
+  grid-template-columns: 7em 1fr 40px 96px;
+}
+.rvdbbar small {
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .wrbars .bar.rvdbbar {
+    grid-template-columns: 6.5em 1fr 34px 88px;
+    gap: 8px;
+  }
+  .wrbars .bar.rvdbbar small {
+    display: block;
+  }
+}

@@ -1745,7 +1745,8 @@
     return { hn, frames, events };
   }
   // 2: rivais com os debuffs que levavam e os que ativaram; 3: e a única herdada da Gold Ship (Summer)
-  const REPLAY_VERSION = 3;
+  // 4: a ativação da única herdada também
+  const REPLAY_VERSION = 4;
   // única herdada da Gold Ship (Summer): com 3 debuffs ou mais, é debuffer
   const DEBUFFER_UNIQUE = 910071;
   // estilo no replay: 1–4 como no jogo, 5 = Runaway (Front Runner com o estilo especial)
@@ -1823,7 +1824,10 @@
               ...new Set(
                 sim.events
                   .filter(
-                    ([y2, p]) => y2 === 3 && p[0] === i && debuffs.has(p[1]),
+                    ([y2, p]) =>
+                      y2 === 3 &&
+                      p[0] === i &&
+                      (debuffs.has(p[1]) || p[1] === DEBUFFER_UNIQUE),
                   )
                   .map(([, p]) => p[1]),
               ),
@@ -1945,7 +1949,18 @@
    * carta): em quantas salas apareceu (rooms), quantas vezes correu (n), quantas ganhou (w),
    * soma das colocações (pl), estilos (st) e colocações nos pontos da corrida (q).
    */
+  /** Uma rival que, nessa corrida, estava de debuffer (mesma regra da lista de rivais). */
+  const isDebufferRun = (x) => {
+    const dk = x.dk || [];
+    return (
+      dk.length >= 5 || (dk.includes(DEBUFFER_UNIQUE) && dk.length - 1 >= 3)
+    );
+  };
   function replayMeta(list) {
+    // salas por número de debuffers rivais: corridas e vitórias suas
+    const rooms = [];
+    // debuffs que os debuffers levavam: quantas vezes levaram e ativaram
+    const dbSkills = {};
     const styles = {};
     const cards = {};
     const pos = {};
@@ -1954,6 +1969,19 @@
     for (const r of list) {
       races++;
       const ownTeam = (r.h.find((x) => x.o) || {}).m;
+      const dbs = r.h.filter((x) => x.m !== ownTeam && isDebufferRun(x));
+      const k = Math.min(3, dbs.length);
+      rooms[k] = rooms[k] || { n: 0, w: 0 };
+      rooms[k].n++;
+      if (r.h.some((x) => x.o && x.p === 1)) rooms[k].w++;
+      for (const x of dbs) {
+        const fired = new Set(x.da || []);
+        for (const id of x.dk) {
+          const g = (dbSkills[id] = dbSkills[id] || { held: 0, fired: 0 });
+          g.held++;
+          if (fired.has(id)) g.fired++;
+        }
+      }
       for (const x of r.h) {
         const st = REPLAY_STYLES[x.y];
         if (!st) continue;
@@ -2009,7 +2037,8 @@
       }
     }
     for (const c of Object.values(cards)) delete c.at;
-    return { races, styles, cards, pos, debuffs };
+    for (let k = 0; k <= 3; k++) rooms[k] = rooms[k] || { n: 0, w: 0 };
+    return { races, styles, cards, pos, debuffs, rooms, dbSkills };
   }
 
   return {
