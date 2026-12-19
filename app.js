@@ -2556,8 +2556,8 @@
         style: Object.entries(f.st).sort((a, b) => b[1] - a[1])[0][0],
         avg: f.pl / f.n,
         late: median(f.q.map((q) => q[2])),
-        // debuffer: 5 debuffs ou mais por corrida (a única da Gold Ship (Summer) conta como um),
-        // ou a única da Gold Ship (Summer) com Dominator na maioria das corridas
+        // debuffer: 5 debuffs ou mais por corrida (a única herdada da Gold Ship (Summer) conta
+        // como um), ou a única herdada com 3 debuffs ou mais na maioria das corridas
         debuffer: dsum / f.n >= 5 || f.gd / f.n >= 0.5,
         dsum,
       };
