@@ -47,7 +47,14 @@ test("replay: rounds e vitórias por Uma; sem repetir corridas", () => {
     t: base + day * 864e5 + i * 1000,
     h: [
       { c: 100602, y: 1, m: 1, p: winner ? 1 : 2, o: 1, tid: 7 },
-      { c: 101401, y: 2, m: 2, p: winner ? 2 : 1 },
+      {
+        c: 101401,
+        y: 2,
+        m: 2,
+        p: winner ? 2 : 1,
+        dk: [201081],
+        da: i % 2 ? [201081] : [],
+      },
     ],
   });
   const list = [];
@@ -64,4 +71,10 @@ test("replay: rounds e vitórias por Uma; sem repetir corridas", () => {
   assert.equal(rv.rooms, 25);
   assert.equal(rv.w, 7);
   assert.equal(rv.pl, 18 * 2 + 7);
+  assert.equal(rv.dn, 25);
+  assert.deepEqual(meta.debuffs[201081], {
+    held: 25,
+    fired: 12,
+    by: { 101401: 25 },
+  });
 });

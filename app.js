@@ -2308,7 +2308,7 @@
    * Lê um arquivo de replay. A hora vem da data do arquivo (quando foi salvo); se ela não cair
    * em nenhum CM (arquivo copiado), vale a data do nome, marcada como aproximada (f).
    */
-  async function readReplay(file) {
+  async function readReplay(file, debuffs) {
     const j = JSON.parse(await file.text());
     if (!j || !Array.isArray(j.raceHorse) || !j.simDataBase64) return null;
     const bin = Uint8Array.from(atob(j.simDataBase64), (ch) =>
@@ -2320,7 +2320,7 @@
     } catch {
       sim = null;
     }
-    const r = L.replaySummary(j, sim, file.lastModified || 0);
+    const r = L.replaySummary(j, sim, file.lastModified || 0, debuffs);
     const m = /(\d{4})(\d{2})(\d{2})\.json$/i.exec(file.name);
     if (m) r.nd = `${m[1]}-${m[2]}-${m[3]}`;
     return r;
@@ -2405,13 +2405,15 @@
   }
 
   async function importReplays(files, here) {
+    // lista de debuffs do motor, para marcar as rivais que levam debuff
+    const debuffs = new Set(await debuffPool());
     const got = new Map();
     let bad = 0;
     let other = 0;
     for (const f of files) {
       let r = null;
       try {
-        r = await readReplay(f);
+        r = await readReplay(f, debuffs);
       } catch {
         r = null;
       }
@@ -2511,6 +2513,131 @@
   </div>`;
   }
 
+  let rivalAll = false; // mostrar todas as rivais (não só as 15 primeiras)
+  const RIVAL_SORTS = [
+    ["rooms", "Most faced"],
+    ["wins", "Beat you most"],
+    ["debuff", "Debuffers"],
+  ];
+  /** Rivais da mesma Uma (cartas que o site não tem caem no nome dela) juntas. */
+  function rivalList(meta) {
+    const faced = new Map();
+    for (const [c, x] of Object.entries(meta.cards)) {
+      const nm = cardName(+c);
+      const f = faced.get(nm) || {
+        nm,
+        rooms: 0,
+        n: 0,
+        w: 0,
+        pl: 0,
+        st: {},
+        q: [],
+        dn: 0,
+        dk: {},
+        da: {},
+      };
+      f.rooms += x.rooms;
+      f.n += x.n;
+      f.w += x.w;
+      f.pl += x.pl;
+      f.dn += x.dn || 0;
+      f.q.push(...x.q);
+      for (const k of ["st", "dk", "da"])
+        for (const [id, v] of Object.entries(x[k] || {}))
+          f[k][id] = (f[k][id] || 0) + v;
+      faced.set(nm, f);
+    }
+    return [...faced.values()].map((f) => {
+      const dsum = Object.values(f.dk).reduce((a, b) => a + b, 0);
+      return {
+        ...f,
+        style: Object.entries(f.st).sort((a, b) => b[1] - a[1])[0][0],
+        avg: f.pl / f.n,
+        late: median(f.q.map((q) => q[2])),
+        // debuffer: leva 3 debuffs ou mais por corrida e chega lá atrás (as aces também levam
+        // os debuffs brancos que vêm das cartas)
+        debuffer: dsum / f.n >= 3 && f.pl / f.n >= 6,
+        dsum,
+      };
+    });
+  }
+  const meter = (p, cls = "") =>
+    `<span class="rpm ${cls}"><i style="width:${Math.round(Math.min(1, p) * 100)}%"></i></span>`;
+  function rivalsHtml(meta) {
+    const all = rivalList(meta);
+    const key = {
+      rooms: (a, b) => b.rooms - a.rooms || b.w - a.w,
+      wins: (a, b) => b.w - a.w || b.rooms - a.rooms,
+      debuff: (a, b) =>
+        b.debuffer - a.debuffer ||
+        b.dsum / b.n - a.dsum / a.n ||
+        b.rooms - a.rooms,
+    }[rivalSort];
+    const list = all
+      .filter((f) =>
+        rivalSort === "wins" ? f.w : rivalSort === "debuff" ? f.dsum : true,
+      )
+      .sort(key);
+    const shown = rivalAll ? list : list.slice(0, 15);
+    const maxW = Math.max(1, ...list.map((f) => f.w));
+    const rows = shown
+      .map((f) => {
+        // debuffs: quantos leva por corrida, quanto ativam e os mais levados (ícones)
+        const fired = Object.values(f.da).reduce((a, b) => a + b, 0);
+        const icons = Object.entries(f.dk)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 4)
+          .map(
+            ([id, k]) =>
+              `<span class="rpdb" title="${esc(skillName(+id))} · in ${k} of ${f.n} races · fired ${f.da[id] || 0}×">${skillIcon(+id)}</span>`,
+          )
+          .join("");
+        const more = Object.keys(f.dk).length - 4;
+        const dbs = f.dsum
+          ? `<b class="num">${(f.dsum / f.n).toFixed(1)}</b><small class="num">fired ${pctR(fired, f.dsum)}</small><span class="rpdbi">${icons}${more > 0 ? `<small>+${more}</small>` : ""}</span>`
+          : "";
+        return `<div class="rprow">
+    <span class="rpu"><span class="av">${charImg(f.nm)}</span><span class="rpun"><b>${esc(f.nm)}</b><small><span class="${stClass(f.style)}">${esc(f.style)}</span>${f.debuffer ? ' <i class="rptag">Debuffer</i>' : ""}</small></span></span>
+    <span class="rpc" data-l="Seen">${meter(f.rooms / meta.races)}<b class="num">${pctR(f.rooms, meta.races)}</b></span>
+    <span class="rpc" data-l="Beat you">${meter(f.w / maxW, "bad")}<b class="num">${f.w}×</b><small class="num">${pctR(f.w, f.n)}</small></span>
+    <span class="rpc rpsm" data-l="Avg place"><b class="num">${f.avg.toFixed(1)}</b></span>
+    <span class="rpc rpsm" data-l="Late pos"><b class="num">${f.late || "–"}</b></span>
+    <span class="rpc rpdbs" data-l="Debuffs">${dbs || '<small class="muted">–</small>'}</span>
+  </div>`;
+      })
+      .join("");
+    const seg = RIVAL_SORTS.map(
+      ([k, lab]) =>
+        `<button type="button" class="tog" data-rsort="${k}" aria-pressed="${rivalSort === k}">${lab}</button>`,
+    ).join("");
+    return `<div class="rpsubh"><div class="sublabel">Rival Umas · ${all.length}</div><nav class="seg" aria-label="Sort rivals">${seg}</nav></div>
+    <div class="rptable"><div class="rprow rphd"><span>Uma</span><span>Seen in rooms</span><span>Beat you</span><span class="rpsm">Avg place</span><span class="rpsm">Late pos</span><span>Debuffs per race</span></div>${rows || '<p class="muted">None.</p>'}</div>
+    ${list.length > 15 ? `<button type="button" class="btn sm" id="rp-all">${rivalAll ? "Show less" : `Show all ${list.length}`}</button>` : ""}`;
+  }
+  /** Debuffs das rivais: em quantas salas apareceram, quanto ativaram e quem leva. */
+  function debuffsHtml(meta, old) {
+    const ds = Object.entries(meta.debuffs || {}).sort(
+      (a, b) => b[1].held - a[1].held,
+    );
+    // replays lidos antes de guardarmos os debuffs das rivais
+    const again = old
+      ? `<p class="mnote">Import this PvP's replays again to see the rivals' debuffs.</p>`
+      : "";
+    if (!ds.length) return again;
+    const max = ds[0][1].held;
+    const rows = ds
+      .map(([id, g]) => {
+        const by = Object.entries(g.by)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([c]) => esc(cardName(+c)))
+          .join(", ");
+        return `<div class="rpdrow"><span class="rsn">${skillIcon(+id)}${esc(skillName(+id))}</span>${meter(g.held / max)}<b class="num">${g.held}</b><small class="num">fired ${pctR(g.fired, g.held)}</small><small class="rpby">${by}</small></div>`;
+      })
+      .join("");
+    return `<div class="sublabel">Rival debuffs · times carried, how often they fired, who carries them</div><div class="rpdlist">${rows}</div>${again}`;
+  }
+
   function replaysHtml(id) {
     const list = replaysOf(id);
     const d = record(id);
@@ -2545,40 +2672,11 @@
         return `<div class="bar ${stClass(s)}"><span>${esc(s)}</span><span class="t"><i style="width:${Math.round(p * 100)}%"></i></span><b class="num">${Math.round(p * 100)}%</b><small>${(meta.styles[s] / meta.races).toFixed(1)} per room</small></div>`;
       })
       .join("");
-    // cartas que o site ainda não tem caem no nome da Uma: junta as do mesmo nome
-    const faced = new Map();
-    for (const [c, x] of Object.entries(meta.cards)) {
-      const nm = cardName(+c);
-      const f = faced.get(nm) || {
-        nm,
-        rooms: 0,
-        n: 0,
-        w: 0,
-        pl: 0,
-        st: {},
-        q: [],
-      };
-      f.rooms += x.rooms;
-      f.n += x.n;
-      f.w += x.w;
-      f.pl += x.pl;
-      for (const [k, v] of Object.entries(x.st)) f.st[k] = (f.st[k] || 0) + v;
-      f.q.push(...x.q);
-      faced.set(nm, f);
-    }
-    const byWins = rivalSort === "wins";
-    const top = [...faced.values()]
-      .filter((f) => !byWins || f.w)
-      .sort(
-        (a, b) => (byWins ? b.w - a.w : 0) || b.rooms - a.rooms || b.w - a.w,
-      )
-      .slice(0, 12)
-      .map((f) => {
-        const st = Object.entries(f.st).sort((a, b) => b[1] - a[1])[0][0];
-        const late = median(f.q.map((q) => q[2]));
-        return `<div class="mu rpriv"><span class="av">${charImg(f.nm)}</span><b>${esc(f.nm)}</b><small class="${stClass(st)}">${esc(st)}</small><small class="num">${pctR(f.rooms, meta.races)} of rooms</small><small class="num rpbeat${f.w ? " on" : ""}">${f.w ? `Beat you ${f.w}× · ${pctR(f.w, f.n)}` : "Never beat you"}</small><small class="num">Avg place ${(f.pl / f.n).toFixed(1)}${late ? ` · late pos ${late}` : ""}</small></div>`;
-      })
-      .join("");
+    const rivalTable = rivalsHtml(meta);
+    const debuffs = debuffsHtml(
+      meta,
+      list.some((r) => (r.v || 1) < 2),
+    );
     const pos = L.REPLAY_STYLES.filter(
       (s) => meta.pos[s] && meta.pos[s].length >= 5,
     )
@@ -2597,13 +2695,19 @@
       <div><div class="sublabel">Rival styles</div><div class="bars wrbars">${styles}</div></div>
       <div><div class="sublabel">Position by style · every Uma in the room</div>${pos}</div>
     </div>
-    <div class="rpsubh"><div class="sublabel">Rival Umas</div><nav class="seg" aria-label="Sort rivals"><button type="button" class="tog" data-rsort="rooms" aria-pressed="${!byWins}">Most faced</button><button type="button" class="tog" data-rsort="wins" aria-pressed="${byWins}">Beat you most</button></nav></div>
-    <div class="mumas">${top}</div>
+    ${rivalTable}
+    ${debuffs}
     <p class="mnote">The Finder uses these positions for this PvP's position skills when a style has 20 or more races.</p>
   </section>`;
   }
 
   function bindReplays(id) {
+    const all = $("#rp-all");
+    if (all)
+      all.addEventListener("click", () => {
+        rivalAll = !rivalAll;
+        viewCM(id);
+      });
     document.querySelectorAll("[data-rsort]").forEach((b) =>
       b.addEventListener("click", () => {
         rivalSort = b.dataset.rsort;

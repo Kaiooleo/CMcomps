@@ -1744,6 +1744,8 @@
     }
     return { hn, frames, events };
   }
+  // 2: rivais com os debuffs que levavam e os que ativaram
+  const REPLAY_VERSION = 2;
   // estilo no replay: 1–4 como no jogo, 5 = Runaway (Front Runner com o estilo especial)
   const REPLAY_STYLES = [
     "",
@@ -1762,7 +1764,7 @@
    * (tid), as skills que tinha (k) e as que ativaram (a), e se ficou rushed (r), entrou em
    * spot struggle (ss) ou em dueling (du).
    */
-  function replaySummary(j, sim, t = 0) {
+  function replaySummary(j, sim, t = 0, debuffs = null) {
     const own = new Set(
       (j.playerTeamMemberArray || []).map((m) => m.horseIndex),
     );
@@ -1807,10 +1809,35 @@
           o.ss = evOf(4, i) ? 1 : 0;
           o.du = evOf(5, i) ? 1 : 0;
         }
+      } else if (debuffs) {
+        // rivais: debuffs que levava (dk) e os que ativaram (da)
+        const held = (rd.skill_array || [])
+          .map((x) => x.skill_id)
+          .filter((id) => debuffs.has(id));
+        if (held.length) {
+          o.dk = held;
+          if (sim)
+            o.da = [
+              ...new Set(
+                sim.events
+                  .filter(
+                    ([y2, p]) => y2 === 3 && p[0] === i && debuffs.has(p[1]),
+                  )
+                  .map(([, p]) => p[1]),
+              ),
+            ];
+        }
       }
       return o;
     });
-    return { s: j.randomSeed, t, ty: j.raceType || "", dist, h };
+    return {
+      v: REPLAY_VERSION,
+      s: j.randomSeed,
+      t,
+      ty: j.raceType || "",
+      dist,
+      h,
+    };
   }
   /**
    * Em que dia do CM (que termina em `end`) a corrida foi jogada: 0–3 os dias dos rounds,
@@ -1821,14 +1848,21 @@
     const k = Math.floor((t - phaseOpen(addDays(end, -6)).getTime()) / 864e5);
     return k >= 0 && k <= 3 ? k : k === 5 ? 5 : -1;
   }
-  /** Juntou corridas novas às guardadas (sem repetir a mesma corrida). */
+  /**
+   * Junta corridas novas às guardadas sem repetir a mesma corrida; uma corrida lida de novo
+   * por uma versão mais nova do leitor (com mais dados) substitui a antiga.
+   */
   function mergeReplays(saved, incoming) {
-    const seen = new Set((saved || []).map((r) => `${r.s}@${r.t}`));
     const out = [...(saved || [])];
+    const at = new Map(out.map((r, i) => [`${r.s}@${r.t}`, i]));
     for (const r of incoming) {
       const k = `${r.s}@${r.t}`;
-      if (seen.has(k)) continue;
-      seen.add(k);
+      if (at.has(k)) {
+        const i = at.get(k);
+        if ((r.v || 1) > (out[i].v || 1)) out[i] = r;
+        continue;
+      }
+      at.set(k, out.length);
       out.push(r);
     }
     return out.sort((a, b) => a.t - b.t);
@@ -1913,6 +1947,7 @@
     const styles = {};
     const cards = {};
     const pos = {};
+    const debuffs = {};
     let races = 0;
     for (const r of list) {
       races++;
@@ -1930,6 +1965,9 @@
             st: {},
             q: [],
             at: -1,
+            dn: 0,
+            dk: {},
+            da: {},
           });
           // a mesma carta em dois times rivais conta uma sala só
           if (c.at !== races) c.rooms++;
@@ -1939,6 +1977,22 @@
           c.pl += x.p;
           c.st[st] = (c.st[st] || 0) + 1;
           if (x.q && x.q.length) c.q.push(x.q);
+          // debuffs: corridas com algum (dn), e por skill quantas levou (dk) e ativou (da)
+          if (x.dk && x.dk.length) c.dn++;
+          for (const id of x.dk || []) {
+            c.dk[id] = (c.dk[id] || 0) + 1;
+            const g = (debuffs[id] = debuffs[id] || {
+              held: 0,
+              fired: 0,
+              by: {},
+            });
+            g.held++;
+            g.by[x.c] = (g.by[x.c] || 0) + 1;
+          }
+          for (const id of x.da || []) {
+            c.da[id] = (c.da[id] || 0) + 1;
+            if (debuffs[id]) debuffs[id].fired++;
+          }
         }
         if (
           x.q &&
@@ -1949,7 +2003,7 @@
       }
     }
     for (const c of Object.values(cards)) delete c.at;
-    return { races, styles, cards, pos };
+    return { races, styles, cards, pos, debuffs };
   }
 
   return {
