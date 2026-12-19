@@ -1905,7 +1905,9 @@
   }
   /**
    * Meta das salas: estilos e Umas das rivais (corridas × Uma) e, por estilo, as colocações
-   * de todas as Umas da sala nos pontos da corrida (para o Finder).
+   * de todas as Umas da sala nos pontos da corrida (para o Finder). Cada rival (cards, pela
+   * carta): em quantas salas apareceu (rooms), quantas vezes correu (n), quantas ganhou (w),
+   * soma das colocações (pl), estilos (st) e colocações nos pontos da corrida (q).
    */
   function replayMeta(list) {
     const styles = {};
@@ -1920,7 +1922,23 @@
         if (!st) continue;
         if (x.m !== ownTeam) {
           styles[st] = (styles[st] || 0) + 1;
-          cards[x.c] = (cards[x.c] || 0) + 1;
+          const c = (cards[x.c] = cards[x.c] || {
+            rooms: 0,
+            n: 0,
+            w: 0,
+            pl: 0,
+            st: {},
+            q: [],
+            at: -1,
+          });
+          // a mesma carta em dois times rivais conta uma sala só
+          if (c.at !== races) c.rooms++;
+          c.at = races;
+          c.n++;
+          if (x.p === 1) c.w++;
+          c.pl += x.p;
+          c.st[st] = (c.st[st] || 0) + 1;
+          if (x.q && x.q.length) c.q.push(x.q);
         }
         if (
           x.q &&
@@ -1930,6 +1948,7 @@
           (pos[st] = pos[st] || []).push(x.q);
       }
     }
+    for (const c of Object.values(cards)) delete c.at;
     return { races, styles, cards, pos };
   }
 

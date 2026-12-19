@@ -7076,9 +7076,6 @@ select.rwit.off {
 .rpposrow > small {
   color: var(--muted);
 }
-.rpanel .mumas {
-  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-}
 @media (max-width: 640px) {
   .rpposrow {
     grid-template-columns: 1fr auto;
@@ -7086,4 +7083,22 @@ select.rwit.off {
   .rpposrow .rppos {
     grid-column: 1 / -1;
   }
+}
+.rpsubh {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rpanel .mumas {
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+}
+.rpriv .av {
+  width: 72px;
+  margin: 0 auto 2px;
+}
+.rpbeat.on {
+  color: var(--loh);
+  font-weight: 600;
 }

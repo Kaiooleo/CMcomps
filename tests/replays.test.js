@@ -60,4 +60,8 @@ test("replay: rounds e vitórias por Uma; sem repetir corridas", () => {
   assert.deepEqual(rr.umas, [{ tid: 7, c: 100602, n: 25, w: 18 }]);
   const meta = L.replayMeta(m);
   assert.deepEqual(meta.styles, { "Pace Chaser": 25 });
+  const rv = meta.cards[101401];
+  assert.equal(rv.rooms, 25);
+  assert.equal(rv.w, 7);
+  assert.equal(rv.pl, 18 * 2 + 7);
 });

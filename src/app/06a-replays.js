@@ -194,6 +194,7 @@ function posObsFor(id, style) {
   return p && p.length ? p : null;
 }
 
+let rivalSort = "rooms"; // "rooms" | "wins"
 const pctR = (a, b) => (b ? `${Math.round((a / b) * 100)}%` : "–");
 const median = (xs) => {
   const s = xs.filter((x) => x > 0).sort((a, b) => a - b);
@@ -280,15 +281,35 @@ function replaysHtml(id) {
     .join("");
   // cartas que o site ainda não tem caem no nome da Uma: junta as do mesmo nome
   const faced = new Map();
-  for (const [c, n] of Object.entries(meta.cards))
-    faced.set(cardName(+c), (faced.get(cardName(+c)) || 0) + n);
-  const top = [...faced]
-    .sort((a, b) => b[1] - a[1])
+  for (const [c, x] of Object.entries(meta.cards)) {
+    const nm = cardName(+c);
+    const f = faced.get(nm) || {
+      nm,
+      rooms: 0,
+      n: 0,
+      w: 0,
+      pl: 0,
+      st: {},
+      q: [],
+    };
+    f.rooms += x.rooms;
+    f.n += x.n;
+    f.w += x.w;
+    f.pl += x.pl;
+    for (const [k, v] of Object.entries(x.st)) f.st[k] = (f.st[k] || 0) + v;
+    f.q.push(...x.q);
+    faced.set(nm, f);
+  }
+  const byWins = rivalSort === "wins";
+  const top = [...faced.values()]
+    .filter((f) => !byWins || f.w)
+    .sort((a, b) => (byWins ? b.w - a.w : 0) || b.rooms - a.rooms || b.w - a.w)
     .slice(0, 12)
-    .map(
-      ([nm, n]) =>
-        `<div class="mu"><span class="av">${charImg(nm)}</span><b>${esc(nm)}</b><small class="num">${pctR(n, meta.races)} of rooms</small></div>`,
-    )
+    .map((f) => {
+      const st = Object.entries(f.st).sort((a, b) => b[1] - a[1])[0][0];
+      const late = median(f.q.map((q) => q[2]));
+      return `<div class="mu rpriv"><span class="av">${charImg(f.nm)}</span><b>${esc(f.nm)}</b><small class="${stClass(st)}">${esc(st)}</small><small class="num">${pctR(f.rooms, meta.races)} of rooms</small><small class="num rpbeat${f.w ? " on" : ""}">${f.w ? `Beat you ${f.w}× · ${pctR(f.w, f.n)}` : "Never beat you"}</small><small class="num">Avg place ${(f.pl / f.n).toFixed(1)}${late ? ` · late pos ${late}` : ""}</small></div>`;
+    })
     .join("");
   const pos = L.REPLAY_STYLES.filter(
     (s) => meta.pos[s] && meta.pos[s].length >= 5,
@@ -308,13 +329,19 @@ function replaysHtml(id) {
     <div><div class="sublabel">Rival styles</div><div class="bars wrbars">${styles}</div></div>
     <div><div class="sublabel">Position by style · every Uma in the room</div>${pos}</div>
   </div>
-  <div class="sublabel">Most faced Umas</div>
+  <div class="rpsubh"><div class="sublabel">Rival Umas</div><nav class="seg" aria-label="Sort rivals"><button type="button" class="tog" data-rsort="rooms" aria-pressed="${!byWins}">Most faced</button><button type="button" class="tog" data-rsort="wins" aria-pressed="${byWins}">Beat you most</button></nav></div>
   <div class="mumas">${top}</div>
   <p class="mnote">The Finder uses these positions for this PvP's position skills when a style has 20 or more races.</p>
 </section>`;
 }
 
 function bindReplays(id) {
+  document.querySelectorAll("[data-rsort]").forEach((b) =>
+    b.addEventListener("click", () => {
+      rivalSort = b.dataset.rsort;
+      viewCM(id);
+    }),
+  );
   // nomes das skills chegam depois da página abrir
   if (replaysOf(id).length && !window.CM_SKILLS)
     loadSkillNames().then(() => {
