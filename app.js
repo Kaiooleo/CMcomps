@@ -2384,15 +2384,22 @@
         changed++;
       }
     });
-    const total = L.roundTotals(rr.rat).races;
-    const complete = rr.rat.every(
-      (v) => v && L.parseRound(v).races === L.RACES_PER_DAY,
-    );
+    // as vitórias de cada Uma só vêm dos replays quando eles cobrem todas as corridas
+    // anotadas nos rounds (senão faltariam as dos dias sem replay)
+    const covered = d.rat.every((v, k) => {
+      const have = (L.parseRound(v) || {}).races || 0;
+      const got = (L.parseRound(rr.rat[k]) || {}).races || 0;
+      return got === have;
+    });
+    if (!covered) {
+      if (changed) save();
+      return changed;
+    }
+    const total = L.roundTotals(d.rat).races;
     for (const u of rr.umas) {
       const k = teamIndexFor(d, u);
       if (k < 0) continue;
       const t = d.team[k];
-      if (!complete && t.w != null) continue;
       const r = u.n === total ? null : u.n;
       if (t.w !== u.w || t.r !== r) {
         t.w = u.w;
@@ -2672,6 +2679,13 @@
           )
           .join("")}</div>`
       : "";
+    // rounds com mais corridas do que os replays: as vitórias de cada Uma ficam como estão
+    const inRounds = L.roundTotals(d.rat).races;
+    const inReplays = rr ? L.roundTotals(rr.rat).races : 0;
+    const gap =
+      rr && inRounds !== inReplays
+        ? `<p class="mnote">Your rounds have ${inRounds} races and the replays ${inReplays}, so each Uma's wins were not updated. Import the missing days' replays.</p>`
+        : "";
     const umas = L.replayStats(list)
       .sort((a, b) => b.n - a.n)
       .map((u) => replayUmaHtml(u, d))
@@ -2698,7 +2712,7 @@
       .join("");
     const mine = replaySub === "mine";
     return `<section class="panel rpanel">${head}
-    ${rounds}
+    ${rounds}${gap}
     <nav class="seg rpsub" aria-label="Replay sections"><button type="button" class="tog" data-rsub="mine" aria-pressed="${mine}">My Umas</button><button type="button" class="tog" data-rsub="rivals" aria-pressed="${!mine}">Rivals</button></nav>
   </section>
   <section class="panel rpanel" data-rpane="mine" ${mine ? "" : "hidden"}>
