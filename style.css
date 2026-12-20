@@ -838,6 +838,11 @@ a.btn {
   color: #fff;
   border-color: transparent;
 }
+.places button[aria-pressed="true"].p-n {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
 .places button[aria-pressed="true"].p-none {
   background: var(--surface-2);
 }

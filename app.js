@@ -860,7 +860,7 @@
   ${opts.length ? tourCmpHtml(id) : ""}
   <section class="row2">
     <div class="panel"><div class="label">Result</div>
-      <div class="places tplaces" role="group" aria-label="Place in this race">${places.map((n) => `<button type="button" data-pos="${n}" aria-pressed="${d.pos === n}">${ordinal(n)}</button>`).join("")}<button type="button" data-pos="" aria-pressed="${!d.pos}">No result</button></div>
+      <div class="places tplaces" role="group" aria-label="Place in this race">${places.map((n) => `<button type="button" class="${n <= 3 ? `p-${ordinal(n)}` : "p-n"}" data-pos="${n}" aria-pressed="${d.pos === n}">${ordinal(n)}</button>`).join("")}<button type="button" class="p-none" data-pos="" aria-pressed="${!d.pos}">No result</button></div>
       <p class="note" id="tout">${d.pos ? esc(raceOutcome(r, d.pos)) : r.ph === "qual" ? "Points: " + TOUR.points.map((p, j) => `${ordinal(j + 1)} ${p}`).join(" · ") : r.id.endsWith("-SF") ? `Top ${TOUR.advance.semi} go to the Grand Final.` : "1st place is the champion."}</p>
     </div>
     <div class="panel"><div class="label">Not available in this race</div>
