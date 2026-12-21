@@ -3949,7 +3949,7 @@ header .subnav a {
   }
   .ctabs {
     position: sticky;
-    top: 0;
+    top: calc(var(--hdr, 0px) + env(safe-area-inset-top, 0px));
     z-index: 5;
     background: var(--surface);
   }

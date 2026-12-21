@@ -74,3 +74,17 @@ function route() {
   if (rk && RANKINGS[rk[1]]) return viewRanking(rk[1], rk[2] ? "loh" : "cm");
   return viewResumo();
 }
+
+// altura do cabeçalho fixo (muda com o tamanho da tela e a sub-navegação), para o que
+// gruda no topo ficar logo abaixo dele e não por cima
+{
+  const head = document.querySelector("header");
+  const setH = () =>
+    document.documentElement.style.setProperty(
+      "--hdr",
+      `${head ? head.offsetHeight : 0}px`,
+    );
+  setH();
+  if (head && window.ResizeObserver)
+    new window.ResizeObserver(setH).observe(head);
+}
