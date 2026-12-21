@@ -90,14 +90,17 @@ const stripCond = (c) => c &&
         .filter(Boolean)
         .join('&') || 'accumulatetime>=0')
         .join('@');
+// Debuffs dourados: quem leva costuma levar a única herdada da Gold Ship (Summer) (564
+// Escapades), que ativa uma skill dourada num ponto sorteado da segunda metade da corrida. Então
+// eles ativam pela condição própria ou, se ela não acontecer, nesse ponto (como a única faz).
+const GOLSHI_AT = 'distance_rate_after_random==50';
+const isGold = (id) => SKILL_DATA[id].rarity === 2;
 for (const id of DEBUFF_IDS)
     SKILL_DATA['x' + id] = {
         ...SKILL_DATA[id],
-        alternatives: SKILL_DATA[id].alternatives.map((a) => ({
-            ...a,
-            condition: stripCond(a.condition),
-            precondition: stripCond(a.precondition),
-        })),
+        alternatives: SKILL_DATA[id].alternatives.map((a) => isGold(id)
+            ? { ...a, condition: `${stripCond(a.condition)}@${GOLSHI_AT}`, precondition: '' }
+            : { ...a, condition: stripCond(a.condition), precondition: stripCond(a.precondition) }),
     };
 (0, data_1.registerSkills)(SKILL_DATA);
 const DT = 1 / 15;
