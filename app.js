@@ -1096,6 +1096,14 @@
   /** Carta de onde vem uma única herdada (null nas outras skills). */
   const inhCard = (id) =>
     id >= 900000 && id < 1000000 ? UNIQUE_CARD.get(id - 800000) || null : null;
+  /**
+   * Única herdada de qualquer versão da própria personagem (a Uma não herda dela mesma).
+   * A personagem são os 4 primeiros dígitos da carta.
+   */
+  const ownInherited = (id, myCard) => {
+    const c = inhCard(id);
+    return !!(c && myCard && Math.floor(c / 100) === Math.floor(myCard / 100));
+  };
   /** Rostinho da Uma dona da única herdada, ao lado do ícone da skill. */
   function inhFace(id) {
     const c = inhCard(id);
@@ -3103,12 +3111,21 @@
         const title =
           j === L.BORROWED_SLOT ? "Borrowed card" : `Support card ${j + 1}`;
         pickerRecs = recCardIds(pickerPvpId, t.st);
-        openPicker("card", t.d[j], title, (v) =>
-          change(() => {
-            // carta nova entra como MLB; dá para trocar depois
-            if (v !== t.d[j]) t.lb[j] = v ? 4 : null;
-            t.d[j] = v;
-          }),
+        openPicker(
+          "card",
+          t.d[j],
+          title,
+          (v) =>
+            change(() => {
+              // carta nova entra como MLB; dá para trocar depois
+              if (v !== t.d[j]) t.lb[j] = v ? 4 : null;
+              t.d[j] = v;
+            }),
+          null,
+          // como no jogo: carta da mesma personagem que a Uma não entra no deck
+          t.n
+            ? new Map([[L.baseName(t.n), "Same character as this Uma"]])
+            : null,
         );
       }),
     );
@@ -5262,12 +5279,10 @@
   function finderCandidates(t, b) {
     const sk = b.sk;
     const have = new Set(sk.map(([x]) => x));
-    // a única da própria versão já é dela: a herdada não entra. As de outras versões da
-    // mesma personagem podem vir de uma avó (Oguri de Natal com Triumphant Pulse)
+    // única herdada de qualquer versão da própria personagem não entra
     const myCard = CARD_OF_NAME.get(t.n);
     return SKILL_LIST.map(([id]) => id).filter((id) => {
-      const owner = inhCard(id);
-      if (owner && owner === myCard) return false;
+      if (ownInherited(id, myCard)) return false;
       const x = SKILLS[id];
       // herdadas (únicas de outras Umas, 9xxxxx) entram no mesmo cálculo; o filtro só escolhe o que mostra
       if (!x || x[1] < 1 || x[1] > 2 || have.has(id)) return false;
@@ -5907,7 +5922,11 @@
       ? api.pool.map((id) => [id, id, false])
       : [
           ...SKILL_LIST.filter(
-            ([id]) => skillOk(id) && ![...evo.values()].includes(id),
+            ([id]) =>
+              skillOk(id) &&
+              ![...evo.values()].includes(id) &&
+              // a Uma não herda a única de nenhuma versão dela mesma
+              !ownInherited(id, CARD_OF_NAME.get(t.n)),
           ).map(([id]) => [id, id, false]),
           ...[...evo].map(([base, to]) => [to, base, true]),
         ];
@@ -6782,10 +6801,11 @@
             // recomendadas deste PvP primeiro, com o selo "Rec"
             .map((c) => ({ c, rec: pickerRecs.has(String(c.id)) }))
             .sort((a, b) => b.rec - a.rec)
-            .map(
-              ({ c, rec }) =>
-                `<button type="button" data-v="${esc(c.k)}" class="${rec ? "rec" : ""}"><span class="im">${cardImg(c.k)}${rec ? '<b class="recb">Rec</b>' : ""}</span><span><b>${esc(c.n)}</b><br><small>${esc(c.t)}</small></span></button>`,
-            );
+            .map(({ c, rec }) => {
+              // cartas que não podem entrar (ex.: da mesma personagem que a Uma)
+              const off = picker.off && picker.off.get(L.baseName(c.n));
+              return `<button type="button" data-v="${esc(c.k)}" class="${rec ? "rec" : ""} ${off ? "off" : ""}" ${off ? `disabled title="${esc(off)}"` : ""}><span class="im">${cardImg(c.k)}${rec ? '<b class="recb">Rec</b>' : ""}</span><span><b>${esc(c.n)}</b><br><small>${esc(c.t)}</small></span></button>`;
+            });
     list.innerHTML = items.length
       ? items.join("")
       : '<p class="empty">Nothing found with this filter.</p>';

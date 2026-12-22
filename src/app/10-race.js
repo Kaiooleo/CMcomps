@@ -1115,12 +1115,10 @@ const FINDER_KEEP = 0.1;
 function finderCandidates(t, b) {
   const sk = b.sk;
   const have = new Set(sk.map(([x]) => x));
-  // a única da própria versão já é dela: a herdada não entra. As de outras versões da
-  // mesma personagem podem vir de uma avó (Oguri de Natal com Triumphant Pulse)
+  // única herdada de qualquer versão da própria personagem não entra
   const myCard = CARD_OF_NAME.get(t.n);
   return SKILL_LIST.map(([id]) => id).filter((id) => {
-    const owner = inhCard(id);
-    if (owner && owner === myCard) return false;
+    if (ownInherited(id, myCard)) return false;
     const x = SKILLS[id];
     // herdadas (únicas de outras Umas, 9xxxxx) entram no mesmo cálculo; o filtro só escolhe o que mostra
     if (!x || x[1] < 1 || x[1] > 2 || have.has(id)) return false;

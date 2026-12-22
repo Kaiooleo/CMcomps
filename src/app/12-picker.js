@@ -218,10 +218,11 @@ function renderPicker() {
           // recomendadas deste PvP primeiro, com o selo "Rec"
           .map((c) => ({ c, rec: pickerRecs.has(String(c.id)) }))
           .sort((a, b) => b.rec - a.rec)
-          .map(
-            ({ c, rec }) =>
-              `<button type="button" data-v="${esc(c.k)}" class="${rec ? "rec" : ""}"><span class="im">${cardImg(c.k)}${rec ? '<b class="recb">Rec</b>' : ""}</span><span><b>${esc(c.n)}</b><br><small>${esc(c.t)}</small></span></button>`,
-          );
+          .map(({ c, rec }) => {
+            // cartas que não podem entrar (ex.: da mesma personagem que a Uma)
+            const off = picker.off && picker.off.get(L.baseName(c.n));
+            return `<button type="button" data-v="${esc(c.k)}" class="${rec ? "rec" : ""} ${off ? "off" : ""}" ${off ? `disabled title="${esc(off)}"` : ""}><span class="im">${cardImg(c.k)}${rec ? '<b class="recb">Rec</b>' : ""}</span><span><b>${esc(c.n)}</b><br><small>${esc(c.t)}</small></span></button>`;
+          });
   list.innerHTML = items.length
     ? items.join("")
     : '<p class="empty">Nothing found with this filter.</p>';

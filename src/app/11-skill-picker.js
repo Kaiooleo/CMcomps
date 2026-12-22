@@ -146,7 +146,11 @@ async function openSkillPicker(t, api) {
     ? api.pool.map((id) => [id, id, false])
     : [
         ...SKILL_LIST.filter(
-          ([id]) => skillOk(id) && ![...evo.values()].includes(id),
+          ([id]) =>
+            skillOk(id) &&
+            ![...evo.values()].includes(id) &&
+            // a Uma não herda a única de nenhuma versão dela mesma
+            !ownInherited(id, CARD_OF_NAME.get(t.n)),
         ).map(([id]) => [id, id, false]),
         ...[...evo].map(([base, to]) => [to, base, true]),
       ];

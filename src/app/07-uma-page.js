@@ -276,12 +276,19 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
       const title =
         j === L.BORROWED_SLOT ? "Borrowed card" : `Support card ${j + 1}`;
       pickerRecs = recCardIds(pickerPvpId, t.st);
-      openPicker("card", t.d[j], title, (v) =>
-        change(() => {
-          // carta nova entra como MLB; dá para trocar depois
-          if (v !== t.d[j]) t.lb[j] = v ? 4 : null;
-          t.d[j] = v;
-        }),
+      openPicker(
+        "card",
+        t.d[j],
+        title,
+        (v) =>
+          change(() => {
+            // carta nova entra como MLB; dá para trocar depois
+            if (v !== t.d[j]) t.lb[j] = v ? 4 : null;
+            t.d[j] = v;
+          }),
+        null,
+        // como no jogo: carta da mesma personagem que a Uma não entra no deck
+        t.n ? new Map([[L.baseName(t.n), "Same character as this Uma"]]) : null,
       );
     }),
   );

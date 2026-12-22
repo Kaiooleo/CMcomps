@@ -78,6 +78,14 @@ for (const [card, u] of Object.entries(window.CM_UNIQUE_SKILL || {})) {
 /** Carta de onde vem uma única herdada (null nas outras skills). */
 const inhCard = (id) =>
   id >= 900000 && id < 1000000 ? UNIQUE_CARD.get(id - 800000) || null : null;
+/**
+ * Única herdada de qualquer versão da própria personagem (a Uma não herda dela mesma).
+ * A personagem são os 4 primeiros dígitos da carta.
+ */
+const ownInherited = (id, myCard) => {
+  const c = inhCard(id);
+  return !!(c && myCard && Math.floor(c / 100) === Math.floor(myCard / 100));
+};
 /** Rostinho da Uma dona da única herdada, ao lado do ícone da skill. */
 function inhFace(id) {
   const c = inhCard(id);
