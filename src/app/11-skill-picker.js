@@ -149,7 +149,7 @@ async function openSkillPicker(t, api) {
           ([id]) =>
             skillOk(id) &&
             ![...evo.values()].includes(id) &&
-            // a Uma não herda a única de nenhuma versão dela mesma
+            // a Uma não herda a própria única (ela já tem)
             !ownInherited(id, CARD_OF_NAME.get(t.n)),
         ).map(([id]) => [id, id, false]),
         ...[...evo].map(([base, to]) => [to, base, true]),

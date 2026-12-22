@@ -270,7 +270,8 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
       }, false),
     ),
   );
-  card.querySelectorAll("[data-d]").forEach((b) =>
+  // só os botões do deck: o gráfico da corrida também tem data-d (a distância)
+  card.querySelectorAll("button[data-d]").forEach((b) =>
     b.addEventListener("click", () => {
       const j = +b.dataset.d;
       const title =

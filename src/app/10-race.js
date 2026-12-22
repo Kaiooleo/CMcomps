@@ -1115,7 +1115,7 @@ const FINDER_KEEP = 0.1;
 function finderCandidates(t, b) {
   const sk = b.sk;
   const have = new Set(sk.map(([x]) => x));
-  // única herdada de qualquer versão da própria personagem não entra
+  // a única herdada da própria versão não entra (as de outras versões podem vir de uma avó)
   const myCard = CARD_OF_NAME.get(t.n);
   return SKILL_LIST.map(([id]) => id).filter((id) => {
     if (ownInherited(id, myCard)) return false;

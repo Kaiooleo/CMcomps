@@ -1097,12 +1097,13 @@
   const inhCard = (id) =>
     id >= 900000 && id < 1000000 ? UNIQUE_CARD.get(id - 800000) || null : null;
   /**
-   * Única herdada de qualquer versão da própria personagem (a Uma não herda dela mesma).
-   * A personagem são os 4 primeiros dígitos da carta.
+   * Única herdada da própria versão da Uma: ela já tem essa única, então não pode herdar.
+   * As de outras versões da mesma personagem podem vir de uma avó (a Pearl de Halloween pode
+   * herdar a única da Pearl original).
    */
   const ownInherited = (id, myCard) => {
     const c = inhCard(id);
-    return !!(c && myCard && Math.floor(c / 100) === Math.floor(myCard / 100));
+    return !!(c && myCard && c === myCard);
   };
   /** Rostinho da Uma dona da única herdada, ao lado do ícone da skill. */
   function inhFace(id) {
@@ -3105,7 +3106,8 @@
         }, false),
       ),
     );
-    card.querySelectorAll("[data-d]").forEach((b) =>
+    // só os botões do deck: o gráfico da corrida também tem data-d (a distância)
+    card.querySelectorAll("button[data-d]").forEach((b) =>
       b.addEventListener("click", () => {
         const j = +b.dataset.d;
         const title =
@@ -5279,7 +5281,7 @@
   function finderCandidates(t, b) {
     const sk = b.sk;
     const have = new Set(sk.map(([x]) => x));
-    // única herdada de qualquer versão da própria personagem não entra
+    // a única herdada da própria versão não entra (as de outras versões podem vir de uma avó)
     const myCard = CARD_OF_NAME.get(t.n);
     return SKILL_LIST.map(([id]) => id).filter((id) => {
       if (ownInherited(id, myCard)) return false;
@@ -5925,7 +5927,7 @@
             ([id]) =>
               skillOk(id) &&
               ![...evo.values()].includes(id) &&
-              // a Uma não herda a única de nenhuma versão dela mesma
+              // a Uma não herda a própria única (ela já tem)
               !ownInherited(id, CARD_OF_NAME.get(t.n)),
           ).map(([id]) => [id, id, false]),
           ...[...evo].map(([base, to]) => [to, base, true]),
