@@ -7271,44 +7271,32 @@ select.rwit.off {
   }
 }
 
-/* growth rate embaixo da foto da Uma */
+/* growth rate embaixo da foto da Uma: ícone em cima, % embaixo */
 .rpic {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 .growth {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
+  max-width: 200px;
 }
 .growth span {
+  flex: 1;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 3px 10px 3px 4px;
-  border-radius: 999px;
+  gap: 1px;
+  padding: 3px 2px;
+  border-radius: 8px;
   background: var(--surface-2);
-  font-size: 13px;
+  font-size: 11px;
 }
 .growth img {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 .runner.big .rtop.closed .growth {
   display: none;
-}
-@media (max-width: 700px) {
-  .growth {
-    flex-wrap: nowrap;
-    gap: 4px;
-  }
-  .growth span {
-    flex: 1;
-    flex-direction: column;
-    gap: 2px;
-    padding: 4px 2px;
-    border-radius: 8px;
-    font-size: 12px;
-  }
 }
