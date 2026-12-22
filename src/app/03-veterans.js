@@ -4,6 +4,25 @@ const SKILLS = {};
 const FACTORS = window.CM_FACTORS || {};
 const UNIQUE_BY_CARD = window.CM_UNIQUE_BY_CARD || {};
 const CARD_NAME = window.CM_CARD_NAME || {};
+/** Growth rate de cada Uma do site pelo nome: [Speed, Stamina, Power, Guts, Wit] em %. */
+const GROWTH_BY_NAME = new Map(
+  Object.entries(window.CM_GROWTH || {})
+    .filter(([id]) => CARD_NAME[id])
+    .map(([id, g]) => [CARD_NAME[id], g]),
+);
+const GROWTH_ICONS = ["speed", "stamina", "power", "guts", "wit"];
+/** Growth rate embaixo da foto da Uma (só os stats com bônus). */
+function growthHtml(name) {
+  const g = GROWTH_BY_NAME.get(name);
+  if (!g || !g.some((x) => x)) return "";
+  return `<div class="growth" title="Growth rate">${g
+    .map((x, i) =>
+      x
+        ? `<span><img src="icons/ui/${GROWTH_ICONS[i]}.webp" alt="${["Speed", "Stamina", "Power", "Guts", "Wit"][i]}" width="18" height="18"><b class="num">+${x}%</b></span>`
+        : "",
+    )
+    .join("")}</div>`;
+}
 const CARD_OF_NAME = new Map(
   Object.entries(CARD_NAME).map(([id, n]) => [n, +id]),
 );

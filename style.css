@@ -7270,3 +7270,45 @@ select.rwit.off {
     display: block;
   }
 }
+
+/* growth rate embaixo da foto da Uma */
+.rpic {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.growth {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.growth span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.growth img {
+  width: 18px;
+  height: 18px;
+}
+.runner.big .rtop.closed .growth {
+  display: none;
+}
+@media (max-width: 700px) {
+  .growth {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .growth span {
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 2px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+}

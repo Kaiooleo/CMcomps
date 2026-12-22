@@ -755,7 +755,7 @@ function runnerHtml(t, k, big = false, total = L.WINS_TOTAL) {
     })
     .join("");
   return `<article class="panel runner ${big ? "big" : ""} ${big && cardTab === "race" ? "wide" : ""} ${t.ro === "Debuffer" ? "debuff" : ""}" data-k="${k}">
-  <div class="rtop ${big && t.n ? foldCls(foldOpen("uma-head")) : ""}">${slot("main", t.n ? charImg(t.n, true) : "", "", t.n ? `Change ${t.n}` : "Choose Uma", '<span class="plus">+</span>')}
+  <div class="rtop ${big && t.n ? foldCls(foldOpen("uma-head")) : ""}"><div class="rpic">${slot("main", t.n ? charImg(t.n, true) : "", "", t.n ? `Change ${t.n}` : "Choose Uma", '<span class="plus">+</span>')}${big && t.n ? growthHtml(t.n) : ""}</div>
     <div><button type="button" class="rname">${t.n ? esc(t.n) : `<span style="color:var(--muted)">Choose ${umaLabel(k)}</span>`}</button>${
       big && t.n
         ? `<span class="rsum">${esc(t.ro)}${t.st ? ` · <span class="${stClass(t.st)}">${esc(t.st)}</span>` : ""} · WR ${umaWr(t, total)}</span><button type="button" class="foldh rfoldh" data-fold="uma-head" aria-expanded="${foldOpen("uma-head")}" aria-label="Show or hide the details"><span class="chev" aria-hidden="true"></span></button>`

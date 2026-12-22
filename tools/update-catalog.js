@@ -76,6 +76,23 @@ const TYPES = {
 };
 const APT = { S: 8, A: 7, B: 6, C: 5, D: 4, E: 3, F: 2, G: 1 };
 
+/**
+ * Growth rate da carta ([Speed, Stamina, Power, Guts, Wit] em %), do campo stat_bonus do
+ * GameTora; se o nome do campo mudar, pega a lista de 5 números de um campo de "bonus".
+ */
+function growthOf(c) {
+  const ok = (v) =>
+    Array.isArray(v) && v.length === 5 && v.every((x) => Number.isFinite(+x));
+  let v = c.stat_bonus;
+  if (!ok(v)) {
+    const k = Object.keys(c).find(
+      (key) => /bonus|growth|talent/i.test(key) && ok(c[key]),
+    );
+    v = k ? c[k] : null;
+  }
+  return ok(v) ? v.map((x) => +x) : null;
+}
+
 /* ---------- arquivos do site: cada dado é uma linha "window.X = {...};" ---------- */
 function readVar(file, name) {
   const text = fs.readFileSync(path.join(ROOT, file), "utf8");
@@ -142,6 +159,7 @@ function themeColor(ch) {
 /** Mudanças no catálogo (sem tocar em arquivos): o que entra e o que muda. */
 function plan(src, site) {
   const { catalog, cardName, baseApt, uniqueSkill, uniqueName, themes } = site;
+  const growth = site.growth || (site.growth = {});
   const atlas = site.atlas || {};
   const chibi = site.chibi || {};
   const out = { chars: [], cards: [], dates: 0, images: [] };
@@ -161,6 +179,9 @@ function plan(src, site) {
     fs.existsSync(path.join(site.root, f));
   for (const c of src.cards) {
     if (!c.release) continue;
+    // growth rate (bônus de stats da carta), para todas as cartas
+    const g = growthOf(c);
+    if (g) growth[c.card_id] = g;
     const n = c.version
       ? `${c.name_en} (${versionName(c.version)})`
       : c.name_en;
@@ -402,6 +423,7 @@ async function main() {
     uniqueSkill: readVar("skills.js", "CM_UNIQUE_SKILL"),
     uniqueName: readVar("skills.js", "CM_UNIQUE_BY_CARD"),
     themes: readVar("theme.js", "CM_THEMES"),
+    growth: readVar("skills.js", "CM_GROWTH"),
   };
   const out = plan(src, site);
   if (i < 0 && out.images.length) {
@@ -415,6 +437,7 @@ async function main() {
   writeVar("skills.js", "CM_UNIQUE_SKILL", site.uniqueSkill);
   writeVar("skills.js", "CM_UNIQUE_BY_CARD", site.uniqueName);
   writeVar("theme.js", "CM_THEMES", site.themes);
+  writeVar("skills.js", "CM_GROWTH", site.growth);
   if (src.affinity) writeAffinity(src.affinity, src);
   console.log(
     `Umas novas: ${out.chars.join(", ") || "nenhuma"}\nCartas novas: ${out.cards.join(", ") || "nenhuma"}\nDatas do Global atualizadas: ${out.dates}`,
@@ -426,4 +449,4 @@ if (require.main === module)
     console.error(e.message || e);
     process.exit(1);
   });
-module.exports = { plan, versionName, themeColor };
+module.exports = { plan, versionName, themeColor, growthOf };

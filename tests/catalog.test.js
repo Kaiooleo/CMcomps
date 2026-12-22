@@ -102,3 +102,16 @@ test("catálogo: ícone e chibi que apontam para um arquivo que não existe são
   );
   assert.ok(out.images.some((x) => x.chibi && /100903_0010/.test(x.urls[0])));
 });
+
+test("growth rate da carta: stat_bonus ou outro campo de 5 números", () => {
+  const { growthOf } = require("../tools/update-catalog.js");
+  assert.deepEqual(
+    growthOf({ stat_bonus: [10, 0, 13, 0, 7] }),
+    [10, 0, 13, 0, 7],
+  );
+  assert.deepEqual(
+    growthOf({ talent_bonus: ["0", "20", "0", "0", "10"] }),
+    [0, 20, 0, 0, 10],
+  );
+  assert.equal(growthOf({ aptitude: ["A", "G"] }), null);
+});
