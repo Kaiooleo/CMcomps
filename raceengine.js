@@ -16,6 +16,7 @@ exports.courseSkills = courseSkills;
 exports.skillCheck = skillCheck;
 exports.uniqueScale = uniqueScale;
 exports.skill = skill;
+exports.trackOf = trackOf;
 exports.simulate = simulate;
 exports.skillGain = skillGain;
 exports.debuffGain = debuffGain;
@@ -341,6 +342,15 @@ function uniqueScale(type, lv) {
 }
 function skill(id) {
     return SKILL_DATA[id] || null;
+}
+/** Pista (raceTrackId) de um percurso; 0 se não existe. */
+function trackOf(courseId) {
+    try {
+        return CourseData_1.CourseHelpers.getCourse(courseId).raceTrackId || 0;
+    }
+    catch {
+        return 0;
+    }
 }
 // efeitos que duram um tempo (velocidade, aceleração, troca de faixa); os outros são instantâneos
 const TIMED = new Set([21, 22, 27, 28, 31, 35]);

@@ -4738,10 +4738,22 @@
    * Como a skill aparece no gráfico: passiva (bônus de status a corrida toda), instantânea
    * (cura, custo de HP) ou com duração; e o custo para a própria Uma (HP ou velocidade).
    */
-  function skillKind(id) {
+  function skillKind(id, courseId) {
     const R = window.CMRace;
     const def = R && (R.skill(String(id)) || R.skill(String(id - 800000)));
-    const effs = def ? def.alternatives.flatMap((a) => a.effects) : [];
+    // versões só de outra pista não valem aqui; se há uma desta pista, o jogo usa ela
+    const track = courseId && R.trackOf ? R.trackOf(+courseId) : 0;
+    const trackOfAlt = (a) => {
+      const m = /track_id==(\d+)/.exec(a.condition || "");
+      return m ? +m[1] : 0;
+    };
+    let alts = def ? def.alternatives : [];
+    if (track) {
+      alts = alts.filter((a) => !trackOfAlt(a) || trackOfAlt(a) === track);
+      const here = alts.filter((a) => trackOfAlt(a) === track);
+      if (here.length) alts = here;
+    }
+    const effs = alts.flatMap((a) => a.effects);
     const own = effs.filter((e) => e.target === 1);
     const passive =
       own.length > 0 && own.every((e) => e.type >= 1 && e.type <= 5);
@@ -4994,7 +5006,7 @@
       );
       const item = (id, key, s) => {
         const at = typ.get(key) || [s.at, s.end];
-        const kd = skillKind(id);
+        const kd = skillKind(id, inp && inp.courseId);
         return {
           id,
           name: skillName(id),
@@ -5123,7 +5135,7 @@
         .map(([id, st, g]) => {
           // não ativou nenhuma vez: não muda nada (o resto é ruído das corridas sorteadas)
           if (!st.rate) g = g && { mean: 0 };
-          const cost = skillKind(id).cost;
+          const cost = skillKind(id, inp && inp.courseId).cost;
           const wt = st.rate
             ? `${Math.round(st.at)}m${st.end > st.at + 1 ? `–${Math.round(st.end)}m` : ""}`
             : "never";

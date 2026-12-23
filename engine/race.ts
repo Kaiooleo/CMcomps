@@ -379,6 +379,14 @@ export function uniqueScale(type: number, lv: number) {
 export function skill(id: string) {
   return SKILL_DATA[id] || null;
 }
+/** Pista (raceTrackId) de um percurso; 0 se não existe. */
+export function trackOf(courseId: number): number {
+  try {
+    return CourseHelpers.getCourse(courseId).raceTrackId || 0;
+  } catch {
+    return 0;
+  }
+}
 // efeitos que duram um tempo (velocidade, aceleração, troca de faixa); os outros são instantâneos
 const TIMED = new Set([21, 22, 27, 28, 31, 35]);
 const isTimed = (id: string) =>
