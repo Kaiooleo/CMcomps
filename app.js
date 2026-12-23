@@ -4375,9 +4375,12 @@
     else p[id] = Math.round(m);
     racePins.set(t, p);
   }
-  /** Skills de ponto sorteado (ou que dependem das outras Umas): essas dá para mover. */
+  /**
+   * Skills de ponto sorteado ou que dependem das outras Umas (inclusive da posição no
+   * pelotão, order e order_rate): essas dá para mover.
+   */
   const PIN_RE =
-    /_random|blocked_|near_lane_time|near_count|is_surrounded|change_order|is_overtake|overtake_target|is_move_lane|bashin_diff|distance_diff/;
+    /_random|blocked_|near_lane_time|near_count|is_surrounded|change_order|is_overtake|overtake_target|is_move_lane|bashin_diff|distance_diff|\border(_rate\w*)?\b/;
   function canPin(id) {
     const e = window.CMRace && window.CMRace.skill(String(id));
     return !!e && e.alternatives.some((a) => PIN_RE.test(a.condition));
