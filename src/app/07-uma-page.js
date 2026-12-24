@@ -684,12 +684,19 @@ function bindRaceEvents(card, t, persist) {
       );
       return;
     }
+    // + põe mais uma cópia do debuff (outro debuffer); × tira uma
+    const dbdup = e.target.closest("[data-dbdup]");
+    if (dbdup && pickerPvp) {
+      setDebuffs(pickerPvp, [...debuffsOf(pickerPvp), +dbdup.dataset.dbdup]);
+      refreshHp(card, t);
+      return;
+    }
     const dbrm = e.target.closest("[data-dbrm]");
     if (dbrm && pickerPvp) {
-      setDebuffs(
-        pickerPvp,
-        debuffsOf(pickerPvp).filter((x) => x !== +dbrm.dataset.dbrm),
-      );
+      const list = debuffsOf(pickerPvp);
+      const i = list.lastIndexOf(+dbrm.dataset.dbrm);
+      if (i >= 0) list.splice(i, 1);
+      setDebuffs(pickerPvp, list);
       refreshHp(card, t);
       return;
     }

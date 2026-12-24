@@ -242,6 +242,10 @@ const COURSE_KEYS = ['track_id', 'rotation', 'season', 'weather', 'ground_condit
  */
 const okCache = new Map<string, boolean>();
 export function supported(id: string, courseId: number, other = false, style?: string): boolean {
+  if (other && id.includes('#')) {
+    ensureDup(id);
+    id = baseId(id);
+  }
   const sid = other ? 'x' + id : id;
   if (!(sid in SKILL_DATA)) return false;
   if (style && badFor.has(sid + '|' + courseId + '|' + style)) return false;
@@ -298,7 +302,22 @@ function guard<T>(o: SimInput, run: (o: SimInput) => T): T {
     return run(clean(o));
   }
 }
+/**
+ * O mesmo debuff mais de uma vez (de debuffers diferentes) vem como "201161#2", "201161#3":
+ * cada cópia vira uma skill própria, com os mesmos dados.
+ */
+const baseId = (id: string) => id.split('#')[0];
+function ensureDup(id: string) {
+  if (!id.includes('#') || 'x' + id in SKILL_DATA) return;
+  const b = baseId(id);
+  if (!(b in SKILL_DATA) || !('x' + b in SKILL_DATA)) return;
+  SKILL_DATA[id] = SKILL_DATA[b];
+  SKILL_DATA['x' + id] = SKILL_DATA['x' + b];
+  // a tabela do motor é uma cópia: ela também precisa das novas
+  registerSkills(SKILL_DATA);
+}
 const clean = (o: SimInput): SimInput => {
+  for (const id of o.debuffs || []) ensureDup(id);
   const skills = o.skills.filter(
     (id) => !(id in SKILL_DATA) || (supported(id, o.courseId) && !badFor.has(badKey(id, o))),
   );
@@ -683,7 +702,8 @@ export function debuffGain(o: SimInput, id: string | null, samples = 100) {
   return guard(clean(o), (o) => {
     const all = o.debuffs || [];
     if (id != null && badFor.has(badKey('x' + id, o))) return null;
-    const without = id == null ? [] : all.filter((x) => x !== id);
+    // todas as cópias desse debuff saem juntas
+    const without = id == null ? [] : all.filter((x) => baseId(x) !== baseId(id));
     return gainBetween(o, [o.skills, without], [o.skills, all], samples);
   });
 }

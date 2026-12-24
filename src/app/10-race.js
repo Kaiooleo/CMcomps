@@ -179,6 +179,14 @@ try {
 const debuffKey = (cm) => (cm.sim ? "sim" : cm.id || "");
 const debuffsOf = (cm) =>
   (debuffStore[debuffKey(cm)] || []).map(Number).filter((x) => x > 0);
+/** Para o motor: o mesmo debuff repetido vira "id#2", "id#3" (uma cópia por debuffer). */
+function debuffInput(list) {
+  const seen = {};
+  return list.map((id) => {
+    seen[id] = (seen[id] || 0) + 1;
+    return seen[id] > 1 ? `${id}#${seen[id]}` : String(id);
+  });
+}
 function setDebuffs(cm, list) {
   if (list.length) debuffStore[debuffKey(cm)] = list;
   else delete debuffStore[debuffKey(cm)];
@@ -311,7 +319,7 @@ function engineInput(t, b, cm) {
     uniqueLv: ulvOf(t),
     samples: raceRuns,
     ...(raceSeed ? { seed: raceSeed } : {}),
-    ...(debuffsOf(cm).length ? { debuffs: debuffsOf(cm).map(String) } : {}),
+    ...(debuffsOf(cm).length ? { debuffs: debuffInput(debuffsOf(cm)) } : {}),
     ...(raceAssumeLane ? { assumeLane: true } : {}),
     ...(raceWit ? {} : { witChecks: false }),
     ...(raceStruggle ? {} : { spotStruggle: false }),
@@ -552,7 +560,10 @@ function gainsOf(inp, redraw, debuffsOnly = false) {
       "skillGain",
       [inp, id, n],
     ]),
-    ...(inp.debuffs || []).map((id) => ["d:" + id, "debuffGain", [inp, id, n]]),
+    // um por debuff (as cópias "id#2" entram no custo do original)
+    ...(inp.debuffs || [])
+      .filter((id) => !String(id).includes("#"))
+      .map((id) => ["d:" + id, "debuffGain", [inp, id, n]]),
     ...((inp.debuffs || []).length > 1
       ? [["d:*", "debuffGain", [inp, null, n]]]
       : []),
@@ -1080,10 +1091,15 @@ async function debuffPool() {
   return DEBUFFS;
 }
 function debuffBarHtml(r, gains = {}, gainsB = null) {
-  const on = debuffsOf(pickerPvp || {});
+  const all0 = debuffsOf(pickerPvp || {});
+  // o mesmo debuff mais de uma vez aparece uma vez só, com "×2"
+  const count = {};
+  for (const id of all0) count[id] = (count[id] || 0) + 1;
+  const on = Object.keys(count).map(Number);
   const label = debuffLabel;
   const chips = on
     .map((id) => {
+      const many = count[id] > 1 ? ` <b class="dbn">×${count[id]}</b>` : "";
       const st = r && r.skills && r.skills["d:" + id];
       const rate = st ? ` <small>${Math.round(st.rate * 100)}%</small>` : "";
       const g = gains["d:" + id];
@@ -1103,13 +1119,13 @@ function debuffBarHtml(r, gains = {}, gainsB = null) {
           : gb
             ? ` <small class="dbcost ${gb.mean < -0.005 ? "bad" : ""}" title="Lengths this debuff costs Uma B">B ${lenTxt(gb.mean)}</small>`
             : "";
-      return `<span class="skill ${skillClass(id)} deb">${skillIcon(id)}<button type="button" class="lnk" data-skid="${id}">${esc(label(id))}</button>${rate}${gainsB && cost ? cost.replace('">', '">A ') : cost}${costB}<button type="button" class="x" data-dbrm="${id}" aria-label="Remove">×</button></span>`;
+      return `<span class="skill ${skillClass(id)} deb">${skillIcon(id)}<button type="button" class="lnk" data-skid="${id}">${esc(label(id))}</button>${many}${rate}${gainsB && cost ? cost.replace('">', '">A ') : cost}${costB}<button type="button" class="x dbadd" data-dbdup="${id}" aria-label="One more" title="One more (another debuffer)">+</button><button type="button" class="x" data-dbrm="${id}" aria-label="Remove one" title="Remove one">×</button></span>`;
     })
     .join("");
   const all = gains["d:*"];
   const allB = gainsB && gainsB["d:*"];
   const total =
-    on.length > 1 && all
+    all0.length > 1 && all
       ? `<small class="dbtot" title="All debuffs together (with vs without)">Total${allB ? " A" : ""} <b class="${all.mean < -0.005 ? "bad" : ""}">${lenTxt(all.mean)}</b>${allB ? ` · B <b class="${allB.mean < -0.005 ? "bad" : ""}">${lenTxt(allB.mean)}</b>` : ""} lengths</small>`
       : "";
   return `<div class="rdeb"><span class="label sub">Debuffs</span>${chips}${total}<button type="button" class="btn sm" data-dbpick>+ Add debuff</button></div>`;

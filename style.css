@@ -7401,3 +7401,10 @@ select.rwit.off {
   margin: 3px 0 0;
   transform: rotate(-135deg);
 }
+.rdeb .dbn {
+  font-size: 12px;
+  color: var(--loh);
+}
+.rdeb .skill .x.dbadd {
+  font-weight: 700;
+}
