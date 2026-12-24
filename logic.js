@@ -1745,8 +1745,9 @@
     return { hn, frames, events };
   }
   // 2: rivais com os debuffs que levavam e os que ativaram; 3: e a única herdada da Gold Ship (Summer)
-  // 4: a ativação da única herdada também; 5: HP que sobrou nas Umas do jogador
-  const REPLAY_VERSION = 5;
+  // 4: a ativação da única herdada também; 5: HP que sobrou nas Umas do jogador;
+  // 6: nome do treinador de cada Uma
+  const REPLAY_VERSION = 6;
   // única herdada da Gold Ship (Summer): com 3 debuffs ou mais, é debuffer
   const DEBUFFER_UNIQUE = 910071;
   // estilo no replay: 1–4 como no jogo, 5 = Runaway (Front Runner com o estilo especial)
@@ -1790,6 +1791,8 @@
           ? 5
           : rd.running_style || 0;
       const o = {
+        // treinador (para o resumo da final)
+        tn: String(rh.trainerName || "").slice(0, 24),
         c: rd.card_id || 0,
         y,
         m: rd.team_id || 0,
@@ -1858,6 +1861,30 @@
     if (!validDate(end) || !t) return -1;
     const k = Math.floor((t - phaseOpen(addDays(end, -6)).getTime()) / 864e5);
     return k >= 0 && k <= 3 ? k : k === 5 ? 5 : -1;
+  }
+  /**
+   * Times de uma corrida (a final) em ordem de colocação: a colocação de cada treinador é a
+   * da melhor Uma dele. Cada time: m (time na sala), tn (treinador), own (é o seu), best
+   * (melhor colocação) e h (as Umas, da melhor para a pior).
+   */
+  function replayTeams(r) {
+    const by = new Map();
+    for (const x of r.h) {
+      const t = by.get(x.m) || {
+        m: x.m,
+        tn: x.tn || "",
+        own: false,
+        best: 99,
+        h: [],
+      };
+      t.h.push(x);
+      if (x.o) t.own = true;
+      if (!t.tn && x.tn) t.tn = x.tn;
+      t.best = Math.min(t.best, x.p);
+      by.set(x.m, t);
+    }
+    for (const t of by.values()) t.h.sort((a, b) => a.p - b.p);
+    return [...by.values()].sort((a, b) => a.best - b.best);
   }
   /**
    * Junta corridas novas às guardadas sem repetir a mesma corrida; uma corrida lida de novo
@@ -2079,6 +2106,7 @@
     replayDay,
     mergeReplays,
     replayRounds,
+    replayTeams,
     replayStats,
     replayMeta,
     REPLAY_STYLES,

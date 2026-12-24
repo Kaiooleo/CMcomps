@@ -2418,6 +2418,24 @@
     const list = replaysOf(id).filter((r) => !r.f);
     const rr = L.replayRounds(list, e.end);
     let changed = 0;
+    // final: sua colocação entre os treinadores (a da sua melhor Uma). Grupo B fica como está
+    if (rr.final && d.pl !== "B 1st") {
+      const rank = L.replayTeams(rr.final).findIndex((t) => t.own) + 1;
+      const pl = ["1st", "2nd", "3rd"][rank - 1];
+      if (pl && d.pl !== pl) {
+        d.pl = pl;
+        changed++;
+      }
+      // quem ganhou a final, se foi uma das suas
+      const win = rr.final.h.find((x) => x.o && x.p === 1);
+      if (pl === "1st" && win && !d.fw) {
+        const k = teamIndexFor(d, win);
+        if (k >= 0) {
+          d.fw = d.team[k].n;
+          changed++;
+        }
+      }
+    }
     rr.rat.forEach((v, k) => {
       if (!v) return;
       const full = L.parseRound(v).races === L.RACES_PER_DAY;
@@ -2699,6 +2717,33 @@
       .join("");
     return `<div class="rvdbrooms"><div class="sublabel">Debuffers per room · ${avg.toFixed(1)} on average, in ${pctR(withDb, total)} of rooms · your wins and HP left</div><div class="bars wrbars">${bars}</div></div>`;
   }
+  const ORD = ["1st", "2nd", "3rd"];
+  /** Resumo da final: os três times em ordem, com a colocação de cada Uma e as suas estatísticas. */
+  function finalHtml(r, d) {
+    const teams = L.replayTeams(r);
+    const col = (t, i) => {
+      const umas = t.h
+        .map((x) => {
+          const nm = cardName(x.c);
+          const st = L.REPLAY_STYLES[x.y] || "";
+          const stats = x.o
+            ? `<small class="rffacts">${[
+                x.r ? "Rushed" : "",
+                x.ss ? "Spot struggle" : "",
+                x.du ? "Dueling" : "",
+                x.k ? `${(x.a || []).length}/${x.k.length} skills` : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}</small>`
+            : "";
+          return `<div class="rfuma ${x.p === 1 ? "win" : ""}"><b class="rfp num">${x.p}</b><span class="av">${charImg(nm)}</span><span class="rvname"><b>${esc(nm)}</b><small class="${stClass(st)}">${esc(st)}</small>${stats}</span></div>`;
+        })
+        .join("");
+      return `<div class="rfteam ${t.own ? "own" : ""} rf${i + 1}"><div class="rfhead"><b>${ORD[i] || ""}</b><span>${esc(t.tn || "Trainer")}${t.own ? " · you" : ""}</span></div>${umas}</div>`;
+    };
+    return `<div class="rpfinal"><div class="sublabel">Final${d.pl === "B 1st" ? " · Group B" : ""}</div><div class="rfteams">${teams.map(col).join("")}</div></div>`;
+  }
+
   function replaysHtml(id) {
     const list = replaysOf(id);
     const d = record(id);
@@ -2755,6 +2800,7 @@
     const mine = replaySub === "mine";
     return `<section class="panel rpanel">${head}
     ${rounds}${gap}
+    ${rr && rr.final ? finalHtml(rr.final, d) : ""}
     <nav class="seg rpsub" aria-label="Replay sections"><button type="button" class="tog" data-rsub="mine" aria-pressed="${mine}">My Umas</button><button type="button" class="tog" data-rsub="rivals" aria-pressed="${!mine}">Rivals</button></nav>
   </section>
   <section class="panel rpanel" data-rpane="mine" ${mine ? "" : "hidden"}>

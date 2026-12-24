@@ -116,3 +116,29 @@ test("replay: debuffer pela única herdada da Gold Ship (Summer) e salas por deb
   assert.deepEqual(gs.rooms[1], { n: 1, w: 1, hp: 300, hn: 1 });
   assert.deepEqual(gs.rooms[0], { n: 1, w: 0, hp: 100, hn: 1 });
 });
+
+test("final: colocação dos treinadores pela melhor Uma de cada time", () => {
+  const r = {
+    h: [
+      { m: 2, tn: "Kaioo", p: 1, o: 1 },
+      { m: 1, tn: "Shroom", p: 2 },
+      { m: 2, tn: "Kaioo", p: 3, o: 1 },
+      { m: 3, tn: "Unchained", p: 4 },
+      { m: 1, tn: "Shroom", p: 5 },
+      { m: 3, tn: "Unchained", p: 6 },
+    ],
+  };
+  const t = L.replayTeams(r);
+  assert.deepEqual(
+    t.map((x) => [x.tn, x.best, x.own]),
+    [
+      ["Kaioo", 1, true],
+      ["Shroom", 2, false],
+      ["Unchained", 4, false],
+    ],
+  );
+  assert.deepEqual(
+    t[0].h.map((x) => x.p),
+    [1, 3],
+  );
+});

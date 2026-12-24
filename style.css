@@ -7300,3 +7300,76 @@ select.rwit.off {
 .runner.big .rtop.closed .growth {
   display: none;
 }
+
+/* resumo da final (Replays) */
+.rpfinal {
+  display: grid;
+  gap: 8px;
+}
+.rfteams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+.rfteam {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border-top: 4px solid var(--line);
+}
+.rfteam.rf1 {
+  border-top-color: #e2b64b;
+}
+.rfteam.rf2 {
+  border-top-color: #b8c0cc;
+}
+.rfteam.rf3 {
+  border-top-color: #c98b5a;
+}
+.rfteam.own {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.rfhead {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.rfhead span {
+  color: var(--muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rfuma {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.rfp {
+  width: 18px;
+  text-align: center;
+  color: var(--muted);
+}
+.rfuma.win .rfp {
+  color: #e2b64b;
+}
+.rfuma .av {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex: none;
+}
+.rfuma .av :is(img, .spr) {
+  width: 100%;
+  height: 100%;
+}
+.rffacts {
+  color: var(--muted);
+}
