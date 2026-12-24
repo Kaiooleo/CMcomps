@@ -3563,8 +3563,14 @@
       if (e.target.closest("[data-dbpick]") && pickerPvp) {
         // a mesma tela das skills, com a lista de debuffs
         const cm = pickerPvp;
-        const q = skPick.q;
-        skPick.q = "";
+        // os filtros da lista de debuffs são só dela: os da montagem da build ficam guardados
+        const keep = {
+          q: skPick.q,
+          f: skPick.f,
+          course: skPick.course,
+          deck: skPick.deck,
+        };
+        Object.assign(skPick, { q: "", ...debuffPick });
         debuffPool().then((pool) =>
           openSkillPicker(t, {
             pool,
@@ -3578,7 +3584,13 @@
             blockedBy: () => null,
             list: () => debuffsOf(cm).map((id) => [id]),
             done: () => {
-              skPick.q = q;
+              debuffPick = {
+                f: skPick.f,
+                course: skPick.course,
+                deck: skPick.deck,
+              };
+              Object.assign(skPick, keep);
+              saveSkPick();
               refreshHp(card, t);
             },
           }),
@@ -5904,6 +5916,8 @@
   ];
   const SKP_KEY = "cmcomps:skillfilters";
   const skPick = { q: "", f: {}, course: false, deck: false };
+  // filtros da lista de debuffs (separados dos da montagem da build; não são guardados)
+  let debuffPick = { f: {}, course: false, deck: false };
   try {
     const sv = JSON.parse(localStorage.getItem(SKP_KEY) || "null");
     if (sv) {
