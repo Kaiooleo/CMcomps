@@ -666,6 +666,7 @@ function bindRaceEvents(card, t, persist) {
       const keep = {
         q: skPick.q,
         f: skPick.f,
+        x: skPick.x,
         course: skPick.course,
         deck: skPick.deck,
       };
@@ -685,6 +686,7 @@ function bindRaceEvents(card, t, persist) {
           done: () => {
             debuffPick = {
               f: skPick.f,
+              x: skPick.x,
               course: skPick.course,
               deck: skPick.deck,
             };

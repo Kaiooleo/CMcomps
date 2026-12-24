@@ -3567,6 +3567,7 @@
         const keep = {
           q: skPick.q,
           f: skPick.f,
+          x: skPick.x,
           course: skPick.course,
           deck: skPick.deck,
         };
@@ -3586,6 +3587,7 @@
             done: () => {
               debuffPick = {
                 f: skPick.f,
+                x: skPick.x,
                 course: skPick.course,
                 deck: skPick.deck,
               };
@@ -5915,15 +5917,17 @@
     ],
   ];
   const SKP_KEY = "cmcomps:skillfilters";
-  const skPick = { q: "", f: {}, course: false, deck: false };
+  // f: filtros "só estes"; x: filtros "menos estes" (o chip alterna: só → menos → nada)
+  const skPick = { q: "", f: {}, x: {}, course: true, deck: false };
   // filtros da lista de debuffs (separados dos da montagem da build; não são guardados)
-  let debuffPick = { f: {}, course: false, deck: false };
+  let debuffPick = { f: {}, x: {}, course: false, deck: false };
   try {
     const sv = JSON.parse(localStorage.getItem(SKP_KEY) || "null");
     if (sv) {
       skPick.course = !!sv.course;
       skPick.deck = !!sv.deck;
       for (const [k, v] of Object.entries(sv.f || {})) skPick.f[k] = new Set(v);
+      for (const [k, v] of Object.entries(sv.x || {})) skPick.x[k] = new Set(v);
     }
   } catch {
     /* sem localStorage */
@@ -5937,6 +5941,9 @@
           deck: skPick.deck,
           f: Object.fromEntries(
             Object.entries(skPick.f).map(([k, v]) => [k, [...v]]),
+          ),
+          x: Object.fromEntries(
+            Object.entries(skPick.x).map(([k, v]) => [k, [...v]]),
           ),
         }),
       );
@@ -6016,6 +6023,8 @@
   };
   async function openSkillPicker(t, api) {
     await Promise.all([loadSkillInfo(), loadSkillNames()]);
+    // montando a build de uma corrida: abre só com as skills que servem para a pista e o estilo
+    if (!api.pool && pickerPvp) skPick.course = true;
     let dlg = $("#skpick");
     if (!dlg) {
       dlg = document.createElement("dialog");
@@ -6055,7 +6064,7 @@
       names
         .map(
           (n, i) =>
-            `<button type="button" class="tog" data-skf="${key}" data-v="${i}" aria-pressed="${!!(skPick.f[key] && skPick.f[key].has(i))}">${n}</button>`,
+            `<button type="button" class="tog ${skPick.x[key] && skPick.x[key].has(i) ? "ex" : ""}" data-skf="${key}" data-v="${i}" aria-pressed="${!!(skPick.f[key] && skPick.f[key].has(i))}">${n}</button>`,
         )
         .join("");
     dlg.innerHTML = `<div class="skphead">
@@ -6070,9 +6079,9 @@
               `<div class="skpg"><span class="label">${l}</span><div>${chips(k, names)}</div></div>`,
           )
           .join("")}
-        <div class="skpg skpeff"><span class="label">Effect</span><div>${effs.map((e) => `<button type="button" class="tog" data-skf="eff" data-v="${e}" aria-pressed="${!!(skPick.f.eff && skPick.f.eff.has(e))}">${effIcon(e)}</button>`).join("")}</div></div>
+        <div class="skpg skpeff"><span class="label">Effect</span><div>${effs.map((e) => `<button type="button" class="tog ${skPick.x.eff && skPick.x.eff.has(e) ? "ex" : ""}" data-skf="eff" data-v="${e}" aria-pressed="${!!(skPick.f.eff && skPick.f.eff.has(e))}">${effIcon(e)}</button>`).join("")}</div></div>
         <div class="skpg skpquick" ${own ? "hidden" : ""}><span class="label">Show</span><div>
-          <button type="button" class="tog" data-skq="course" aria-pressed="${skPick.course}" ${pickerPvp ? "" : "disabled"}>This course</button>
+          <button type="button" class="tog" data-skq="course" aria-pressed="${skPick.course}" ${pickerPvp ? "" : "disabled"}>Fits this race</button>
           <button type="button" class="tog" data-skq="deck" aria-pressed="${skPick.deck}" ${deckSk.size ? "" : 'disabled title="No cards in the deck"'}>From deck</button>
           <span class="seg psrc" role="group" aria-label="Skills shown"><button type="button" class="tog" data-src="global" aria-pressed="${skillSrc === "global"}">Global</button><button type="button" class="tog" data-src="all" aria-pressed="${skillSrc === "all"}">All (JP)</button></span>
         </div></div>
@@ -6087,13 +6096,19 @@
       const f = skPick.f;
       const ok = ([id]) => {
         if (q && !skillName(id).toLowerCase().includes(q)) return false;
+        const x = skPick.x;
         if (f.rar && f.rar.size && !f.rar.has(skRar(id))) return false;
+        if (x.rar && x.rar.has(skRar(id))) return false;
         if (f.eff && f.eff.size && !f.eff.has(skEff(id))) return false;
+        if (x.eff && x.eff.has(skEff(id))) return false;
         if (!own && skPick.course && skillMisfit(id, t)) return false;
         if (!own && skPick.deck && !deckSk.has(id)) return false;
         const bits = skillInfo(id)[0];
         for (const [k, , , off] of SKF.slice(1)) {
-          if (!f[k] || !f[k].size || (own && k === "pha")) continue;
+          if (own && k === "pha") continue;
+          if (x[k] && [...x[k]].some((i) => bits & (1 << (off + i))))
+            return false;
+          if (!f[k] || !f[k].size) continue;
           if (![...f[k]].some((i) => bits & (1 << (off + i)))) return false;
         }
         return true;
@@ -6155,9 +6170,21 @@
       b.addEventListener("click", () => {
         const k = b.dataset.skf,
           v = +b.dataset.v;
-        const set = (skPick.f[k] ||= new Set());
-        set.has(v) ? set.delete(v) : set.add(v);
-        b.setAttribute("aria-pressed", set.has(v));
+        // só estes → menos estes → nada
+        const on = (skPick.f[k] ||= new Set());
+        const off = (skPick.x[k] ||= new Set());
+        if (on.has(v)) {
+          on.delete(v);
+          off.add(v);
+        } else if (off.has(v)) off.delete(v);
+        else on.add(v);
+        b.setAttribute("aria-pressed", on.has(v));
+        b.classList.toggle("ex", off.has(v));
+        b.title = on.has(v)
+          ? "Only these · click to hide them"
+          : off.has(v)
+            ? "Hidden · click to clear"
+            : "";
         saveSkPick();
         render();
       }),

@@ -7408,3 +7408,14 @@ select.rwit.off {
 .rdeb .skill .x.dbadd {
   font-weight: 700;
 }
+/* filtro de skills "menos estes" (segundo clique no chip) */
+.tog.ex {
+  border-color: var(--loh);
+  color: var(--loh);
+  text-decoration: line-through;
+}
+.skpeff .tog.ex {
+  opacity: 0.45;
+  outline: 2px solid var(--loh);
+  outline-offset: -2px;
+}

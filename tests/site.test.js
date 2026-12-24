@@ -411,6 +411,12 @@ test("aba Race: simula a build, mostra as skills, compara com uma cópia e guard
   for (const [i, v] of [1150, 700, 1000, 450, 900].entries())
     await page.fill(`[data-st="${i}"]`, String(v));
   await page.click("[data-browse]");
+  // a lista abre só com as skills da pista e do estilo; o teste quer as duas abaixo
+  assert.equal(
+    await page.getAttribute('[data-skq="course"]', "aria-pressed"),
+    "true",
+  );
+  await page.click('[data-skq="course"]');
   for (const q of ["Hydrate", "Straightaway Spurt"]) {
     await page.fill("#skp-q", q);
     await page.locator("#skp-list button.skp:not([disabled])").first().click();
