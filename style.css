@@ -7373,3 +7373,31 @@ select.rwit.off {
 .rffacts {
   color: var(--muted);
 }
+.rpfinbtn {
+  display: grid;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rpfinbtn small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rpfinbtn b {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.rpfinbtn .chev {
+  margin: 0 0 3px;
+  transform: rotate(45deg);
+}
+.rpfinbtn[aria-expanded="true"] .chev {
+  margin: 3px 0 0;
+  transform: rotate(-135deg);
+}

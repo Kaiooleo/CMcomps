@@ -2718,6 +2718,7 @@
     return `<div class="rvdbrooms"><div class="sublabel">Debuffers per room · ${avg.toFixed(1)} on average, in ${pctR(withDb, total)} of rooms · your wins and HP left</div><div class="bars wrbars">${bars}</div></div>`;
   }
   const ORD = ["1st", "2nd", "3rd"];
+  let finalOpen = false; // resumo da final aberto (abre pela setinha ao lado dos rounds)
   /** Resumo da final: os três times em ordem, com a colocação de cada Uma e as suas estatísticas. */
   function finalHtml(r, d) {
     const teams = L.replayTeams(r);
@@ -2739,9 +2740,9 @@
           return `<div class="rfuma ${x.p === 1 ? "win" : ""}"><b class="rfp num">${x.p}</b><span class="av">${charImg(nm)}</span><span class="rvname"><b>${esc(nm)}</b><small class="${stClass(st)}">${esc(st)}</small>${stats}</span></div>`;
         })
         .join("");
-      return `<div class="rfteam ${t.own ? "own" : ""} rf${i + 1}"><div class="rfhead"><b>${ORD[i] || ""}</b><span>${esc(t.tn || "Trainer")}${t.own ? " · you" : ""}</span></div>${umas}</div>`;
+      return `<div class="rfteam ${t.own ? "own" : ""} rf${i + 1}"><div class="rfhead"><b>${ORD[i] || ""}</b><span>${t.tn ? `${esc(t.tn)}${t.own ? " · you" : ""}` : t.own ? "You" : "Rival"}</span></div>${umas}</div>`;
     };
-    return `<div class="rpfinal"><div class="sublabel">Final${d.pl === "B 1st" ? " · Group B" : ""}</div><div class="rfteams">${teams.map(col).join("")}</div></div>`;
+    return `<div class="rpfinal" id="rp-final" ${finalOpen ? "" : "hidden"}><div class="rfteams">${teams.map(col).join("")}</div></div>`;
   }
 
   function replaysHtml(id) {
@@ -2764,7 +2765,14 @@
             (v, k) =>
               `<span><small>${ROUND_LABELS[k]}</small><b class="num">${v || "–"}</b></span>`,
           )
-          .join("")}</div>`
+          .join("")}${
+          rr.final
+            ? (() => {
+                const rank = L.replayTeams(rr.final).findIndex((t) => t.own);
+                return `<button type="button" class="rpfinbtn" id="rp-fin" aria-expanded="${finalOpen}"><small>Final${d.pl === "B 1st" ? " · B" : ""}</small><b class="num">${ORD[rank] || "–"} <i class="chev" aria-hidden="true"></i></b></button>`;
+              })()
+            : ""
+        }</div>`
       : "";
     // rounds com mais corridas do que os replays: as vitórias de cada Uma ficam como estão
     const inRounds = L.roundTotals(d.rat).races;
@@ -2819,6 +2827,13 @@
   }
 
   function bindReplays(id) {
+    const fin = $("#rp-fin");
+    if (fin)
+      fin.addEventListener("click", () => {
+        finalOpen = !finalOpen;
+        fin.setAttribute("aria-expanded", finalOpen);
+        $("#rp-final").hidden = !finalOpen;
+      });
     document.querySelectorAll("[data-rsub]").forEach((b) =>
       b.addEventListener("click", () => {
         replaySub = b.dataset.rsub;
