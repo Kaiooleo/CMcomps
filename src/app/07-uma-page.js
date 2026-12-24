@@ -172,15 +172,15 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
             t.pw[j] = null;
           }),
         score,
-        // contando qualquer versão da personagem:
-        // parent ≠ Uma, ≠ outro parent e ≠ qualquer GP; GP ≠ os dois parents e ≠ o outro
-        // GP do mesmo lado (o GP pode ser a própria Uma)
+        // como no jogo, contando qualquer versão da personagem:
+        // parent ≠ Uma, ≠ outro parent e ≠ os próprios GPs; GP ≠ o próprio parent e ≠ o outro
+        // GP do mesmo lado. Entre os lados pode repetir, e o GP pode ser a própria Uma
         new Map(
           (isParent
             ? [
-                ...[1, 2, 4, 5].map((g) => [
+                ...[j + 1, j + 2].map((g) => [
                   t.p[g],
-                  "Already used as a grandparent",
+                  "Already used as its grandparent",
                 ]),
                 [t.p[j === 0 ? 3 : 0], "Already used as the other parent"],
                 [t.n, "Same character as the Uma"],
@@ -190,7 +190,6 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
                   t.p[j % 3 === 1 ? j + 1 : j - 1],
                   "Already used as the other grandparent",
                 ],
-                [t.p[j < 3 ? 3 : 0], "Already used as a parent"],
                 [t.p[j < 3 ? 0 : 3], "Same character as its parent"],
               ]
           )

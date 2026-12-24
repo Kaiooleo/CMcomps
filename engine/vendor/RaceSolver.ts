@@ -576,7 +576,8 @@ export class RaceSolver {
 		}
 		this.pos += displacement * dt;
 		this.hp.tick(this, dt);
-		this.timers.forEach(tm => tm.t += dt);
+		// CMCOMPS: plain loop (this runs every frame)
+		for (let i = 0; i < this.timers.length; ++i) this.timers[i].t += dt;
 		this.updateHills();
 		this.updatePhase();
 		this.processSkillActivations();
@@ -872,7 +873,9 @@ export class RaceSolver {
 		this.activateCountHealThisFrame = 0;
 		for (let i = this.pendingSkills.length; --i >= 0;) {
 			const s = this.pendingSkills[i];
-			const dropped = this.pendingRemoval.has(s.skillId + s.perspective) || (s.exclusive && this.exclusiveDone.has(s.skillId + s.perspective));
+			// CMCOMPS: the id+perspective key is built once per pending skill, not every frame
+			const k = (s as any)._k || ((s as any)._k = s.skillId + s.perspective);
+			const dropped = (this.pendingRemoval.size > 0 && this.pendingRemoval.has(k)) || (s.exclusive && this.exclusiveDone.size > 0 && this.exclusiveDone.has(k));
 			if (!dropped && this.pos >= s.trigger.end && s.spares && s.spares.length > 0) {
 				// CMCOMPS: trigger passed (still cooling down, or conditions not met): on to the next one
 				s.trigger = s.spares.shift()!;
@@ -883,7 +886,7 @@ export class RaceSolver {
 				// FIXME removing from pendingSkills here means that 564 will never pick a skill that already passed its chance to activate
 				// (and failed) before 564 procced, which is wrong
 				this.pendingSkills.splice(i,1);
-				this.pendingRemoval.delete(s.skillId + s.perspective);
+				this.pendingRemoval.delete(k);
 			} else if (this.pos >= s.trigger.start && (s.readyAt == null || this.accumulatetime.t >= s.readyAt) && s.extraCondition(this)) {
 				this.activateSkill(s);
 				this.pendingSkills.splice(i,1);
@@ -898,7 +901,7 @@ export class RaceSolver {
 					}));
 				}
 				// CMCOMPS: the other alternatives of this skill drop out of this race
-				if (s.exclusive) this.exclusiveDone.add(s.skillId + s.perspective);
+				if (s.exclusive) this.exclusiveDone.add(k);
 			}
 		}
 		this.activateCountLastFrame = this.activateCountThisFrame;
