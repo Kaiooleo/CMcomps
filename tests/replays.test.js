@@ -65,7 +65,7 @@ test("replay: rounds e vitórias por Uma; sem repetir corridas", () => {
   assert.equal(m.length, 25);
   const rr = L.replayRounds(m, end);
   assert.deepEqual(rr.rat, ["13/20", "5/5", "", ""]);
-  assert.deepEqual(rr.umas, [{ tid: 7, c: 100602, n: 25, w: 18 }]);
+  assert.deepEqual(rr.umas, [{ c: 100602, tids: [7], n: 25, w: 18 }]);
   const meta = L.replayMeta(m);
   assert.deepEqual(meta.styles, { "Pace Chaser": 25 });
   const rv = meta.cards[101401];
@@ -141,4 +141,40 @@ test("final: colocação dos treinadores pela melhor Uma de cada time", () => {
     t[0].h.map((x) => x.p),
     [1, 3],
   );
+});
+
+test("replay: tickets do dia e a mesma versão somada", () => {
+  const end = "2026-11-27";
+  const base = Date.parse("2026-11-21T23:00:00Z");
+  const wins = [4, 3, 5, 2];
+  const list = [];
+  for (let i = 0; i < 20; i++) {
+    const t = Math.floor(i / 5);
+    const won = i % 5 < wins[t];
+    list.push({
+      s: i,
+      t: base + i * 1000,
+      h: [
+        { c: 100646, y: 3, m: 1, p: won ? 1 : 2, o: 1, tid: 1 + (t % 3) },
+        { c: 101401, tn: `rival ${t}`, y: 2, m: 2, p: won ? 2 : 1 },
+      ],
+    });
+  }
+  const rr = L.replayRounds(list, end);
+  assert.equal(rr.tickets[0], "4-3-5-2");
+  assert.deepEqual(rr.umas, [{ c: 100646, tids: [1, 2, 3], n: 20, w: 14 }]);
+  const [u, ...rest] = L.replayStats(list);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([u.n, u.w, u.y], [20, 14, 3]);
+});
+
+test("replay: preencher o round sem trocar o estilo", () => {
+  const m = L.mergeRound;
+  assert.equal(m("", "14/20", "4-3-5-2"), "4-3-5-2");
+  assert.equal(m("", "14/20", ""), "14/20");
+  assert.equal(m("5-2-4-3", "14/20", "4-3-5-2"), "5-2-4-3");
+  assert.equal(m("14", "14/20", "4-3-5-2"), "14");
+  assert.equal(m("14/20", "14/20", "4-3-5-2"), "4-3-5-2");
+  assert.equal(m("13", "14/20", "4-3-5-2"), "14");
+  assert.equal(m("4-3", "3/5", ""), "4-3");
 });

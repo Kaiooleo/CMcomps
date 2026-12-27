@@ -85,7 +85,7 @@ function teamIndexFor(d, u) {
   const byVet = d.team.findIndex((t) => {
     if (!t || !t.vet) return false;
     const v = VETS.find((x) => x.id === t.vet);
-    return v && v.ext && v.ext.startsWith(`${u.tid}@`);
+    return v && v.ext && u.tids.some((id) => v.ext.startsWith(`${id}@`));
   });
   if (byVet >= 0) return byVet;
   const name = cardName(u.c);
@@ -130,9 +130,9 @@ function applyReplays(id) {
   }
   rr.rat.forEach((v, k) => {
     if (!v) return;
-    const full = L.parseRound(v).races === L.RACES_PER_DAY;
-    if ((full || !d.rat[k]) && d.rat[k] !== v) {
-      d.rat[k] = v;
+    const next = L.mergeRound(d.rat[k], v, rr.tickets[k]);
+    if (d.rat[k] !== next) {
+      d.rat[k] = next;
       changed++;
     }
   });

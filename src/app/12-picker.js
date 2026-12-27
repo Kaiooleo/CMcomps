@@ -6,16 +6,13 @@ const glEndOf = (id) => {
   const e = (window.CM_SCHEDULE || {})[id];
   return e && !e.est && L.validDate(e.end) ? e.end : null;
 };
-// PvPs antes do Current usam o limite do Current (dá para registrar com o que
-// se tem hoje); o Current e os seguintes usam o próprio limite
+// cada PvP usa o próprio limite: o que saiu até a véspera da final
 const inPvp = (item) => {
   if (!pickerPvp || (picker && picker.anyPvp)) return true;
   // campeonato: Umas e cartas só se saíram no Global até a véspera da corrida
   // (pelo menos 1 dia para treinar)
   if (pickerPvp.tour) return !!item.re && item.re < pickerPvp.date;
-  const cur = CM_BY_ID.get(CONF.cur);
-  const ref = cur && pickerPvp.i < cur.i ? cur : pickerPvp;
-  return L.releasedBy(item, ref, glEndOf(ref.id));
+  return L.releasedBy(item, pickerPvp, glEndOf(pickerPvp.id));
 };
 let pickerRecs = new Set(); // cartas recomendadas (PvP e estilo da Uma aberta)
 let pickerPvpId = null; // id do PvP da página de Uma aberta

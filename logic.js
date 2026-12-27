@@ -1910,26 +1910,78 @@
    * O que os replays de um CM dizem dos rounds: vitórias/corridas de cada dia ("13/20";
    * "" se não tem corrida do dia) e, por Uma do jogador (tid), corridas e vitórias.
    */
+  /**
+   * Vitórias de cada ticket de um dia ("5-4-3-5"). Um ticket são 5 corridas contra os mesmos
+   * adversários. Devolve "" se não der para separar (menos de 2 tickets ou ticket incompleto).
+   */
+  function replayTickets(races) {
+    const rooms = new Map();
+    for (const r of [...races].sort((a, b) => a.t - b.t)) {
+      const key = r.h
+        .filter((x) => !x.o)
+        .map((x) => `${x.tn || ""}|${x.c}`)
+        .sort()
+        .join(",");
+      if (!rooms.has(key)) rooms.set(key, []);
+      rooms.get(key).push(r);
+    }
+    const tickets = [];
+    // a mesma sala pode cair duas vezes no dia: cada 5 corridas é um ticket
+    for (const room of rooms.values()) {
+      if (room.length % 5) return "";
+      for (let i = 0; i < room.length; i += 5)
+        tickets.push(room.slice(i, i + 5));
+    }
+    if (tickets.length < 2 || tickets.length > 4) return "";
+    return tickets
+      .sort((a, b) => a[0].t - b[0].t)
+      .map((t) => t.filter(replayWon).length)
+      .join("-");
+  }
+  /**
+   * O que escrever num dia a partir dos replays, sem trocar o estilo de quem já preencheu.
+   * cur: o que está no campo; total: "13/20" dos replays; tickets: "4-3-3-3" ou "".
+   * Devolve o valor novo do campo (igual a cur quando não é para mexer).
+   */
+  function mergeRound(cur, total, tickets) {
+    const got = parseRound(total);
+    if (!got) return cur;
+    const have = parseRound(cur);
+    if (!have) return tickets || total;
+    if (have.wins === got.wins && have.races === got.races)
+      // "13/20" é o formato que o próprio site escrevia: passa para tickets
+      return String(cur).includes("/") && tickets ? tickets : cur;
+    if (got.races !== RACES_PER_DAY) return cur;
+    const x = String(cur).trim();
+    if (x.includes("-")) return tickets || cur;
+    if (/^\d+$/.test(x)) return String(got.wins);
+    return tickets || total;
+  }
   function replayRounds(list, end) {
     const days = Array.from({ length: ROUNDS }, () => ({ w: 0, n: 0 }));
     const umas = new Map();
+    const byDay = Array.from({ length: ROUNDS }, () => []);
     let final = null;
     for (const r of list) {
       const d = replayDay(r.t, end);
       if (d === 5) final = r;
       if (d < 0 || d > 3) continue;
       days[d].n++;
+      byDay[d].push(r);
       if (replayWon(r)) days[d].w++;
       for (const x of r.h) {
         if (!x.o) continue;
-        const u = umas.get(x.tid) || { tid: x.tid, c: x.c, n: 0, w: 0 };
+        // a mesma versão (carta) soma junto, mesmo que sejam veteranas diferentes
+        const u = umas.get(x.c) || { c: x.c, tids: [], n: 0, w: 0 };
+        if (!u.tids.includes(x.tid)) u.tids.push(x.tid);
         u.n++;
         if (x.p === 1) u.w++;
-        umas.set(x.tid, u);
+        umas.set(x.c, u);
       }
     }
     return {
       rat: days.map((x) => (x.n ? `${x.w}/${x.n}` : "")),
+      tickets: byDay.map(replayTickets),
       umas: [...umas.values()],
       final,
     };
@@ -1944,10 +1996,10 @@
     for (const r of list)
       for (const x of r.h) {
         if (!x.o) continue;
-        const u = by.get(x.tid) || {
-          tid: x.tid,
+        const u = by.get(x.c) || {
           c: x.c,
-          y: x.y,
+          tids: [],
+          styles: {},
           n: 0,
           w: 0,
           pl: 0,
@@ -1957,6 +2009,8 @@
           q: [],
           sk: {},
         };
+        if (!u.tids.includes(x.tid)) u.tids.push(x.tid);
+        u.styles[x.y] = (u.styles[x.y] || 0) + 1;
         u.n++;
         if (x.p === 1) u.w++;
         u.pl += x.p;
@@ -1971,9 +2025,14 @@
           if (acts.has(k)) e[0]++;
           u.sk[k] = e;
         }
-        by.set(x.tid, u);
+        by.set(x.c, u);
       }
-    return [...by.values()].map((u) => ({ ...u, pl: u.n ? u.pl / u.n : 0 }));
+    // estilo: o que ela mais usou
+    return [...by.values()].map(({ styles, ...u }) => ({
+      ...u,
+      y: +Object.entries(styles).sort((a, b) => b[1] - a[1])[0][0],
+      pl: u.n ? u.pl / u.n : 0,
+    }));
   }
   /**
    * Meta das salas: estilos e Umas das rivais (corridas × Uma) e, por estilo, as colocações
@@ -2108,6 +2167,7 @@
     replayRounds,
     replayTeams,
     replayStats,
+    mergeRound,
     replayMeta,
     REPLAY_STYLES,
     parseRound,
