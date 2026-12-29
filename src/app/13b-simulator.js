@@ -259,6 +259,7 @@ function viewSim() {
       <button type="button" class="simuma" data-sim="uma">${t.n ? `<span class="av">${charImg(t.n)}</span><b>${esc(t.n)}</b>` : "<b>Choose an Uma</b>"}</button>
       <label>Style <select data-sim="st" class="${stClass(t.st)}">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
       ${vets.length || pvps.length ? `<label>Load a build <select data-sim="load"><option value="">—</option>${group("Veterans", vets)}${group("PvP builds", pvps)}</select></label>` : ""}
+      ${t.n ? '<button type="button" class="btn sm" data-sim="clear">Clear</button>' : ""}
     </div>
     ${t.n && t.plan ? planHtml(t) : ""}`
     }
@@ -381,6 +382,11 @@ function viewSim() {
     redo();
   });
   root.addEventListener("click", (e) => {
+    if (e.target.closest('[data-sim="clear"]')) {
+      if (t.plan && t.plan.sk.length && !confirm("Clear this build?")) return;
+      sim.t = simUma(null, t.st);
+      return redo();
+    }
     if (!e.target.closest('[data-sim="uma"]')) return;
     // todas as Umas do Global, sem filtro de PvP
     const keep = pickerPvp;

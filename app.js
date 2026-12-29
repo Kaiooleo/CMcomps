@@ -6366,7 +6366,7 @@
     ).join("");
     const gold = p.sk.filter(([id]) => skillRarity(id) === 2).length;
     return `<div class="rvet rplan">
-      <div class="label rvhead"><span>Plan ${ratingHtml(t, p)}</span>${t.isB ? "" : '<span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span>'}</div>
+      <div class="label rvhead"><span>Plan ${ratingHtml(t, p)}</span>${t.isB || (pickerPvp && pickerPvp.sim) ? "" : '<span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span>'}</div>
       <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}</small><span class="pin"><b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></span></label>`).join("")}</div>
       <div class="papts">${apts}</div>
       <div class="label">Skills</div>
@@ -8306,6 +8306,7 @@
         <button type="button" class="simuma" data-sim="uma">${t.n ? `<span class="av">${charImg(t.n)}</span><b>${esc(t.n)}</b>` : "<b>Choose an Uma</b>"}</button>
         <label>Style <select data-sim="st" class="${stClass(t.st)}">${STYLES.map((x) => opt(x, x, x === t.st)).join("")}</select></label>
         ${vets.length || pvps.length ? `<label>Load a build <select data-sim="load"><option value="">—</option>${group("Veterans", vets)}${group("PvP builds", pvps)}</select></label>` : ""}
+        ${t.n ? '<button type="button" class="btn sm" data-sim="clear">Clear</button>' : ""}
       </div>
       ${t.n && t.plan ? planHtml(t) : ""}`
       }
@@ -8428,6 +8429,11 @@
       redo();
     });
     root.addEventListener("click", (e) => {
+      if (e.target.closest('[data-sim="clear"]')) {
+        if (t.plan && t.plan.sk.length && !confirm("Clear this build?")) return;
+        sim.t = simUma(null, t.st);
+        return redo();
+      }
       if (!e.target.closest('[data-sim="uma"]')) return;
       // todas as Umas do Global, sem filtro de PvP
       const keep = pickerPvp;

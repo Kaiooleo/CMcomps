@@ -551,6 +551,11 @@ test("Simulator: qualquer pista e build, guarda a última e recebe a build de um
   await page.waitForFunction(() => location.hash === "#sim");
   assert.match(await page.textContent('[data-sim="uma"]'), /Mejiro McQueen/);
   assert.equal(await page.inputValue('[data-sim="tr"]'), "Hanshin");
+  // Clear na Uma A: volta a ficar sem Uma, mantendo a pista
+  await page.click('[data-stab="build"]');
+  await page.click('[data-sim="clear"]');
+  assert.match(await page.textContent('[data-sim="uma"]'), /Choose an Uma/);
+  assert.equal(await page.inputValue('[data-sim="tr"]'), "Hanshin");
   assert.deepEqual(errors, []);
   await context.close();
 });

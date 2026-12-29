@@ -474,7 +474,7 @@ function planHtml(t) {
   ).join("");
   const gold = p.sk.filter(([id]) => skillRarity(id) === 2).length;
   return `<div class="rvet rplan">
-    <div class="label rvhead"><span>Plan ${ratingHtml(t, p)}</span>${t.isB ? "" : '<span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span>'}</div>
+    <div class="label rvhead"><span>Plan ${ratingHtml(t, p)}</span>${t.isB || (pickerPvp && pickerPvp.sim) ? "" : '<span><button type="button" class="btn" data-vact="link">Link a veteran</button><button type="button" class="btn" data-vact="noplan">Discard plan</button></span>'}</div>
     <div class="pstats">${STAT_NAMES.map((n, i) => `<label><small>${n}</small><span class="pin"><b class="rk" data-rk="${i}">${rankHtml(p.st[i])}</b><input type="number" min="0" max="2000" step="10" inputmode="numeric" data-st="${i}" value="${p.st[i] || ""}" placeholder="–"></span></label>`).join("")}</div>
     <div class="papts">${apts}</div>
     <div class="label">Skills</div>
