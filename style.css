@@ -3713,7 +3713,8 @@ header .subnav a {
 }
 
 /* ficha da veteran antes de ligar */
-#vetpv {
+#vetpv,
+#rpvets {
   width: min(680px, calc(100vw - 24px));
   max-height: calc(100dvh - 40px);
   overflow: hidden;
@@ -3723,7 +3724,8 @@ header .subnav a {
   background: var(--bg);
   color: var(--fg);
 }
-#vetpv::backdrop {
+#vetpv::backdrop,
+#rpvets::backdrop {
   background: rgb(0 0 0 / 0.55);
 }
 .vpvhead {
@@ -3828,9 +3830,59 @@ header .subnav a {
   width: 24px;
   height: 24px;
 }
-#vetpv[open] {
+#vetpv[open],
+#rpvets[open] {
   display: flex;
   flex-direction: column;
+}
+/* Umas dos replays para salvar como veteranas */
+.rpvq {
+  margin-bottom: 8px;
+}
+.rpvlist {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.rpvrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.rpvrow[hidden] {
+  display: none;
+}
+.rpvrow:has(input:checked) {
+  border-color: var(--accent);
+}
+.rpvrow input {
+  flex: none;
+}
+.rpvrow .av {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.rpvrow .av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rpvinfo {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.rpvinfo .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .vpvscroll {
   flex: 1;

@@ -1168,7 +1168,8 @@
           (!vetFilter.style || v.style === vetFilter.style) &&
           (!q ||
             vetTitle(v).toLowerCase().includes(q) ||
-            v.nick.toLowerCase().includes(q)),
+            v.nick.toLowerCase().includes(q) ||
+            (v.by || "").toLowerCase().includes(q)),
       )
       .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     const card = (v) => {
@@ -1178,6 +1179,7 @@
       <span class="vinfo">
         <b class="nm">${esc(vetTitle(v))}</b>
         ${v.nick ? `<span class="nick">${esc(v.nick)}</span>` : ""}
+        ${v.by ? `<span class="nick muted">Rival · ${esc(v.by)}</span>` : ""}
         <span class="tags">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${vetRateChip(v)}</span>
         <span class="vstats">${v.st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="num">${x || "–"}</b></span>`).join("")}</span>
         <small class="muted">${esc(vetDate(v))}${v.sk.length ? ` · ${v.sk.filter(([id]) => id >= 200000).length + (v.sk.some(([id]) => id < 200000) ? 1 : 0)} skills · ${L.effectiveSp(v, SKILLS).toLocaleString("en")} SP` : ""}</small>
@@ -1195,12 +1197,12 @@
     <div class="ttl"><div class="label">Trained Umas</div><h1>Veterans</h1></div>
     <div class="meta"><span class="chip">${listedVets().length} saved</span></div>
     <div class="nav2">
-      <label class="btn">Import JSON<input type="file" id="vet-file" accept=".json,application/json" hidden></label>
+      <label class="btn">Import JSON<input type="file" id="vet-file" accept=".json,application/json" multiple hidden></label>
     </div>
   </section>
-  <p class="note">Import the veterans JSON from HorseACT.</p>
+  <p class="note">Import the veterans JSON from HorseACT, or race replays to save any Uma in them.</p>
   <div class="vfilters">
-    <input type="search" id="vet-q" placeholder="Search by name or nickname" aria-label="Search veterans by name or nickname" value="${esc(vetFilter.q)}">
+    <input type="search" id="vet-q" placeholder="Search by name, nickname or trainer" aria-label="Search veterans by name, nickname or trainer" value="${esc(vetFilter.q)}">
     <div class="seg">${styles}</div>
   </div>
   <section class="vgrid">${list.map(card).join("") || `<p class="note">${listedVets().length ? "No veteran matches the filter." : "No veterans yet."}</p>`}</section>`;
@@ -1219,31 +1221,135 @@
       }),
     );
     $("#vet-file").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
+      const files = [...e.target.files];
       e.target.value = "";
-      if (!file) return;
+      if (!files.length) return;
+      const fromReplays = new Map();
+      let imported = null;
       try {
-        const raw = JSON.parse(await file.text());
-        const list = Array.isArray(raw)
-          ? raw
-          : raw && Array.isArray(raw.data)
-            ? raw.data
-            : null;
-        if (!list || !list.length || !("trained_chara_id" in list[0]))
-          throw new Error("This file is not a veterans JSON.");
-        const incoming = list
-          .filter(L.isOwnVet)
-          .map((x) => L.vetFromGame(x, (c) => CARD_NAME[c] || null));
-        const drop = new Set(list.filter((x) => !L.isOwnVet(x)).map(L.vetExt));
-        const r = L.mergeVets(VETS, incoming, newVetId, drop);
-        VETS = r.vets;
-        saveVets();
-        status(`Imported: ${r.added} new, ${r.updated} updated`);
-        viewVets();
+        for (const file of files) {
+          const raw = JSON.parse(await file.text());
+          // replay do HorseACT: as Umas dele vão para a escolha
+          if (raw && Array.isArray(raw.raceHorse)) {
+            for (const v of L.vetsFromReplay(raw, (c) => CARD_NAME[c] || null))
+              if (v.ext && !fromReplays.has(v.ext)) fromReplays.set(v.ext, v);
+            continue;
+          }
+          const list = Array.isArray(raw)
+            ? raw
+            : raw && Array.isArray(raw.data)
+              ? raw.data
+              : null;
+          if (!list || !list.length || !("trained_chara_id" in list[0]))
+            throw new Error(
+              `${file.name} is not a veterans JSON or a race replay.`,
+            );
+          const incoming = list
+            .filter(L.isOwnVet)
+            .map((x) => L.vetFromGame(x, (c) => CARD_NAME[c] || null));
+          const drop = new Set(
+            list.filter((x) => !L.isOwnVet(x)).map(L.vetExt),
+          );
+          const r = L.mergeVets(VETS, incoming, newVetId, drop);
+          VETS = r.vets;
+          imported = r;
+        }
       } catch (err) {
         status(err.message || "Could not read this file.", true);
       }
+      if (imported) {
+        saveVets();
+        status(`Imported: ${imported.added} new, ${imported.updated} updated`);
+        viewVets();
+      }
+      if (fromReplays.size) replayVetPick([...fromReplays.values()]);
+      else if (!imported && files.length) status("No Umas found.", true);
     });
+  }
+
+  /** Escolher quais Umas dos replays viram veteranas (as suas e as dos rivais). */
+  function replayVetPick(found) {
+    let dlg = $("#rpvets");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "rpvets";
+      dlg.setAttribute("aria-labelledby", "rpvets-title");
+      document.body.append(dlg);
+      dlg.addEventListener("click", (e) => {
+        if (e.target === dlg) dlg.close();
+      });
+    }
+    const saved = new Set(VETS.filter((v) => !v.gone).map((v) => v.ext));
+    const mine = found.filter((v) => !v.by);
+    const rivals = found
+      .filter((v) => v.by)
+      .sort(
+        (a, b) =>
+          a.by.localeCompare(b.by) || vetTitle(a).localeCompare(vetTitle(b)),
+      );
+    const pick = new Set();
+    let q = "";
+    const row = (v) => {
+      const style = L.VET_STYLES[v.style];
+      const has = saved.has(v.ext);
+      return `<label class="rpvrow" data-q="${esc(`${vetTitle(v)} ${v.by || ""}`.toLowerCase())}">
+        <input type="checkbox" value="${esc(v.ext)}"${pick.has(v.ext) ? " checked" : ""}>
+        <span class="av">${charImg(vetTitle(v), true)}</span>
+        <span class="rpvinfo"><b>${esc(vetTitle(v))}</b>${v.by ? ` <small class="muted">${esc(v.by)}</small>` : ""}
+          <span class="tags">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${vetRateChip({ ...v, id: v.ext })}${has ? '<span class="chip">Saved</span>' : ""}</span>
+          <span class="vstats">${v.st.map((x, i) => `<span title="${STAT_NAMES[i]}"><small>${STAT_NAMES[i].slice(0, 3)}</small><b class="num">${x || "–"}</b></span>`).join("")}</span>
+        </span>
+      </label>`;
+    };
+    const draw = () => {
+      dlg.innerHTML = `<div class="vpvhead"><div><h2 id="rpvets-title">Umas in the replays</h2>
+        <div class="meta muted">${found.length} Umas</div></div>
+        <button type="button" class="btn" data-rp="close" aria-label="Close">×</button></div>
+        ${rivals.length > 6 ? `<input type="search" class="rpvq" placeholder="Search by Uma or trainer" aria-label="Search by Uma or trainer" value="${esc(q)}">` : ""}
+        <div class="vpvscroll rpvlist">
+          ${mine.length ? `<div class="label sub">Yours</div>${mine.map(row).join("")}` : ""}
+          ${rivals.length ? `<div class="label sub">Rivals</div>${rivals.map(row).join("")}` : ""}
+        </div>
+        <div class="vpvact"><button type="button" class="btn" data-rp="close">Cancel</button><button type="button" class="btn primary" data-rp="save"${pick.size ? "" : " disabled"}>Save ${pick.size || ""}</button></div>`;
+      const filter = () =>
+        dlg.querySelectorAll(".rpvrow").forEach((r) => {
+          r.hidden = !!q && !r.dataset.q.includes(q);
+        });
+      filter();
+      const qi = dlg.querySelector(".rpvq");
+      if (qi)
+        qi.addEventListener("input", () => {
+          q = qi.value.trim().toLowerCase();
+          filter();
+        });
+      dlg.querySelectorAll(".rpvrow input").forEach((c) =>
+        c.addEventListener("change", () => {
+          if (c.checked) pick.add(c.value);
+          else pick.delete(c.value);
+          const b = dlg.querySelector('[data-rp="save"]');
+          b.disabled = !pick.size;
+          b.textContent = `Save ${pick.size || ""}`;
+        }),
+      );
+      dlg.querySelectorAll("[data-rp]").forEach((b) =>
+        b.addEventListener("click", () => {
+          if (b.dataset.rp === "save") {
+            const r = L.mergeVets(
+              VETS,
+              found.filter((v) => pick.has(v.ext)),
+              newVetId,
+            );
+            VETS = r.vets;
+            saveVets();
+            status(`Saved: ${r.added} new, ${r.updated} updated`);
+            viewVets();
+          }
+          dlg.close();
+        }),
+      );
+    };
+    draw();
+    dlg.showModal();
   }
 
   /** Classe de cor de um rank ou aptidão (SS e S+ usam a cor do S). */
@@ -1340,7 +1446,7 @@
     $("#app").innerHTML = `
   <section class="cmhead vhead">
     <span class="vart">${charImg(vetTitle(v), true)}</span>
-    <div class="ttl"><div class="label">Veteran · ${esc(vetDate(v))}</div><h1>${esc(vetTitle(v))}</h1>
+    <div class="ttl"><div class="label">${v.by ? `Rival · ${esc(v.by)}` : "Veteran"} · ${esc(vetDate(v))}</div><h1>${esc(vetTitle(v))}</h1>
       <div class="meta">${style ? `<span class="chip ${stClass(style)}">${esc(style)}</span>` : ""}${vetRateChip(v)}</div>
     </div>
   </section>

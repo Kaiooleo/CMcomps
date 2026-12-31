@@ -1334,7 +1334,7 @@
     "Late Surger",
     "End Closer",
   ];
-  const VET_SOURCES = ["json", "manual", "rebuilt"];
+  const VET_SOURCES = ["json", "manual", "rebuilt", "replay"];
   const STAT_MAX = 2000;
   const clampInt = (v, lo, hi, dflt) => {
     const n = Math.round(Number(v));
@@ -1408,6 +1408,8 @@
       ? String(v.date).slice(0, 19)
       : "";
     b.note = str(v.note, 500);
+    // Uma de outro treinador salva de um replay: o nome do treinador
+    if (typeof v.by === "string" && v.by) b.by = v.by.slice(0, 24);
     // apagada da lista, mas guardada porque alguma Uma de PvP ainda usa a build dela
     if (v.gone) b.gone = true;
     return b;
@@ -1470,6 +1472,70 @@
       scen: x.scenario_id,
       date: (x.create_time || "").replace(" ", "T"),
     });
+  }
+
+  /**
+   * Umas de um replay do HorseACT (trainedCharaData de cada Uma) no formato das veteranas.
+   * As suas ficam com o mesmo ext do JSON de veteranas (a mesma Uma não se repete);
+   * as dos rivais levam o treinador em `by` e no ext. NPCs (sem ficha) ficam de fora.
+   */
+  function vetsFromReplay(j, nameOf = () => null) {
+    const own = new Set(
+      (j.playerTeamMemberArray || []).map((m) => m.horseIndex),
+    );
+    const facs = (a) =>
+      (Array.isArray(a) ? a : []).map((f) => ({ factor_id: f && f.factorId }));
+    return (j.raceHorse || [])
+      .filter((rh) => rh && rh.trainedCharaData && rh.trainedCharaData.id)
+      .map((rh) => {
+        const c = rh.trainedCharaData;
+        const v = vetFromGame(
+          {
+            trained_chara_id: c.id,
+            create_time: c.createTime,
+            card_id: c.cardId,
+            speed: c.speed,
+            stamina: c.stamina,
+            power: c.power,
+            guts: c.guts,
+            wiz: c.wiz,
+            proper_ground_turf: c.properGroundTurf,
+            proper_ground_dirt: c.properGroundDirt,
+            proper_distance_short: c.properDistanceShort,
+            proper_distance_mile: c.properDistanceMile,
+            proper_distance_middle: c.properDistanceMiddle,
+            proper_distance_long: c.properDistanceLong,
+            proper_running_style_nige: c.properRunningStyleNige,
+            proper_running_style_senko: c.properRunningStyleSenko,
+            proper_running_style_sashi: c.properRunningStyleSashi,
+            proper_running_style_oikomi: c.properRunningStyleOikomi,
+            running_style: c.runningStyle,
+            skill_array: (c.acquiredSkillArray || []).map((x) => ({
+              skill_id: x.skillId,
+              level: x.level,
+            })),
+            factor_info_array: facs(c.factorDataArray),
+            win_saddle_id_array: c.winSaddleIdArray,
+            succession_chara_array: (c.successionCharaList || []).map((p) => ({
+              position_id: p.positionId,
+              card_id: p.cardId,
+              factor_info_array: facs(p.factorDataArray),
+              win_saddle_id_array: p.winSaddleIdArray,
+            })),
+            support_card_list: (c.supportCardArray || []).map((x) => ({
+              position: x.position,
+              support_card_id: x.supportCardId,
+              limit_break_count: x.limitBreakCount,
+            })),
+            rank_score: c.rankScore,
+            scenario_id: c.scenarioId,
+          },
+          nameOf,
+        );
+        if (own.has(rh.horseIndex)) return v;
+        const by = String(rh.trainerName || "").slice(0, 24) || "Rival";
+        return normalizeVet({ ...v, src: "replay", by, ext: `${by}:${v.ext}` });
+      });
   }
 
   /**
@@ -2229,6 +2295,7 @@
     splitFactor,
     factorKind,
     vetFromGame,
+    vetsFromReplay,
     mergeVets,
     backupUmab,
     backupReplays,

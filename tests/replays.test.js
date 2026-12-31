@@ -186,3 +186,70 @@ test("replay: preencher o round sem trocar o estilo", () => {
   assert.equal(m("13", "14/20", "4-3-5-2"), "14");
   assert.equal(m("4-3", "3/5", ""), "4-3");
 });
+
+test("vetsFromReplay: suas Umas com o ext do JSON de veteranas, rivais com o treinador", () => {
+  const tcd = (id, card, extra = {}) => ({
+    id,
+    cardId: card,
+    createTime: "2026-10-24 08:56:10",
+    speed: 1600,
+    stamina: 400,
+    power: 1200,
+    guts: 600,
+    wiz: 1100,
+    properGroundTurf: 8,
+    properDistanceShort: 7,
+    runningStyle: 1,
+    acquiredSkillArray: [
+      { skillId: 100871, level: 5 },
+      { skillId: 200012, level: 1 },
+    ],
+    factorDataArray: [{ factorId: 103 }],
+    successionCharaList: [
+      { positionId: 10, cardId: 101401, factorDataArray: [{ factorId: 1203 }] },
+    ],
+    supportCardArray: [
+      { position: 2, supportCardId: 30101, limitBreakCount: 4 },
+      { position: 1, supportCardId: 30028, limitBreakCount: 3 },
+    ],
+    rankScore: 23705,
+    ...extra,
+  });
+  const j = {
+    playerTeamMemberArray: [{ horseIndex: 0 }],
+    raceHorse: [
+      {
+        horseIndex: 0,
+        trainerName: "Kaioo",
+        trainedCharaData: tcd(7492, 108701),
+      },
+      {
+        horseIndex: 1,
+        trainerName: "stanv",
+        trainedCharaData: tcd(4554, 101801),
+      },
+      { horseIndex: 2, trainerName: "", mobId: 5 },
+    ],
+  };
+  const [me, rival, ...rest] = L.vetsFromReplay(j);
+  assert.equal(rest.length, 0);
+  assert.equal(me.ext, "7492@2026-10-24 08:56:10");
+  assert.equal(me.by, undefined);
+  assert.deepEqual(me.st, [1600, 400, 1200, 600, 1100]);
+  assert.equal(me.apt[0], 8);
+  assert.deepEqual(me.sk, [
+    [100871, 5],
+    [200012, 1],
+  ]);
+  assert.deepEqual(me.fac, [103]);
+  assert.equal(me.par[0].pos, 10);
+  assert.deepEqual(me.par[0].fac, [1203]);
+  assert.deepEqual(me.deck, [
+    [30028, 3],
+    [30101, 4],
+  ]);
+  assert.equal(me.score, 23705);
+  assert.equal(rival.by, "stanv");
+  assert.equal(rival.src, "replay");
+  assert.equal(rival.ext, "stanv:4554@2026-10-24 08:56:10");
+});
