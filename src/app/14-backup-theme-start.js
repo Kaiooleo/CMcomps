@@ -329,6 +329,16 @@ window.addEventListener("hashchange", () => {
 
 /* ---------- início ---------- */
 DATA = load();
+// decks com a chave antiga de uma carta que ganhou título em inglês
+{
+  const alias = window.CM_CARD_ALIAS || {};
+  for (const r of Object.values(DATA))
+    for (const t of (r && r.team) || [])
+      if (t && Array.isArray(t.d))
+        t.d = t.d.map((k) =>
+          k && alias[k] && CARD.has(alias[k]) ? alias[k] : k,
+        );
+}
 if (!$("#status").classList.contains("err"))
   // o aviso fica vazio até a pessoa mudar algo (aí mostra "Saving…/Saved")
   status("");

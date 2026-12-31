@@ -59,6 +59,12 @@ const CHAR = new Map(CAT.chars.map((c) => [c.n, c]));
 const CARD = new Map(CAT.cards.map((c) => [c.k, c]));
 const CARD_BY_ID = new Map(CAT.cards.map((c) => [String(c.id), c]));
 const CARD_BY_KEY = new Map(CAT.cards.map((c) => [c.k, c]));
+// carta que ganhou título em inglês: a chave antiga (salva nos decks) continua achando ela
+for (const [old, now] of Object.entries(window.CM_CARD_ALIAS || {}))
+  if (CARD.has(now) && !CARD.has(old)) {
+    CARD.set(old, CARD.get(now));
+    CARD_BY_KEY.set(old, CARD.get(now));
+  }
 const RACE_BONUS = window.CM_RACE_BONUS || {};
 const deckRb = (t) =>
   L.deckRaceBonus(t.d, t.lb, (key) => {

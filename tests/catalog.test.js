@@ -115,3 +115,86 @@ test("growth rate da carta: stat_bonus ou outro campo de 5 números", () => {
   );
   assert.equal(growthOf({ aptitude: ["A", "G"] }), null);
 });
+
+test("catálogo: data estimada do Global pelo banner e título em inglês da carta", () => {
+  const s = site();
+  s.catalog.cards.push({
+    id: "30264",
+    n: "Mejiro Ardan",
+    t: "気まぐれ渡り星",
+    k: "Mejiro Ardan\n[気まぐれ渡り星]",
+    rj: "2026-11-30",
+  });
+  s.alias = { "Mejiro Ardan\n[古い]": "Mejiro Ardan\n[気まぐれ渡り星]" };
+  const src2 = {
+    ...src,
+    sups: [
+      ...src.sups,
+      {
+        support_id: 30264,
+        rarity: 3,
+        release: "2026-11-30",
+        title_en: "[Whimsical Wandering Star]",
+        title_ja: "[気まぐれ渡り星]",
+      },
+    ],
+    charBanners: [
+      {
+        card_id: 100903,
+        banners: { en: [{ start: 1830000000, is_estimated: true }] },
+      },
+    ],
+    supBanners: [
+      {
+        support_id: 30264,
+        banners: {
+          en: [
+            { start: 1840000000, is_estimated: true },
+            { start: 1830000000, is_estimated: true },
+          ],
+        },
+      },
+    ],
+  };
+  const out = plan(src2, s);
+  const dw = s.catalog.chars.find((c) => c.n === "Daiwa Scarlet (Shuntaisai)");
+  assert.deepEqual([dw.re, dw.est], ["2027-12-28", 1]);
+  const c = s.catalog.cards.find((x) => x.id === "30264");
+  assert.deepEqual(
+    [c.t, c.k, c.re, c.est],
+    [
+      "Whimsical Wandering Star",
+      "Mejiro Ardan\n[Whimsical Wandering Star]",
+      "2027-12-28",
+      1,
+    ],
+  );
+  // a chave antiga e a de antes dela apontam para a nova
+  assert.deepEqual(s.alias, {
+    "Mejiro Ardan\n[古い]": "Mejiro Ardan\n[Whimsical Wandering Star]",
+    "Mejiro Ardan\n[気まぐれ渡り星]":
+      "Mejiro Ardan\n[Whimsical Wandering Star]",
+  });
+  assert.deepEqual(out.titles, ["Mejiro Ardan [Whimsical Wandering Star]"]);
+});
+
+test("catálogo: datas dos CMs no Global, oficiais e estimadas", () => {
+  const { cmSchedule } = require("../tools/update-catalog.js");
+  const s = cmSchedule(
+    [
+      { id: 22, start: 1795298400, end: 1795816799 },
+      { id: 23, start: 1797631200, end: 1798149599 },
+    ],
+    {
+      future_cm: [
+        { id: 23, display_start: 1, is_estimated: true },
+        { id: 24, display_start: 1799370072, is_estimated: true },
+      ],
+    },
+  );
+  assert.deepEqual(s, {
+    CM22: { end: "2026-11-27" },
+    CM23: { end: "2026-12-24" },
+    CM24: { end: "2027-01-14", est: true },
+  });
+});

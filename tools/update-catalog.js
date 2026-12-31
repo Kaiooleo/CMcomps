@@ -9,7 +9,11 @@
  *  - Uma (roupa) ou carta SR/SSR nova no JP: entra no catálogo, com nome, datas, aptidões base,
  *    única, cor do tema (personagem nova) e as imagens (pose em img/s, carta em img/c).
  *  - Já existentes: a data do Global (re) passa a ser a do GameTora quando ele tem; a estimativa
- *    ("est") sai.
+ *    ("est") sai. Sem data oficial, entra a estimativa do GameTora (primeiro banner no Global).
+ *  - Carta com título só em japonês ganha o título em inglês quando o GameTora tiver; a chave
+ *    antiga fica em CM_CARD_ALIAS (os decks salvos continuam achando a carta).
+ *  - Datas dos CMs no Global (CM_SCHEDULE): as oficiais do GameTora e, dos próximos, as
+ *    estimativas da Foresight Timeline.
  * Precisa de "sharp" para converter as imagens (npm install --no-save sharp).
  */
 "use strict";
@@ -110,6 +114,44 @@ function writeVar(file, name, value) {
   );
 }
 
+/**
+ * Grava as datas dos CMs no bloco CM_SCHEDULE do data.js (uma linha por PvP). Linhas que não
+ * mudam ficam como estão, com o comentário; as que mudam perdem o comentário (que falava da
+ * data antiga). Devolve os PvPs que mudaram.
+ */
+function writeSchedule(sched) {
+  const p = path.join(ROOT, "data.js");
+  const text = fs.readFileSync(p, "utf8");
+  const m = /^window\.CM_SCHEDULE = \{\n([\s\S]*?)^\};$/m.exec(text);
+  if (!m) throw new Error("CM_SCHEDULE não encontrado em data.js");
+  const lines = new Map();
+  for (const ln of m[1].split("\n")) {
+    const x = /^\s*(\w+): (\{[^}]*\}),?(.*)$/.exec(ln);
+    if (x) lines.set(x[1], { obj: x[2], rest: x[3] });
+  }
+  const lit = (e) => `{ end: "${e.end}"${e.est ? ", est: true" : ""} }`;
+  const changed = [];
+  for (const [id, e] of Object.entries(sched)) {
+    const old = lines.get(id);
+    if (old && old.obj === lit(e)) continue;
+    // uma data oficial escrita à mão não é trocada por uma estimativa
+    if (old && e.est && !/est: true/.test(old.obj)) continue;
+    lines.set(id, { obj: lit(e), rest: "" });
+    changed.push(id);
+  }
+  if (!changed.length) return [];
+  const num = (id) => +id.replace(/\D/g, "");
+  const body = [...lines.entries()]
+    .sort((a, b) => num(a[0]) - num(b[0]))
+    .map(([id, l]) => `  ${id}: ${l.obj},${l.rest}`)
+    .join("\n");
+  fs.writeFileSync(
+    p,
+    text.replace(m[0], () => `window.CM_SCHEDULE = {\n${body}\n};`),
+  );
+  return changed;
+}
+
 /* ---------- dados do GameTora ---------- */
 async function getJson(url) {
   const r = await fetch(url);
@@ -132,12 +174,32 @@ async function fromGameTora() {
         "en/db-files/succession_relation_member",
       ].map(get),
     );
+  // banners e CMs do Global (estimativas): se falharem, o resto do catálogo segue
+  const opt = (n) =>
+    man[n]
+      ? get(n).catch((e) => {
+          console.warn(`${n}: ${e.message}`);
+          return null;
+        })
+      : null;
+  const [charBanners, supBanners, cmEvents, timeline] = await Promise.all(
+    [
+      "gacha/char_banners",
+      "gacha/support_banners",
+      "en/events/champions-meeting",
+      "en/foresight/timeline",
+    ].map(opt),
+  );
   return {
     cards,
     sups,
     chars,
     skills,
     affinity: { jp: [rel, mem], gl: [relGl, memGl] },
+    charBanners,
+    supBanners,
+    cmEvents,
+    timeline,
   };
 }
 
@@ -156,19 +218,76 @@ function themeColor(ch) {
   return sub || main || null;
 }
 
+/** Dia (UTC) de um horário em segundos: "2027-01-28". */
+const utcDay = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
+/**
+ * Primeiro banner de cada carta no Global: id → { re, est }. As datas oficiais (release_en)
+ * vêm das próprias cartas; isto só serve para as que ainda não têm.
+ */
+function globalBanners(list, key) {
+  const out = new Map();
+  for (const x of Array.isArray(list) ? list : []) {
+    const en = ((x && x.banners && x.banners.en) || []).filter(
+      (b) => b && Number.isFinite(b.start),
+    );
+    if (!en.length) continue;
+    const b = en.reduce((a, c) => (c.start < a.start ? c : a));
+    out.set(String(x[key]), { re: utcDay(b.start), est: !!b.is_estimated });
+  }
+  return out;
+}
+/** Data do Global sem a oficial: a do banner (estimada ou não). Devolve se mudou. */
+function bannerDate(e, b) {
+  if (!b || (e.re && !e.est)) return false;
+  if (e.re === b.re && !!e.est === b.est) return false;
+  e.re = b.re;
+  if (b.est) e.est = 1;
+  else delete e.est;
+  return true;
+}
+/** Japonês no texto (hiragana, katakana ou kanji)? */
+const hasJa = (t) => /[\u3040-\u30ff\u4e00-\u9fff]/.test(t || "");
+
+/**
+ * Datas dos CMs no Global: { CM1: { end }, ..., CM24: { end, est: true } }.
+ * end = dia (UTC) do fim do CM, como o site já usa. Os estimados levam a mesma duração do
+ * último CM oficial. Só os CMs (a Foresight Timeline não traz as LoH).
+ */
+function cmSchedule(cmEvents, timeline) {
+  const out = {};
+  const ev = (Array.isArray(cmEvents) ? cmEvents : []).filter(
+    (e) => e && e.id > 0 && e.start > 0 && e.end > e.start,
+  );
+  for (const e of ev) out[`CM${e.id}`] = { end: utcDay(e.end) };
+  const last = ev.reduce((a, c) => (!a || c.id > a.id ? c : a), null);
+  if (!last) return out;
+  const dur = last.end - last.start;
+  for (const f of (timeline && timeline.future_cm) || []) {
+    if (!f || !(f.id > last.id) || !(f.display_start > 0)) continue;
+    out[`CM${f.id}`] = {
+      end: utcDay(f.display_start + dur),
+      ...(f.is_estimated === false ? {} : { est: true }),
+    };
+  }
+  return out;
+}
+
 /** Mudanças no catálogo (sem tocar em arquivos): o que entra e o que muda. */
 function plan(src, site) {
   const { catalog, cardName, baseApt, uniqueSkill, uniqueName, themes } = site;
   const growth = site.growth || (site.growth = {});
   const atlas = site.atlas || {};
   const chibi = site.chibi || {};
-  const out = { chars: [], cards: [], dates: 0, images: [] };
+  const out = { chars: [], cards: [], dates: 0, titles: [], images: [] };
   const newChars = [];
   const newCards = [];
   const skillName = new Map(
     src.skills.map((s) => [s.id, s.name_en || s.enname || null]),
   );
   const charOf = new Map(src.chars.map((c) => [c.char_id, c]));
+  const charBan = globalBanners(src.charBanners, "card_id");
+  const supBan = globalBanners(src.supBanners, "support_id");
+  const alias = site.alias || (site.alias = {});
   const byName = new Map(catalog.chars.map((c) => [c.n, c]));
   // Umas: carta nova pelo id (CM_CARD_NAME tem todas as já conhecidas)
   // conta como "tem" só se o arquivo está mesmo no site (o atlas pode apontar para um que
@@ -192,7 +311,12 @@ function plan(src, site) {
         e.re = c.release_en;
         delete e.est;
         out.dates++;
-      }
+      } else if (
+        e &&
+        !c.release_en &&
+        bannerDate(e, charBan.get(String(c.card_id)))
+      )
+        out.dates++;
       if (e) extras(e, c);
       continue;
     }
@@ -203,6 +327,7 @@ function plan(src, site) {
       rj: c.release,
       ...(c.release_en ? { re: c.release_en } : {}),
     };
+    if (!c.release_en) bannerDate(e, charBan.get(String(c.card_id)));
     newChars.push(e);
     byName.set(n, e);
     cardName[c.card_id] = n;
@@ -274,6 +399,20 @@ function plan(src, site) {
         e.re = s.release_en;
         delete e.est;
         out.dates++;
+      } else if (
+        !s.release_en &&
+        bannerDate(e, supBan.get(String(s.support_id)))
+      )
+        out.dates++;
+      // título em inglês chegou: troca o título e a chave (a antiga vira apelido)
+      const ten = (s.title_en || "").replace(/^\[|\]$/g, "");
+      if (ten && hasJa(e.t) && !hasJa(ten)) {
+        const k = `${e.n}\n[${ten}]`;
+        alias[e.k] = k;
+        for (const [o, n] of Object.entries(alias)) if (n === e.k) alias[o] = k;
+        e.t = ten;
+        e.k = k;
+        out.titles.push(`${e.n} [${ten}]`);
       }
       continue;
     }
@@ -290,6 +429,7 @@ function plan(src, site) {
       rj: s.release,
       ...(s.release_en ? { re: s.release_en } : {}),
     };
+    if (!s.release_en) bannerDate(ne, supBan.get(String(s.support_id)));
     newCards.push(ne);
     cardById.set(ne.id, ne);
     out.cards.push(`${name} [${t}]`);
@@ -424,6 +564,7 @@ async function main() {
     uniqueName: readVar("skills.js", "CM_UNIQUE_BY_CARD"),
     themes: readVar("theme.js", "CM_THEMES"),
     growth: readVar("skills.js", "CM_GROWTH"),
+    alias: readVar("data.js", "CM_CARD_ALIAS"),
   };
   const out = plan(src, site);
   if (i < 0 && out.images.length) {
@@ -438,9 +579,14 @@ async function main() {
   writeVar("skills.js", "CM_UNIQUE_BY_CARD", site.uniqueName);
   writeVar("theme.js", "CM_THEMES", site.themes);
   writeVar("skills.js", "CM_GROWTH", site.growth);
+  writeVar("data.js", "CM_CARD_ALIAS", site.alias);
   if (src.affinity) writeAffinity(src.affinity, src);
+  const sched =
+    src.cmEvents && src.cmEvents.length
+      ? writeSchedule(cmSchedule(src.cmEvents, src.timeline))
+      : [];
   console.log(
-    `Umas novas: ${out.chars.join(", ") || "nenhuma"}\nCartas novas: ${out.cards.join(", ") || "nenhuma"}\nDatas do Global atualizadas: ${out.dates}`,
+    `Umas novas: ${out.chars.join(", ") || "nenhuma"}\nCartas novas: ${out.cards.join(", ") || "nenhuma"}\nDatas do Global atualizadas: ${out.dates}\nTítulos em inglês: ${out.titles.join(", ") || "nenhum"}\nDatas dos CMs: ${sched.join(", ") || "sem mudança"}`,
   );
 }
 
@@ -449,4 +595,12 @@ if (require.main === module)
     console.error(e.message || e);
     process.exit(1);
   });
-module.exports = { plan, versionName, themeColor, growthOf };
+module.exports = {
+  plan,
+  versionName,
+  themeColor,
+  growthOf,
+  globalBanners,
+  cmSchedule,
+  writeSchedule,
+};

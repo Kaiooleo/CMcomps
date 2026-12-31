@@ -64,6 +64,12 @@
   const CARD = new Map(CAT.cards.map((c) => [c.k, c]));
   const CARD_BY_ID = new Map(CAT.cards.map((c) => [String(c.id), c]));
   const CARD_BY_KEY = new Map(CAT.cards.map((c) => [c.k, c]));
+  // carta que ganhou título em inglês: a chave antiga (salva nos decks) continua achando ela
+  for (const [old, now] of Object.entries(window.CM_CARD_ALIAS || {}))
+    if (CARD.has(now) && !CARD.has(old)) {
+      CARD.set(old, CARD.get(now));
+      CARD_BY_KEY.set(old, CARD.get(now));
+    }
   const RACE_BONUS = window.CM_RACE_BONUS || {};
   const deckRb = (t) =>
     L.deckRaceBonus(t.d, t.lb, (key) => {
@@ -8893,6 +8899,16 @@
 
   /* ---------- início ---------- */
   DATA = load();
+  // decks com a chave antiga de uma carta que ganhou título em inglês
+  {
+    const alias = window.CM_CARD_ALIAS || {};
+    for (const r of Object.values(DATA))
+      for (const t of (r && r.team) || [])
+        if (t && Array.isArray(t.d))
+          t.d = t.d.map((k) =>
+            k && alias[k] && CARD.has(alias[k]) ? alias[k] : k,
+          );
+  }
   if (!$("#status").classList.contains("err"))
     // o aviso fica vazio até a pessoa mudar algo (aí mostra "Saving…/Saved")
     status("");
