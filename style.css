@@ -7419,3 +7419,20 @@ select.rwit.off {
   outline: 2px solid var(--loh);
   outline-offset: -2px;
 }
+
+/* com uma janela aberta, a página de trás não rola (nem quando a lista da janela chega ao fim) */
+html:has(dialog[open]),
+html:has(dialog[open]) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* sem a barra de rolagem, a página não pula para o lado no PC */
+html:has(dialog[open]) {
+  scrollbar-gutter: stable;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+dialog * {
+  overscroll-behavior: contain;
+}
