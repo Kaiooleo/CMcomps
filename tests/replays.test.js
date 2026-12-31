@@ -160,9 +160,17 @@ test("replay: tickets do dia e a mesma versão somada", () => {
       ],
     });
   }
-  const rr = L.replayRounds(list, end);
+  // a ordem dos arquivos não importa: o ticket vem do horário da corrida
+  const rr = L.replayRounds([...list].reverse(), end);
   assert.equal(rr.tickets[0], "4-3-5-2");
-  assert.deepEqual(rr.umas, [{ c: 100646, tids: [1, 2, 3], n: 20, w: 14 }]);
+  // a mesma rival em tickets diferentes não atrapalha
+  for (const r of list) r.h[1].tn = "rival";
+  assert.equal(L.replayRounds(list, end).tickets[0], "4-3-5-2");
+  // faltando um replay, não dá para separar
+  assert.equal(L.replayRounds(list.slice(1), end).tickets[0], "");
+  assert.deepEqual(L.replayRounds(list, end).umas, [
+    { c: 100646, tids: [1, 2, 3], n: 20, w: 14 },
+  ]);
   const [u, ...rest] = L.replayStats(list);
   assert.equal(rest.length, 0);
   assert.deepEqual([u.n, u.w, u.y], [20, 14, 3]);

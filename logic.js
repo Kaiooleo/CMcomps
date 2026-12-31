@@ -1911,32 +1911,19 @@
    * "" se não tem corrida do dia) e, por Uma do jogador (tid), corridas e vitórias.
    */
   /**
-   * Vitórias de cada ticket de um dia ("5-4-3-5"). Um ticket são 5 corridas contra os mesmos
-   * adversários. Devolve "" se não der para separar (menos de 2 tickets ou ticket incompleto).
+   * Vitórias de cada ticket de um dia ("5-4-3-5"). Um ticket são 5 corridas seguidas: em
+   * ordem de horário, as 5 primeiras são o 1º ticket, as 5 seguintes o 2º, e assim por diante.
+   * Devolve "" se não der para separar (faltam corridas: o total não fecha em tickets de 5,
+   * ou são menos de 2 tickets).
    */
   function replayTickets(races) {
-    const rooms = new Map();
-    for (const r of [...races].sort((a, b) => a.t - b.t)) {
-      const key = r.h
-        .filter((x) => !x.o)
-        .map((x) => `${x.tn || ""}|${x.c}`)
-        .sort()
-        .join(",");
-      if (!rooms.has(key)) rooms.set(key, []);
-      rooms.get(key).push(r);
-    }
+    if (races.length % 5) return "";
+    const sorted = [...races].sort((a, b) => a.t - b.t);
     const tickets = [];
-    // a mesma sala pode cair duas vezes no dia: cada 5 corridas é um ticket
-    for (const room of rooms.values()) {
-      if (room.length % 5) return "";
-      for (let i = 0; i < room.length; i += 5)
-        tickets.push(room.slice(i, i + 5));
-    }
+    for (let i = 0; i < sorted.length; i += 5)
+      tickets.push(sorted.slice(i, i + 5));
     if (tickets.length < 2 || tickets.length > 4) return "";
-    return tickets
-      .sort((a, b) => a[0].t - b[0].t)
-      .map((t) => t.filter(replayWon).length)
-      .join("-");
+    return tickets.map((t) => t.filter(replayWon).length).join("-");
   }
   /**
    * O que escrever num dia a partir dos replays, sem trocar o estilo de quem já preencheu.
