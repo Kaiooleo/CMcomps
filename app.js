@@ -1198,8 +1198,10 @@
   const STAT_VARS = ["speed", "stamina", "power", "guts", "wit"];
   const resRoomK = {}; // sala aberta em cada corrida (semente do replay)
   /** Abre os detalhes de uma corrida já na sala `k`. */
+  let resFrom = null; // tela de onde os detalhes foram abertos (a seta ← volta para ela)
   function openRaceDetails(id, k) {
     if (k) resRoomK[id] = k;
+    resFrom = { id, hash: location.hash.slice(1) };
     location.hash = `#tres-${id}`;
   }
   /** Tem replay com os detalhes (skills, posições…)? */
@@ -10298,6 +10300,9 @@
     if (opt && RACE_BY_ID.has(opt[1])) return "race-" + opt[1];
     const grp = /^#tgrp-([^~]+)~/.exec(hash);
     if (grp) return "tour-" + decodeURIComponent(grp[1]);
+    // detalhes da corrida: volta para a tela de onde foram abertos (grupo, corrida)
+    if (hash.startsWith("#tres-") && resFrom && resFrom.id === hash.slice(6))
+      return resFrom.hash;
     if (hash.startsWith("#tres-") && RACE_TOUR.has(hash.slice(6)))
       return "tour-" + RACE_TOUR.get(hash.slice(6));
     if (hash.startsWith("#race-") && RACE_TOUR.has(hash.slice(6)))

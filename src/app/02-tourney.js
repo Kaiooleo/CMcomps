@@ -641,8 +641,10 @@ const RES_COLS = ["Early", "Middle", "Late", "Spurt", "Finish"];
 const STAT_VARS = ["speed", "stamina", "power", "guts", "wit"];
 const resRoomK = {}; // sala aberta em cada corrida (semente do replay)
 /** Abre os detalhes de uma corrida já na sala `k`. */
+let resFrom = null; // tela de onde os detalhes foram abertos (a seta ← volta para ela)
 function openRaceDetails(id, k) {
   if (k) resRoomK[id] = k;
+  resFrom = { id, hash: location.hash.slice(1) };
   location.hash = `#tres-${id}`;
 }
 /** Tem replay com os detalhes (skills, posições…)? */
