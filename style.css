@@ -8254,3 +8254,13 @@ a.back.arr:focus-visible {
   margin-left: auto;
   margin-right: 6px;
 }
+/* abas de grupos/salas: rolam de lado no celular em vez de quebrar o texto */
+.tgtabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tgtabs a,
+.tgtabs button {
+  flex: none;
+  white-space: nowrap;
+}

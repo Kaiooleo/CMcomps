@@ -1198,6 +1198,7 @@
   const STAT_VARS = ["speed", "stamina", "power", "guts", "wit"];
   const resRoomK = {}; // sala aberta em cada corrida (semente do replay)
   /** Abre os detalhes de uma corrida já na sala `k`. */
+  let resGroup = ""; // grupo aberto nos detalhes (continua nele ao trocar de corrida)
   let resFrom = null; // tela de onde os detalhes foram abertos (a seta ← volta para ela)
   function openRaceDetails(id, k) {
     if (k) resRoomK[id] = k;
@@ -1312,7 +1313,9 @@
     }
     await loadSkillNames();
     const me = tourMe(TOUR);
-    const byK = rooms.findIndex((x) => x.k && x.k === resRoomK[id]);
+    let byK = rooms.findIndex((x) => x.k && x.k === resRoomK[id]);
+    if (byK < 0 && resGroup)
+      byK = rooms.findIndex((x) => x.group && x.group === resGroup);
     const ri = Math.min(
       byK >= 0
         ? byK
@@ -1323,6 +1326,16 @@
       rooms.length - 1,
     );
     const rows = rooms[ri];
+    resGroup = rows.group || resGroup;
+    // corrida anterior e a próxima com resultado, para trocar sem voltar
+    const done = TOUR.races.filter((x) => (TOUR.results[x.id] || []).length);
+    const at = done.findIndex((x) => x.id === id);
+    const prevR = done[at - 1],
+      nextR = done[at + 1];
+    const arrow = (x, dir) =>
+      x
+        ? `<button type="button" class="back arr" data-rnav="${esc(x.id)}" title="${esc(x.label || x.nm)}" aria-label="${dir === "←" ? "Previous" : "Next"} race: ${esc(x.label || x.nm)}">${dir}</button>`
+        : "";
     const rs = TOUR.races.filter((x) => x.ph === r.ph);
     const last = ph && ph.kind === "races" && !r.adv && rs.at(-1).id === r.id;
     const hasQ = rows.some((x) => x.d && x.d.q && x.d.q.length);
@@ -1368,6 +1381,7 @@
     $("#app").innerHTML = `
   <section class="cmhead tourhead">
     <div class="ttl"><div class="label">${esc(TOUR.name)}${ph ? ` · ${esc(ph.name)}` : ""}</div><h1>${esc(r.label || r.nm)}</h1></div>
+    <div class="nav2 arrs">${arrow(prevR, "←")}${arrow(nextR, "→")}</div>
     <div class="meta">${r.date ? `<span class="chip">${esc(fmtDate(r.date))}</span>` : ""}<span class="chip">${esc(r.nm)}</span><span class="chip">${esc(raceLine(r))}</span>${r.adv ? `<span class="chip">Top ${r.adv}${rooms.length > 1 ? " of each room" : ""} go on</span>` : last ? '<span class="chip">1st is the champion</span>' : ""}</div>
   </section>
   ${rooms.length > 1 ? `<nav class="tourtabs tgtabs" aria-label="Rooms">${rooms.map((x, i) => `<button type="button" data-rroom="${i}" ${i === ri ? 'aria-current="page"' : ""}>${esc(roomLabel(x, i))}</button>`).join("")}</nav>` : ""}
@@ -1386,6 +1400,14 @@
         )
       : ""
   }`;
+    document.querySelectorAll("[data-rnav]").forEach((b) =>
+      b.addEventListener("click", () => {
+        // a seta ← do cabeçalho continua voltando para onde os detalhes foram abertos
+        if (resFrom && resFrom.id === id) resFrom.id = b.dataset.rnav;
+        delete resRoomK[b.dataset.rnav];
+        location.hash = `#tres-${b.dataset.rnav}`;
+      }),
+    );
     document.querySelectorAll("[data-rroom]").forEach((b) =>
       b.addEventListener("click", () => {
         resRoomK[id] = rooms[+b.dataset.rroom].k;
