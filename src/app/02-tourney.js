@@ -780,10 +780,11 @@ async function viewRaceResult(id) {
   const rs = TOUR.races.filter((x) => x.ph === r.ph);
   const last = ph && ph.kind === "races" && !r.adv && rs.at(-1).id === r.id;
   const hasQ = rows.some((x) => x.d && x.d.q && x.d.q.length);
-  const panel = (k, title, sum, body, def = true) => {
+  const panel = (k, title, sum, body, def = true, extra = "") => {
     const key = `tr${k}-${TOUR.id}`;
     const open = foldOpen(key, def);
-    return `<section class="panel ${foldCls(open)}">${foldHead(key, title, sum, open)}<div class="foldb">${body}</div></section>`;
+    const head = foldHead(key, title, sum, open);
+    return `<section class="panel ${foldCls(open)}">${extra ? `<div class="tfh">${head}${extra}</div>` : head}<div class="foldb">${body}</div></section>`;
   };
   const table = `<table class="tstand troomt tresult"><thead><tr><th class="num">Place</th><th>Player</th><th>Uma</th><th>Style</th><th class="num">Gap</th></tr></thead><tbody>${rows
     .map((x) => {
@@ -838,9 +839,26 @@ ${
         `<div class="rruns">${rows
           .map((x) => raceRunnerHtml(x, me))
           .join("")}</div>`,
+        true,
+        // abre ou fecha as skills de todos os cards de uma vez
+        '<button type="button" class="btn tall" id="rsk-all">Show all skills</button>',
       )
     : ""
 }`;
+  const all = $("#rsk-all");
+  if (all) {
+    const boxes = [...document.querySelectorAll(".rskills")];
+    const sync = () =>
+      (all.textContent = boxes.every((d) => d.open)
+        ? "Hide all skills"
+        : "Show all skills");
+    all.addEventListener("click", () => {
+      const open = !boxes.every((d) => d.open);
+      boxes.forEach((d) => (d.open = open));
+      sync();
+    });
+    boxes.forEach((d) => d.addEventListener("toggle", sync));
+  }
   document.querySelectorAll("[data-rnav]").forEach((b) =>
     b.addEventListener("click", () => {
       // a seta ← do cabeçalho continua voltando para onde os detalhes foram abertos
