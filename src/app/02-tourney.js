@@ -841,22 +841,25 @@ ${
           .join("")}</div>`,
         true,
         // abre ou fecha as skills de todos os cards de uma vez
-        '<button type="button" class="btn tall" id="rsk-all">Show all skills</button>',
+        '<span class="rskall"><button type="button" class="btn tall" id="rsk-show">Show all skills</button><button type="button" class="btn tall" id="rsk-hide" hidden>Hide all skills</button></span>',
       )
     : ""
 }`;
-  const all = $("#rsk-all");
-  if (all) {
+  // Show all aparece enquanto algum card está fechado; Hide all, enquanto algum está aberto
+  const showAll = $("#rsk-show"),
+    hideAll = $("#rsk-hide");
+  if (showAll) {
     const boxes = [...document.querySelectorAll(".rskills")];
-    const sync = () =>
-      (all.textContent = boxes.every((d) => d.open)
-        ? "Hide all skills"
-        : "Show all skills");
-    all.addEventListener("click", () => {
-      const open = !boxes.every((d) => d.open);
+    const sync = () => {
+      showAll.hidden = boxes.every((d) => d.open);
+      hideAll.hidden = !boxes.some((d) => d.open);
+    };
+    const setAll = (open) => {
       boxes.forEach((d) => (d.open = open));
       sync();
-    });
+    };
+    showAll.addEventListener("click", () => setAll(true));
+    hideAll.addEventListener("click", () => setAll(false));
     boxes.forEach((d) => d.addEventListener("toggle", sync));
   }
   document.querySelectorAll("[data-rnav]").forEach((b) =>

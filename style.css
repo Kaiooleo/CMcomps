@@ -8350,3 +8350,7 @@ a.back.arr:focus-visible {
   font-style: normal;
   font-weight: 700;
 }
+.rskall {
+  display: flex;
+  gap: 6px;
+}
