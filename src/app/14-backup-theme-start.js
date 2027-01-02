@@ -304,6 +304,10 @@ function parentRoute(hash) {
   if (hash.startsWith("#vet-")) return "vets";
   const opt = /^#opt-(.+)-\d$/.exec(hash);
   if (opt && RACE_BY_ID.has(opt[1])) return "race-" + opt[1];
+  const grp = /^#tgrp-([^~]+)~/.exec(hash);
+  if (grp) return "tour-" + decodeURIComponent(grp[1]);
+  if (hash.startsWith("#tres-") && RACE_TOUR.has(hash.slice(6)))
+    return "tour-" + RACE_TOUR.get(hash.slice(6));
   if (hash.startsWith("#race-") && RACE_TOUR.has(hash.slice(6)))
     return "tour-" + RACE_TOUR.get(hash.slice(6));
   if (hash.startsWith("#tour-") || hash.startsWith("#tedit-")) return "tours";

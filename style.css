@@ -8101,3 +8101,149 @@ a.tglink small {
     gap: 4px;
   }
 }
+/* setas de anterior/próxima no cabeçalho da tela (PvP, corridas) */
+.nav2.arrs {
+  gap: 6px;
+  align-items: center;
+}
+a.back.arr {
+  width: 36px;
+  height: 36px;
+  color: inherit;
+  text-decoration: none;
+}
+a.back.arr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Detalhes de uma corrida do campeonato */
+.tgtabs button {
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tgtabs button[aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.tresult {
+  max-width: 760px;
+}
+.tpod.big {
+  max-width: 520px;
+  margin: 0 auto;
+}
+.rruns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.rrun {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.rrun.adv {
+  border-left: 3px solid var(--accent);
+}
+.rrun.mine {
+  background: var(--accent-soft);
+}
+.rrh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rrh .av .spr,
+.rrh .av img {
+  width: 36px;
+  height: 36px;
+}
+.rrp {
+  min-width: 34px;
+  color: var(--muted);
+}
+.rrun.adv .rrp {
+  color: var(--accent);
+}
+.rrn {
+  display: grid;
+  flex: 1;
+  line-height: 1.2;
+}
+.rrn small {
+  color: var(--muted);
+}
+.rgap {
+  color: var(--faint);
+}
+.rstats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.rstats span {
+  display: grid;
+  gap: 2px;
+}
+.rstats small {
+  font-size: 0.68rem;
+  color: var(--faint);
+}
+.rstats b {
+  font-size: 0.85rem;
+}
+.rstats i {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--c);
+}
+.rtags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.rtag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+.rtag.warn {
+  background: var(--pink-soft);
+  color: var(--pink);
+}
+.rskills summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.rskills ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.rskills li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+.rskills li.off {
+  opacity: 0.45;
+}

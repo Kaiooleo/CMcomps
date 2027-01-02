@@ -1091,6 +1091,85 @@ test("campeonato: sala de um replay (NPC fora, colocação do jogo)", () => {
   );
 });
 
+test("campeonato: detalhes de cada Uma no replay e na normalização", () => {
+  const j = {
+    randomSeed: 7,
+    raceCourseSet: { distance: 1000 },
+    raceHorse: [
+      {
+        horseIndex: 0,
+        trainerName: "A",
+        finishOrder: 0,
+        charaName: "Vodka",
+        finishTimeRaw: 60.12345,
+        runningStyleEx: "None",
+        responseHorseData: {
+          card_id: 100801,
+          running_style: 2,
+          speed: 1200,
+          stamina: 800,
+          pow: 1000,
+          guts: 400,
+          wiz: 900,
+          skill_array: [{ skill_id: 11 }, { skill_id: 12 }],
+        },
+      },
+      {
+        horseIndex: 1,
+        trainerName: "B",
+        finishOrder: 1,
+        charaName: "Gold Ship",
+        runningStyleEx: "Oonige",
+        responseHorseData: { card_id: 100701, running_style: 1 },
+      },
+    ],
+  };
+  const sim = {
+    frames: [
+      [
+        0,
+        [
+          [0, 500, 0],
+          [0, 500, 0],
+        ],
+      ],
+      [
+        1,
+        [
+          [600, 300, 0],
+          [700, 200, 1],
+        ],
+      ],
+      [
+        2,
+        [
+          [1000, 100, 0],
+          [950, 0, 0],
+        ],
+      ],
+    ],
+    events: [
+      [3, [0, 12]],
+      [3, [1, 99]],
+    ],
+  };
+  const room = L.tourneyRoom(j, sim);
+  const a = room.h[0].d;
+  assert.deepEqual(
+    [a.c, a.y, a.s, a.t, a.k, a.a, a.r, a.hp],
+    [100801, 2, [1200, 800, 1000, 400, 900], 60.123, [11, 12], [12], 0, 100],
+  );
+  assert.equal(a.q.length, L.REPLAY_CHECKS.length);
+  assert.equal(room.h[1].d.y, 5, "estilo especial = Runaway");
+  assert.equal(room.h[1].d.r, 1);
+  const T = L.normalizeTourney({
+    phases: [{ id: "f", kind: "races" }],
+    races: [{ id: "F", ph: "f" }],
+    results: { F: [room] },
+  });
+  assert.deepEqual(T.results.F[0].h[0].d, a);
+});
+
 test("campeonato com 3 Umas por jogador: as 3 escolhidas contam e a soma de pontos", () => {
   const T = L.normalizeTourney({
     umas: 3,

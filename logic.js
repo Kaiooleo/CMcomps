@@ -778,6 +778,7 @@
                 p: x.p,
                 n: str(x.n, 60),
                 ...(x.npc ? { npc: true } : {}),
+                ...(tourneyDetail(x.d) ? { d: tourneyDetail(x.d) } : {}),
               })),
           }));
       }
@@ -891,13 +892,56 @@
    * Sala de um replay do HorseACT para a classificação: colocação de cada Uma com treinador
    * (NPCs e Umas sem treinador ficam de fora, mas contam na colocação). k = chave do replay.
    */
-  function tourneyRoom(j) {
+  function tourneyRoom(j, sim = null) {
+    const dist = (j.raceCourseSet && j.raceCourseSet.distance) || 0;
+    const fr = sim ? sim.frames : [];
+    // colocação da Uma i quando ela mesma passa pelo ponto (como no resumo dos replays do CM)
+    const rankAt = (i, frac) => {
+      const f = fr.find(([, hs]) => hs[i] && hs[i][0] >= dist * frac);
+      if (!f) return 0;
+      const me = f[1][i][0];
+      return 1 + f[1].filter((x, k) => k !== i && x[0] > me).length;
+    };
     // NPC (entra no lugar de quem faltou): fica com o nome dele, para o organizador ligar
     // ao jogador ("NPC For Shoes = Torres"); sem apelido, não entra na classificação
     const h = (j.raceHorse || [])
       .filter((rh) => rh && (rh.trainerName || rh.mobId > 0))
       .map((rh) => {
         const npc = !rh.trainerName || rh.mobId > 0;
+        const rd = rh.responseHorseData || {};
+        const i = rh.horseIndex;
+        // detalhes da corrida: carta, estilo, atributos, tempo, skills que tinha e as que
+        // ativaram, colocação em cada trecho, se ficou rushed e o HP que sobrou
+        const d = {
+          c: rd.card_id || 0,
+          y:
+            rh.runningStyleEx && rh.runningStyleEx !== "None"
+              ? 5
+              : rd.running_style || 0,
+          s: [rd.speed, rd.stamina, rd.pow, rd.guts, rd.wiz].map((v) => v | 0),
+          t: Math.round((rh.finishTimeRaw || 0) * 1000) / 1000,
+          k: (rd.skill_array || [])
+            .map((x) => x.skill_id)
+            .filter(Boolean)
+            .slice(0, 60),
+        };
+        if (sim) {
+          d.a = [
+            ...new Set(
+              sim.events
+                .filter(([y, p]) => y === 3 && p[0] === i)
+                .map(([, p]) => p[1]),
+            ),
+          ].slice(0, 60);
+          d.q = REPLAY_CHECKS.map((x) => rankAt(i, x));
+          d.r = fr.some(([, hs]) => hs[i] && hs[i][2] !== 0) ? 1 : 0;
+          d.hp = Math.max(
+            0,
+            Math.round(
+              Math.min(...fr.map(([, hs]) => (hs[i] ? hs[i][1] : Infinity))),
+            ),
+          );
+        }
         return {
           tn: npc
             ? `NPC ${String(rh.charaName || "").slice(0, 36)}`
@@ -905,10 +949,32 @@
           p: (rh.finishOrder || 0) + 1,
           n: String(rh.charaName || "").slice(0, 60),
           ...(npc ? { npc: true } : {}),
+          d,
         };
       })
       .sort((a, b) => a.p - b.p);
     return { k: String(j.randomSeed || "").slice(0, 40), h };
+  }
+
+  /** Detalhes de uma Uma na corrida (tourneyRoom), só com números válidos. */
+  function tourneyDetail(d) {
+    if (!d || typeof d !== "object") return null;
+    const ints = (a, n) =>
+      (Array.isArray(a) ? a : [])
+        .filter((v) => Number.isInteger(v))
+        .slice(0, n);
+    const o = {
+      c: Number.isInteger(d.c) ? d.c : 0,
+      y: Number.isInteger(d.y) ? d.y : 0,
+      s: ints(d.s, 5),
+      t: Number.isFinite(d.t) ? d.t : 0,
+      k: ints(d.k, 60),
+    };
+    if (Array.isArray(d.a)) o.a = ints(d.a, 60);
+    if (Array.isArray(d.q)) o.q = ints(d.q, REPLAY_CHECKS.length);
+    if (d.r === 0 || d.r === 1) o.r = d.r;
+    if (Number.isFinite(d.hp)) o.hp = d.hp;
+    return o;
   }
 
   /**
@@ -2636,6 +2702,7 @@
     tourneyPoints,
     tourneySummary,
     tourneyRoom,
+    REPLAY_CHECKS,
     tourneyNick,
     tourneyStandings,
     isLohId,

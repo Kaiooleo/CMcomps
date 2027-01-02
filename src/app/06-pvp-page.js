@@ -45,7 +45,7 @@ function pvpHead(cm, sub = "") {
     .join("");
   const nav = sub
     ? ""
-    : `<div class="nav2">${prev ? `<a class="btn" href="#cm-${esc(prev.id)}">← ${esc(prev.id)}</a>` : ""}<a class="btn" href="#cms">All PvP</a>${next ? `<a class="btn" href="#cm-${esc(next.id)}">${esc(next.id)} →</a>` : ""}</div>`;
+    : `<div class="nav2 arrs">${prev ? `<a class="back arr" href="#cm-${esc(prev.id)}" title="${esc(prev.id)}" aria-label="Previous: ${esc(prev.id)}">←</a>` : ""}${next ? `<a class="back arr" href="#cm-${esc(next.id)}" title="${esc(next.id)}" aria-label="Next: ${esc(next.id)}">→</a>` : ""}</div>`;
   const share = sub
     ? ""
     : `<button class="btn primary sharebtn" id="share" type="button" title="Make an image of this team to share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span>Share image</span></button>`;

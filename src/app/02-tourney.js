@@ -201,7 +201,7 @@ function viewTour() {
 <section class="cmhead tourhead">
   <div class="ttl"><div class="label">Tournament</div><h1>${esc(TOUR.name)}</h1></div>
   <div class="meta">${dates.length ? `<span class="chip">${esc(fmtDate(dates[0]))} – ${esc(fmtDate(dates.at(-1)))}</span>` : ""}${TOUR.time ? `<span class="chip">${esc(TOUR.time)}</span>` : ""}${TOUR.note ? `<span class="chip">${esc(TOUR.note)}</span>` : ""}<span class="chip">${esc(tourRules(TOUR))}</span></div>
-  <div class="nav2"><a class="btn" href="#tours">All tournaments</a><a class="btn" href="#tedit-${esc(TOUR.id)}">Edit</a><button type="button" class="btn" id="t-share">Share</button></div>
+  <div class="nav2"><a class="btn" href="#tedit-${esc(TOUR.id)}">Edit</a><button type="button" class="btn" id="t-share">Share</button></div>
 </section>
 <nav class="tourtabs" role="tablist" aria-label="Tournament">
   <button type="button" role="tab" data-ttab="ov" aria-selected="${tab === "ov"}">Overview</button>
@@ -350,49 +350,89 @@ function groupEvolution(g, races) {
   });
 }
 
-function groupChart(g, races, ph, me) {
-  const evo = groupEvolution(g, races);
-  const n = g.length;
+/**
+ * Gráfico de posições: uma coluna por momento (rodada, trecho da corrida) e uma linha por
+ * jogador, com o nome nas duas pontas. rows: [{ who, ranks, tips, cls }]; cut: última vaga.
+ */
+function bumpChart(cols, rows, cut, label) {
+  const n = Math.max(...rows.flatMap((r) => r.ranks), rows.length);
   const W = 640,
-    padL = 92,
-    padR = 92,
+    padL = 96,
+    padR = 96,
     top = 26,
     rowH = 30,
     H = top + (n - 1) * rowH + 24;
   const x = (k) =>
-    padL +
-    (races.length > 1 ? (k * (W - padL - padR)) / (races.length - 1) : 0);
+    padL + (cols.length > 1 ? (k * (W - padL - padR)) / (cols.length - 1) : 0);
   const y = (rank) => top + (rank - 1) * rowH;
-  const cols = races
+  const grid = cols
     .map(
-      (r, k) =>
-        `<line x1="${x(k)}" x2="${x(k)}" y1="${top - 8}" y2="${H - 16}" class="gx"/><text x="${x(k)}" y="${top - 12}" class="gl" text-anchor="middle">${esc(shortLabel(r))}</text>`,
+      (c, k) =>
+        `<line x1="${x(k)}" x2="${x(k)}" y1="${top - 8}" y2="${H - 16}" class="gx"/><text x="${x(k)}" y="${top - 12}" class="gl" text-anchor="middle">${esc(c)}</text>`,
     )
     .join("");
-  const cut =
-    ph.adv && ph.adv < n
-      ? `<line x1="${padL - 80}" x2="${W - padR + 80}" y1="${y(ph.adv) + rowH / 2}" y2="${y(ph.adv) + rowH / 2}" class="gcut"/>`
+  const cutLine =
+    cut && cut < n
+      ? `<line x1="${padL - 90}" x2="${W - padR + 90}" y1="${y(cut) + rowH / 2}" y2="${y(cut) + rowH / 2}" class="gcut"/>`
       : "";
-  const lines = g
+  const lines = rows
     .map((row) => {
-      const pts = evo.map((m, k) => [x(k), y(m.get(row.who).rank)]);
-      const first = evo[0].get(row.who).rank,
-        last = evo.at(-1).get(row.who).rank;
-      const dots = evo
-        .map((m, k) => {
-          const v = m.get(row.who);
-          const r = races[k];
-          const place = row.res[r.id];
-          return `<circle cx="${x(k)}" cy="${y(v.rank)}" r="5"><title>${esc(row.who)} · ${esc(shortLabel(r))}: ${place ? ordinal(place) : "—"} (+${row.got[r.id] || 0}) · ${v.pts} pts, ${ordinal(v.rank)} in the group</title></circle>`;
-        })
+      const pts = row.ranks.map((rk, k) => `${x(k)},${y(rk)}`).join(" ");
+      const dots = row.ranks
+        .map(
+          (rk, k) =>
+            `<circle cx="${x(k)}" cy="${y(rk)}" r="5"><title>${esc(row.tips[k])}</title></circle>`,
+        )
         .join("");
-      return `<g class="gline ${row.adv ? "adv" : ""} ${row.who === me ? "on" : ""}" data-who="${esc(row.who)}" tabindex="0">
-        <polyline class="ghit" points="${pts.map((p) => p.join(",")).join(" ")}"/><polyline points="${pts.map((p) => p.join(",")).join(" ")}"/>${dots}
-        <text x="${padL - 10}" y="${y(first) + 4}" text-anchor="end">${esc(row.who)}</text>
-        <text x="${W - padR + 10}" y="${y(last) + 4}">${esc(row.who)}</text></g>`;
+      return `<g class="gline ${row.cls || ""}" data-who="${esc(row.who)}" tabindex="0">
+        <polyline class="ghit" points="${pts}"/><polyline points="${pts}"/>${dots}
+        <text x="${padL - 10}" y="${y(row.ranks[0]) + 4}" text-anchor="end">${esc(row.who)}</text>
+        <text x="${W - padR + 10}" y="${y(row.ranks.at(-1)) + 4}">${esc(row.who)}</text></g>`;
     })
     .join("");
-  return `<svg class="gchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Place in the group after each round">${cols}${cut}${lines}</svg>`;
+  return `<svg class="gchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}${cutLine}${lines}</svg>`;
+}
+/** Clique numa linha do gráfico: destaca o jogador. */
+function bindBump() {
+  document.querySelectorAll(".gline").forEach((l) => {
+    const pick = () => {
+      const on = !l.classList.contains("sel");
+      l.parentNode
+        .querySelectorAll(".gline")
+        .forEach((x) => x.classList.remove("sel"));
+      l.classList.toggle("sel", on);
+      l.parentNode.classList.toggle("hassel", on);
+      if (on) l.parentNode.appendChild(l);
+    };
+    l.addEventListener("click", pick);
+    l.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        pick();
+      }
+    });
+  });
+}
+
+function groupChart(g, races, ph, me) {
+  const evo = groupEvolution(g, races);
+  const rows = g.map((row) => ({
+    who: row.who,
+    cls: `${row.adv ? "adv" : ""} ${row.who === me ? "on" : ""}`,
+    ranks: evo.map((m) => m.get(row.who).rank),
+    tips: evo.map((m, k) => {
+      const v = m.get(row.who);
+      const r = races[k];
+      const place = row.res[r.id];
+      return `${row.who} · ${shortLabel(r)}: ${place ? ordinal(place) : "—"} (+${row.got[r.id] || 0}) · ${v.pts} pts, ${ordinal(v.rank)} in the group`;
+    }),
+  }));
+  return bumpChart(
+    races.map(shortLabel),
+    rows,
+    ph.adv,
+    "Place in the group after each round",
+  );
 }
 
 function viewGroup(phId, gName) {
@@ -459,7 +499,6 @@ function viewGroup(phId, gName) {
 <section class="cmhead tourhead">
   <div class="ttl"><div class="label">${esc(TOUR.name)} · ${esc(ph.name)}</div><h1>Group ${esc(g.name)}</h1></div>
   <div class="meta"><span class="chip">${g.length} players</span><span class="chip">${races.length} rounds</span>${ph.adv ? `<span class="chip">Top ${ph.adv} go on</span>` : ""}</div>
-  <div class="nav2"><a class="btn" href="#tour-${esc(TOUR.id)}">Back to the tournament</a></div>
 </section>
 <nav class="tourtabs tgtabs" aria-label="Groups">${st.groups.map((x) => `<a href="#${groupHash(ph.id, x.name)}" ${x === g ? 'aria-current="page"' : ""}>Group ${esc(x.name)}</a>`).join("")}</nav>
 ${panel("s", "Standings", adv.length ? `Going on: ${esc(adv.join(", "))}` : `${esc(g[0].who)} leads`, full + `<p class="note">Place and points in each round · ▍ goes on · - - - cut line</p>`)}
@@ -474,24 +513,7 @@ ${panel("u", "Umas used", "Each player's Uma in each round", `<div class="tumas"
       viewGroup(phId, gName);
     }),
   );
-  document.querySelectorAll(".gline").forEach((l) => {
-    const pick = () => {
-      const on = !l.classList.contains("sel");
-      document
-        .querySelectorAll(".gline")
-        .forEach((x) => x.classList.remove("sel"));
-      l.classList.toggle("sel", on);
-      l.parentNode.classList.toggle("hassel", on);
-      if (on) l.parentNode.appendChild(l);
-    };
-    l.addEventListener("click", pick);
-    l.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        pick();
-      }
-    });
-  });
+  bindBump();
 }
 
 /**
@@ -599,9 +621,149 @@ function raceRoomsHtml(ph) {
         : me && (TOUR.rooms[r.id] || []).some((ns) => ns.includes(me))
           ? `You are in room ${TOUR.rooms[r.id].findIndex((ns) => ns.includes(me)) + 1}`
           : "Waiting for the race";
-      return `<section class="panel ${foldCls(open)}"><div class="tfh">${foldHead(key, title, sum, open)}<label class="btn tall">${done ? "Update replays" : "Import replays"}<input type="file" data-rimp="${esc(r.id)}" accept=".json,application/json" multiple hidden></label></div><div class="foldb"><div class="tgroups ${last ? "tfinal" : ""}">${podium}${body}</div></div></section>`;
+      return `<section class="panel ${foldCls(open)}"><div class="tfh">${foldHead(key, title, sum, open)}${done ? `<a class="btn tall" href="#tres-${esc(r.id)}">Details</a>` : ""}<label class="btn tall">${done ? "Update replays" : "Import replays"}<input type="file" data-rimp="${esc(r.id)}" accept=".json,application/json" multiple hidden></label></div><div class="foldb"><div class="tgroups ${last ? "tfinal" : ""}">${podium}${body}</div></div></section>`;
     })
     .join("");
+}
+
+/* ----- Detalhes de uma corrida (semifinal, final e qualquer sala com replay) ----- */
+const RES_COLS = ["Early", "Middle", "Late", "Spurt", "Finish"];
+const STAT_VARS = ["speed", "stamina", "power", "guts", "wit"];
+const resRoom = {}; // sala aberta em cada corrida
+/** Salas de uma corrida com os replays, na ordem das montadas antes (sala 1, sala 2…). */
+function raceResultRooms(r) {
+  const preset = TOUR.rooms[r.id] || [];
+  const ph = TOUR.phases.find((p) => p.id === r.ph);
+  const rooms = (TOUR.results[r.id] || []).map((room) => {
+    const rows = room.h
+      .map((x) => ({ ...x, who: L.tourneyNick(TOUR, r.id, x) || x.tn }))
+      .sort((a, b) => a.p - b.p);
+    const t1 = rows[0] && rows[0].d ? rows[0].d.t : 0;
+    rows.forEach((x) => {
+      x.adv = r.adv ? x.p <= r.adv : ph && ph.kind === "races" && x.p === 1;
+      x.gap = x.d && t1 && x.d.t ? x.d.t - t1 : null;
+    });
+    return rows;
+  });
+  const idx = (rows) => {
+    let best = 99,
+      hit = 0;
+    preset.forEach((ns, i) => {
+      const n = rows.filter((x) => ns.includes(x.who)).length;
+      if (n > hit) [best, hit] = [i, n];
+    });
+    return best;
+  };
+  return preset.length ? rooms.sort((a, b) => idx(a) - idx(b)) : rooms;
+}
+
+function raceRunnerHtml(x, me) {
+  const d = x.d;
+  const name = d && d.c ? cardName(d.c) : x.n;
+  const st = d ? L.REPLAY_STYLES[d.y] || "" : "";
+  const stats =
+    d && d.s.length === 5
+      ? `<div class="rstats">${d.s.map((v, i) => `<span style="--c:var(--t-${STAT_VARS[i]})"><small>${STAT_NAMES[i]}</small><b class="num">${v}</b><i style="width:${Math.min(100, Math.round((v / 1600) * 100))}%"></i></span>`).join("")}</div>`
+      : "";
+  const act = new Set(d && d.a ? d.a : []);
+  const skills = d
+    ? [...d.k].sort(
+        (a, b) =>
+          (act.has(b) ? 1 : 0) - (act.has(a) ? 1 : 0) || byGameOrder(a, b),
+      )
+    : [];
+  const sk = skills.length
+    ? `<details class="rskills"><summary>Skills${d.a ? ` · ${skills.filter((id) => act.has(id)).length} of ${skills.length} activated` : ` · ${skills.length}`}</summary><ul>${skills.map((id) => `<li class="${!d.a || act.has(id) ? "" : "off"}">${skillIcon(id)}<span>${esc(skillName(id))}</span></li>`).join("")}</ul></details>`
+    : "";
+  const tags = [
+    d && d.r ? '<span class="rtag warn">Rushed</span>' : "",
+    d && d.hp != null ? `<span class="rtag">HP left ${d.hp}</span>` : "",
+  ].join("");
+  return `<div class="rrun ${x.adv ? "adv" : ""} ${x.who === me ? "mine" : ""}">
+    <div class="rrh"><b class="rrp num">${ordinal(x.p)}</b><span class="av">${charImg(name) || charImg(x.n)}</span><span class="rrn"><b>${esc(x.who)}</b><small>${esc(name)}${st ? ` · <span class="${stClass(st)}">${esc(st)}</span>` : ""}</small></span>${x.gap ? `<small class="rgap num">+${x.gap.toFixed(2)}s</small>` : ""}</div>
+    ${stats}${tags ? `<div class="rtags">${tags}</div>` : ""}${sk}
+  </div>`;
+}
+
+async function viewRaceResult(id) {
+  setNav("tour");
+  const r = RACE_BY_ID.get(id);
+  const ph = TOUR.phases.find((p) => p.id === r.ph);
+  const rooms = raceResultRooms(r);
+  if (!rooms.length) {
+    location.hash = `#tour-${TOUR.id}`;
+    return;
+  }
+  await loadSkillNames();
+  const me = tourMe(TOUR);
+  const ri = Math.min(
+    resRoom[id] ??
+      Math.max(
+        0,
+        rooms.findIndex((rows) => rows.some((x) => x.who === me)),
+      ),
+    rooms.length - 1,
+  );
+  const rows = rooms[ri];
+  const rs = TOUR.races.filter((x) => x.ph === r.ph);
+  const last = ph && ph.kind === "races" && !r.adv && rs.at(-1).id === r.id;
+  const hasQ = rows.some((x) => x.d && x.d.q && x.d.q.length);
+  const panel = (k, title, sum, body, def = true) => {
+    const key = `tr${k}-${TOUR.id}`;
+    const open = foldOpen(key, def);
+    return `<section class="panel ${foldCls(open)}">${foldHead(key, title, sum, open)}<div class="foldb">${body}</div></section>`;
+  };
+  const table = `<table class="tstand troomt tresult"><thead><tr><th class="num">Place</th><th>Player</th><th>Uma</th><th>Style</th><th class="num">Gap</th></tr></thead><tbody>${rows
+    .map((x) => {
+      const d = x.d;
+      const name = d && d.c ? cardName(d.c) : x.n;
+      const st = d ? L.REPLAY_STYLES[d.y] || "" : "";
+      return `<tr class="${x.adv ? "adv" : ""} ${r.adv && x.p === r.adv ? "cut" : ""} ${x.who === me ? "mine" : ""}"><td class="num ${x.p === 1 ? "win" : ""}">${ordinal(x.p)}</td><th>${esc(x.who)}${x.npc ? ' <span class="tnpc">NPC</span>' : ""}</th><td><span class="tuma">${charImg(name) || charImg(x.n)}<span>${esc(name)}</span></span></td><td class="${stClass(st)}">${esc(st)}</td><td class="num muted">${x.gap ? `+${x.gap.toFixed(2)}s` : x.gap === 0 ? "—" : ""}</td></tr>`;
+    })
+    .join("")}</tbody></table>`;
+  const chart = hasQ
+    ? bumpChart(
+        RES_COLS,
+        rows
+          .filter((x) => x.d && x.d.q && x.d.q.length)
+          .map((x) => {
+            const ranks = [...x.d.q, x.p];
+            return {
+              who: x.who,
+              cls: `${x.adv ? "adv" : ""} ${x.who === me ? "on" : ""}`,
+              ranks,
+              tips: ranks.map(
+                (rk, k) => `${x.who}: ${ordinal(rk)} · ${RES_COLS[k]}`,
+              ),
+            };
+          }),
+        r.adv || (last ? 1 : 0),
+        "Place at each part of the race",
+      )
+    : "";
+  const top3 = rows.slice(0, 3);
+  const nm = (i) => (top3[i] ? esc(top3[i].who) : "?");
+  const podium = last
+    ? `<section class="panel"><div class="tpod big"><div class="p2"><small>2nd</small><b>${nm(1)}</b></div><div class="p1"><small>Champion</small><b>${nm(0)}</b></div><div class="p3"><small>3rd</small><b>${nm(2)}</b></div></div></section>`
+    : "";
+  const going = rows.filter((x) => x.adv).map((x) => x.who);
+  $("#app").innerHTML = `
+<section class="cmhead tourhead">
+  <div class="ttl"><div class="label">${esc(TOUR.name)}${ph ? ` · ${esc(ph.name)}` : ""}</div><h1>${esc(r.label || r.nm)}</h1></div>
+  <div class="meta">${r.date ? `<span class="chip">${esc(fmtDate(r.date))}</span>` : ""}<span class="chip">${esc(r.nm)}</span><span class="chip">${esc(raceLine(r))}</span>${r.adv ? `<span class="chip">Top ${r.adv}${rooms.length > 1 ? " of each room" : ""} go on</span>` : last ? '<span class="chip">1st is the champion</span>' : ""}</div>
+</section>
+${rooms.length > 1 ? `<nav class="tourtabs tgtabs" aria-label="Rooms">${rooms.map((x, i) => `<button type="button" data-rroom="${i}" ${i === ri ? 'aria-current="page"' : ""}>Room ${i + 1}</button>`).join("")}</nav>` : ""}
+${podium}
+${panel("t", "Result", going.length && r.adv ? `Going on: ${esc(going.join(", "))}` : `Winner: ${esc(rows[0].who)}`, `<div class="sfrace">${raceBanner(r, "rbn sm")}<small class="muted">${esc(r.nm)} · ${esc(raceLine(r))}</small></div><div class="tplanwrap">${table}</div><p class="note">Gap: seconds behind the winner${r.adv ? " · ▍ goes on · - - - cut line" : ""}</p>`)}
+${chart ? panel("p", "Race positions", "Place at each part of the race", `<div class="gwrap">${chart}</div><p class="note">Tap a player to highlight.${r.adv ? " Dashed line: the cut." : ""}</p>`) : ""}
+${rows.some((x) => x.d) ? panel("b", "Builds", "Stats and skills of each Uma", `<div class="rruns">${rows.map((x) => raceRunnerHtml(x, me)).join("")}</div>`) : ""}`;
+  document.querySelectorAll("[data-rroom]").forEach((b) =>
+    b.addEventListener("click", () => {
+      resRoom[id] = +b.dataset.rroom;
+      viewRaceResult(id);
+    }),
+  );
+  bindBump();
 }
 
 /* ----- My run ----- */
@@ -798,7 +960,7 @@ function raceHead(r, sub = "") {
   return `<section class="cmhead">
   <div class="ttl"><div class="label">${esc(TOUR.name)} · ${esc(r.label)}${r.date ? ` · ${esc(fmtDate(r.date))}` : ""}${TOUR.time ? `, ${esc(TOUR.time)}` : ""}</div><h1>${esc(r.nm)}${sub}</h1>${r.sub ? `<div class="label">${esc(r.sub)}</div>` : ""}</div>
   <div class="meta">${meta}</div>
-  <div class="nav2">${prev ? `<a class="btn" href="#race-${esc(prev.id)}">← ${esc(prev.label)}</a>` : ""}<a class="btn" href="#tour-${esc(TOUR.id)}">All races</a>${nextR ? `<a class="btn" href="#race-${esc(nextR.id)}">${esc(nextR.label)} →</a>` : ""}</div>
+  <div class="nav2 arrs">${prev ? `<a class="back arr" href="#race-${esc(prev.id)}" title="${esc(prev.label)}" aria-label="Previous race: ${esc(prev.label)}">←</a>` : ""}${nextR ? `<a class="back arr" href="#race-${esc(nextR.id)}" title="${esc(nextR.label)}" aria-label="Next race: ${esc(nextR.label)}">→</a>` : ""}</div>
 </section>`;
 }
 
@@ -1071,7 +1233,17 @@ async function importRooms(id, files) {
       try {
         const j = JSON.parse(await f.text());
         if (!j || !Array.isArray(j.raceHorse)) throw new Error();
-        const room = L.tourneyRoom(j);
+        // a simulação traz as skills que ativaram e as posições durante a corrida
+        let sim = null;
+        try {
+          const bin = Uint8Array.from(atob(j.simDataBase64 || ""), (ch) =>
+            ch.charCodeAt(0),
+          );
+          if (bin.length) sim = L.readSimData(await gunzip(bin));
+        } catch {
+          sim = null;
+        }
+        const room = L.tourneyRoom(j, sim);
         if (!room.h.length) continue;
         // o mesmo replay (mesma semente) não entra duas vezes
         const at = rooms.findIndex((x) => x.k && x.k === room.k);

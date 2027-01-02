@@ -288,7 +288,7 @@ test("seta de voltar sobe um nível: PvP → lista, mesmo depois de ir para o pr
   const { context, page, errors } = await openPage();
   await page.goto(base + "#cms");
   await page.goto(base + "#cm-CM2");
-  await page.click('.nav2 a:has-text("CM3")');
+  await page.click('.nav2 a[aria-label="Next: CM3"]');
   await page.waitForFunction(() => location.hash === "#cm-CM3");
   await page.click("#back");
   await page.waitForFunction(() => location.hash === "#cms");
