@@ -762,6 +762,15 @@
         viewTour();
       }),
     );
+    document.querySelectorAll("[data-rimp]").forEach((inp) =>
+      inp.addEventListener("change", async () => {
+        const files = [...inp.files];
+        inp.value = "";
+        if (!files.length) return;
+        await importRooms(inp.dataset.rimp, files);
+        viewTour();
+      }),
+    );
     const who = $("#t-me");
     if (who)
       who.addEventListener("change", () => {
@@ -871,6 +880,19 @@
         const res = L.tourneyStandings(TOUR, ph.id).races.find(
           (x) => x.race.id === r.id,
         );
+        // salas na ordem das montadas antes da corrida (sala 1, sala 2…)
+        const preset = TOUR.rooms[r.id] || [];
+        const roomIdx = (room) => {
+          let best = 99,
+            hit = 0;
+          preset.forEach((ns, i) => {
+            const n = room.filter((x) => ns.includes(x.who)).length;
+            if (n > hit) [best, hit] = [i, n];
+          });
+          return best;
+        };
+        if (res && preset.length)
+          res.rooms.sort((a, b) => roomIdx(a) - roomIdx(b));
         const done = res && res.rooms.length;
         const last = !r.adv && ri === rs.length - 1;
         const roomTable = (
@@ -906,13 +928,32 @@
           const nr = prev
             ? (TOUR.rooms[prev.id] || TOUR.results[prev.id] || []).length || 1
             : 0;
+          const prevRes =
+            prev &&
+            L.tourneyStandings(TOUR, ph.id).races.find(
+              (x) => x.race.id === prev.id,
+            );
+          const prevRooms =
+            prevRes && prevRes.rooms.length ? prevRes.rooms : null;
+          if (prevRooms && (TOUR.rooms[prev.id] || []).length) {
+            const pre = TOUR.rooms[prev.id];
+            const idx = (room) =>
+              pre.findIndex((ns) => room.some((x) => ns.includes(x.who)));
+            prevRooms.sort((a, b) => idx(a) - idx(b));
+          }
           const slots =
             prev && prev.adv
               ? Array.from({ length: prev.adv }, (_, k) =>
-                  Array.from({ length: nr }, (_, g) => ({
-                    who: `${ordinal(k + 1)}${nr > 1 ? ` of room ${g + 1}` : ""} · ${prev.label || prev.nm}`,
-                    slot: true,
-                  })),
+                  Array.from({ length: nr }, (_, g) => {
+                    // com o replay da corrida anterior, a vaga já tem nome
+                    const got = prevRooms && prevRooms[g] && prevRooms[g][k];
+                    return got
+                      ? { who: got.who }
+                      : {
+                          who: `${ordinal(k + 1)}${nr > 1 ? ` of room ${g + 1}` : ""} · ${prev.label || prev.nm}`,
+                          slot: true,
+                        };
+                  }),
                 ).flat()
               : [];
           body = slots.length ? roomTable(slots, 0, 1) : "";
@@ -932,7 +973,7 @@
           : me && (TOUR.rooms[r.id] || []).some((ns) => ns.includes(me))
             ? `You are in room ${TOUR.rooms[r.id].findIndex((ns) => ns.includes(me)) + 1}`
             : "Waiting for the race";
-        return `<section class="panel ${foldCls(open)}">${foldHead(key, title, sum, open)}<div class="foldb"><div class="tgroups ${last ? "tfinal" : ""}">${podium}${body}</div></div></section>`;
+        return `<section class="panel ${foldCls(open)}"><div class="tfh">${foldHead(key, title, sum, open)}<label class="btn tall">${done ? "Update replays" : "Import replays"}<input type="file" data-rimp="${esc(r.id)}" accept=".json,application/json" multiple hidden></label></div><div class="foldb"><div class="tgroups ${last ? "tfinal" : ""}">${podium}${body}</div></div></section>`;
       })
       .join("");
   }
@@ -1403,10 +1444,9 @@
     ${list ? `<div class="trooms">${list}</div>` : ""}
   </section>`;
   }
-  function bindRooms(id) {
-    $("#t-rooms").addEventListener("change", async (e) => {
-      const files = [...e.target.files];
-      e.target.value = "";
+  /** Lê replays de uma corrida (uma sala por replay) e guarda no campeonato. */
+  async function importRooms(id, files) {
+    {
       const t = structuredClone(TOUR);
       const rooms = t.results[id] || (t.results[id] = []);
       let added = 0;
@@ -1430,6 +1470,13 @@
       t.rev = Date.now();
       TOUR = putTour(t);
       status(`Rooms added: ${added}`);
+    }
+  }
+  function bindRooms(id) {
+    $("#t-rooms").addEventListener("change", async (e) => {
+      const files = [...e.target.files];
+      e.target.value = "";
+      await importRooms(id, files);
       viewRace(id);
     });
     document.querySelectorAll("[data-rm-room]").forEach((b) =>
