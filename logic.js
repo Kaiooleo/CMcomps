@@ -506,6 +506,10 @@
           ulv:
             Number.isInteger(t.ulv) && t.ulv >= 1 && t.ulv <= 6 ? t.ulv : null,
           stars: t.stars === 2 ? 2 : null,
+          // campeonato com várias Umas por jogador: colocação desta Uma na corrida
+          ...(Number.isInteger(t.tp) && t.tp >= 1 && t.tp <= 18
+            ? { tp: t.tp }
+            : {}),
           pw: fit(t.pw, SLOTS, null, (x) =>
             Array.isArray(x)
               ? x
@@ -828,8 +832,21 @@
         if (!used.includes(tourneyKey(t, u.n))) used.push(tourneyKey(t, u.n));
       const ph = tourneyPhase(t, r);
       if (ph.kind !== "points") continue;
-      max += ph.points[0] || 0;
-      if (d && d.pos) {
+      const many = (t.umas || 1) > 1;
+      max += (ph.points[0] || 0) * (many && ph.score === "sum" ? t.umas : 1);
+      if (many) {
+        // cada Uma com a própria colocação: a melhor ou a soma, como na fase
+        const tps = tourneyPicks(t, d)
+          .map((u) => u.tp)
+          .filter(Boolean);
+        if (tps.length) {
+          pts +=
+            ph.score === "sum"
+              ? tps.reduce((a, p) => a + tourneyPoints(t, r, p), 0)
+              : tourneyPoints(t, r, Math.min(...tps));
+          done++;
+        }
+      } else if (d && d.pos) {
         pts += tourneyPoints(t, r, d.pos);
         done++;
       }

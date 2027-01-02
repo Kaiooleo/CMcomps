@@ -7626,3 +7626,19 @@ dialog * {
   color: var(--accent);
   font-weight: 700;
 }
+
+.tslot {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.tslot > .umacard {
+  height: auto;
+}
+.tpl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}

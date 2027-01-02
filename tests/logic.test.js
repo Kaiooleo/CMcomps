@@ -1137,3 +1137,25 @@ test("campeonato com 3 Umas por jogador: as 3 escolhidas contam e a soma de pont
     "soma: X = 5 + 3, Y = 4 + 2; a coluna mostra a melhor colocação",
   );
 });
+
+test("campeonato com 3 Umas: colocação de cada Uma (tp) nos seus pontos", () => {
+  const mk = (score) =>
+    L.normalizeTourney({
+      umas: 3,
+      phases: [{ id: "q", kind: "points", points: [5, 4, 3, 2, 1], score }],
+      races: [{ id: "A", ph: "q" }],
+    });
+  const data = {
+    A: L.normalizeRecord({
+      team: [
+        { n: "Gold Ship", tp: 2 },
+        { n: "Vodka", tp: 4 },
+        { n: "Oguri Cap" },
+      ],
+    }),
+  };
+  assert.equal(data.A.team[0].tp, 2, "tp fica salvo na Uma");
+  assert.equal(L.tourneySummary(mk("best"), data).pts, 4);
+  assert.equal(L.tourneySummary(mk("sum"), data).pts, 6);
+  assert.equal(L.tourneySummary(mk("sum"), data).max, 15);
+});

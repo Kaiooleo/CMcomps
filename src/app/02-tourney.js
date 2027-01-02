@@ -85,6 +85,32 @@ function raceOutcome(r, pos) {
   if (r.adv) return pos <= r.adv ? "Advanced" : "Out";
   return pos === 1 ? "Champion" : `${ordinal(pos)} place`;
 }
+/** Resultado do time (várias Umas por jogador): colocações e o que valem. */
+function teamOutcome(r, d) {
+  const picks = L.tourneyPicks(TOUR, d);
+  const tps = picks.map((u) => u.tp).filter(Boolean);
+  if (!tps.length) return raceRule(r);
+  const ph = L.tourneyPhase(TOUR, r);
+  const best = Math.min(...tps);
+  if (ph.kind === "points") {
+    const pts =
+      ph.score === "sum"
+        ? tps.reduce((a, p) => a + L.tourneyPoints(TOUR, r, p), 0)
+        : L.tourneyPoints(TOUR, r, best);
+    return `${tps.map(ordinal).join(" · ")} → ${pts} pts`;
+  }
+  return `Best: ${ordinal(best)} · ${raceOutcome(r, best)}`;
+}
+/** Card de uma das escolhidas (várias por jogador), com a colocação dela. */
+function slotHtml(id, o, k, clashes) {
+  const places = Array.from({ length: TOUR.size }, (_, n) => n + 1);
+  return `<div class="tslot">${tourCardHtml(id, o, k, clashes)}${
+    o.n
+      ? `<label class="tpl">Place <select data-tp="${k}"><option value="">—</option>${places.map((n) => `<option value="${n}" ${o.tp === n ? "selected" : ""}>${ordinal(n)}</option>`).join("")}</select></label>`
+      : ""
+  }</div>`;
+}
+
 /** Regra da corrida antes do resultado. */
 function raceRule(r) {
   const ph = L.tourneyPhase(TOUR, r);
@@ -126,7 +152,7 @@ function viewTour() {
       <span class="tdate">${r.date ? `<b class="num">${esc(r.date.slice(8))}</b><small>${esc(fmtShort(r.date).split(" ")[0])}</small>` : "<small>—</small>"}</span>
       <span class="tinfo"><small class="label">${esc(r.label)}</small><b>${esc(r.nm)}</b><small>${esc(raceLine(r))}</small><small class="tcond">${esc(raceCond(r))}</small></span>
       <span class="tuma">${NPICK() > 1 ? (picks.length ? `<span class="avs">${picks.map((u) => `<span class="av" title="${esc(u.n)}">${charImg(u.n, true)}</span>`).join("")}</span><span class="tname"><small>${picks.length} / ${NPICK()}</small>${optsMini(d)}</span>` : '<span class="pick">Choose Umas</span>') : t && t.n ? `<span class="av">${charImg(t.n, true)}</span><span class="tname"><span>${esc(t.n)}</span>${t.st ? `<small class="${stClass(t.st)}">${esc(t.st)}</small>` : '<small class="muted">No style</small>'}${optsMini(d)}</span>` : '<span class="pick">Choose Uma</span>'}</span>
-      <span class="tres">${pos ? `<b class="num">${ordinal(pos)}</b><small>${esc(raceOutcome(r, pos))}</small>` : '<small class="muted">No result</small>'}</span>
+      <span class="tres">${NPICK() > 1 ? (picks.some((u) => u.tp) ? `<b class="num">${ordinal(Math.min(...picks.filter((u) => u.tp).map((u) => u.tp)))}</b><small>${esc(teamOutcome(r, d).split(" → ").pop())}</small>` : '<small class="muted">No result</small>') : pos ? `<b class="num">${ordinal(pos)}</b><small>${esc(raceOutcome(r, pos))}</small>` : '<small class="muted">No result</small>'}</span>
     </a>`;
   };
   const phases = TOUR.phases
@@ -521,7 +547,7 @@ function viewRace(id) {
 ${raceHead(r)}
 ${
   opts.length || NPICK() > 1
-    ? `<section class="umacards tcards">${[...d.team.slice(0, NPICK()).map((o, k) => ({ o, k })), ...opts].map(({ o, k }) => tourCardHtml(id, o, k, clashes)).join("")}</section>
+    ? `<section class="umacards tcards">${[...d.team.slice(0, NPICK()).map((o, k) => ({ o, k })), ...opts].map(({ o, k }) => (NPICK() > 1 && k < NPICK() ? slotHtml(id, o, k, clashes) : tourCardHtml(id, o, k, clashes))).join("")}</section>
 <div class="toptbar"><button type="button" class="btn" id="add-opt" ${d.team.length >= L.MAX_TEAM ? "disabled" : ""}>+ Add option</button><small>Click an Uma to edit its build. Only the chosen ${NPICK() > 1 ? "ones count" : "one counts"} as used.</small></div>`
     : `<section class="tourrun">${runnerHtml(t, 0, true, 0)}</section>
 <div class="toptbar"><button type="button" class="btn" id="add-opt">+ Add option</button><small>Undecided? Add other Umas you are considering for this race, each with its own build.</small></div>`
@@ -529,13 +555,21 @@ ${
 ${opts.length ? tourCmpHtml(id) : ""}
 <section class="row2">
   <div class="panel"><div class="label">Result</div>
-    <div class="places tplaces" role="group" aria-label="Place in this race">${places.map((n) => `<button type="button" class="${n <= 3 ? `p-${ordinal(n)}` : "p-n"}" data-pos="${n}" aria-pressed="${d.pos === n}">${ordinal(n)}</button>`).join("")}<button type="button" class="p-none" data-pos="" aria-pressed="${!d.pos}">No result</button></div>
-    <p class="note" id="tout">${esc(d.pos ? raceOutcome(r, d.pos) : raceRule(r))}</p>
+    ${
+      NPICK() > 1
+        ? `<p class="note" id="tout">${esc(teamOutcome(r, d))}</p>`
+        : `<div class="places tplaces" role="group" aria-label="Place in this race">${places.map((n) => `<button type="button" class="${n <= 3 ? `p-${ordinal(n)}` : "p-n"}" data-pos="${n}" aria-pressed="${d.pos === n}">${ordinal(n)}</button>`).join("")}<button type="button" class="p-none" data-pos="" aria-pressed="${!d.pos}">No result</button></div>
+    <p class="note" id="tout">${esc(d.pos ? raceOutcome(r, d.pos) : raceRule(r))}</p>`
+    }
   </div>
-  <div class="panel"><div class="label">Not available in this race</div>
+  ${
+    TOUR.bans.length || blockedList.length
+      ? `<div class="panel"><div class="label">Not available in this race</div>
     ${TOUR.bans.length ? `<p class="note">Banned: ${TOUR.bans.map(esc).join(", ")}.</p>` : ""}
     ${blockedList.length ? `<p class="note">${blockedList.map(([n, why]) => `${esc(n)} <small>(${esc(why)})</small>`).join(" · ")}</p>` : ""}
-  </div>
+  </div>`
+      : ""
+  }
 </section>
 ${roomsHtml(id)}`;
   bindRooms(id);
@@ -550,6 +584,16 @@ ${roomsHtml(id)}`;
     }
     location.hash = `opt-${id}-${k}`;
   });
+  document.querySelectorAll("[data-tp]").forEach((sel) =>
+    sel.addEventListener("change", () => {
+      const u = d.team[+sel.dataset.tp];
+      const v = parseInt(sel.value, 10);
+      if (v) u.tp = v;
+      else delete u.tp;
+      save();
+      viewRace(id);
+    }),
+  );
   document.querySelectorAll("[data-pos]").forEach((b) =>
     b.addEventListener("click", () => {
       const v = parseInt(b.dataset.pos, 10);
