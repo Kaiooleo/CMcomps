@@ -1221,6 +1221,8 @@
       if (st && st.kind === "points") {
         const g = st.groups.find((gr) => gr.some((row) => here.has(row.who)));
         wo = g ? g.filter((row) => row.wo[r.id]).map((row) => row.who) : [];
+        // a sala é do grupo de quem correu nela
+        if (g) rows.group = g.name;
       } else if (st) {
         const rr = st.races.find((x) => x.race.id === r.id);
         const mine =
@@ -1247,8 +1249,15 @@
       });
       return best;
     };
+    if (rooms.some((x) => x.group))
+      return rooms.sort((a, b) =>
+        (a.group || "~").localeCompare(b.group || "~"),
+      );
     return preset.length ? rooms.sort((a, b) => idx(a) - idx(b)) : rooms;
   }
+  /** Nome de uma sala: o grupo (classificatória) ou Room 1, 2… */
+  const roomLabel = (rows, i) =>
+    rows.group ? `Group ${rows.group}` : `Room ${i + 1}`;
 
   function raceRunnerHtml(x, me) {
     const d = x.d;
@@ -1347,7 +1356,7 @@
     <div class="ttl"><div class="label">${esc(TOUR.name)}${ph ? ` · ${esc(ph.name)}` : ""}</div><h1>${esc(r.label || r.nm)}</h1></div>
     <div class="meta">${r.date ? `<span class="chip">${esc(fmtDate(r.date))}</span>` : ""}<span class="chip">${esc(r.nm)}</span><span class="chip">${esc(raceLine(r))}</span>${r.adv ? `<span class="chip">Top ${r.adv}${rooms.length > 1 ? " of each room" : ""} go on</span>` : last ? '<span class="chip">1st is the champion</span>' : ""}</div>
   </section>
-  ${rooms.length > 1 ? `<nav class="tourtabs tgtabs" aria-label="Rooms">${rooms.map((x, i) => `<button type="button" data-rroom="${i}" ${i === ri ? 'aria-current="page"' : ""}>Room ${i + 1}</button>`).join("")}</nav>` : ""}
+  ${rooms.length > 1 ? `<nav class="tourtabs tgtabs" aria-label="Rooms">${rooms.map((x, i) => `<button type="button" data-rroom="${i}" ${i === ri ? 'aria-current="page"' : ""}>${esc(roomLabel(x, i))}</button>`).join("")}</nav>` : ""}
   ${podium}
   ${panel("t", "Result", going.length && r.adv ? `Going on: ${esc(going.join(", "))}` : `Winner: ${esc(rows[0].who)}`, `<div class="sfrace">${raceBanner(r, "rbn sm")}<small class="muted">${esc(r.nm)} · ${esc(raceLine(r))}</small></div><div class="tplanwrap">${table}</div><p class="note">Gap: seconds behind the winner${r.adv ? " · ▍ goes on · - - - cut line" : ""}</p>`)}
   ${chart ? panel("p", "Race positions", "Place at each part of the race", `<div class="gwrap">${chart}</div><p class="note">Tap a player to highlight.${r.adv ? " Dashed line: the cut." : ""}</p>`) : ""}
@@ -1835,19 +1844,27 @@
   function roomsHtml(id) {
     const rooms = TOUR.results[id] || [];
     // quem faltou em cada sala (WO), pela semente do replay
+    // na ordem dos grupos (ou das salas montadas), com o nome de cada uma
+    const ordered = raceResultRooms(RACE_BY_ID.get(id));
     const woOf = new Map(
-      raceResultRooms(RACE_BY_ID.get(id)).map((rows) => [
+      ordered.map((rows) => [
         rows.k,
         rows.filter((x) => x.wo).map((x) => x.who),
       ]),
     );
+    const pos = new Map(ordered.map((rows, i) => [rows.k, i]));
+    const label = new Map(
+      ordered.map((rows, i) => [rows.k, roomLabel(rows, i)]),
+    );
     const nick = (tn) => TOUR.nicks[tn] || tn;
     const list = rooms
+      .map((room, i) => ({ room, i }))
+      .sort((a, b) => (pos.get(a.room.k) ?? 99) - (pos.get(b.room.k) ?? 99))
       .map(
-        (
+        ({
           room,
           i,
-        ) => `<div class="tgroup"><div class="trhead"><b>Room ${i + 1}</b>${hasDetails(room) ? `<button type="button" class="btn tall rdet" data-rdet="${esc(id)}" data-k="${esc(room.k)}">Details ›</button>` : ""}<button type="button" class="btn" data-rm-room="${i}" aria-label="Remove room ${i + 1}">×</button></div>
+        }) => `<div class="tgroup"><div class="trhead"><b>${esc(label.get(room.k) || `Room ${i + 1}`)}</b>${hasDetails(room) ? `<button type="button" class="btn tall rdet" data-rdet="${esc(id)}" data-k="${esc(room.k)}">Details ›</button>` : ""}<button type="button" class="btn" data-rm-room="${i}" aria-label="Remove ${esc(label.get(room.k) || `room ${i + 1}`)}">×</button></div>
         <ol class="troom">${room.h
           .filter((h) => !h.npc)
           .map(
