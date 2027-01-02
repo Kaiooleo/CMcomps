@@ -1028,7 +1028,13 @@
           const rows = g
             .filter((row) => row.res[sel.id])
             .sort((a, b) => a.res[sel.id] - b.res[sel.id]);
-          return `<div class="sfrace">${raceBanner(sel, "rbn sm")}<small class="muted">${esc(sel.nm)} · ${esc(raceLine(sel))}${sel.date ? ` · ${esc(fmtShort(sel.date))}` : ""}</small></div>
+          // sala do grupo nessa rodada (para abrir os detalhes já nela)
+          const room = (TOUR.results[sel.id] || []).find((rm) =>
+            rm.h.some((x) =>
+              g.some((row) => row.who === L.tourneyNick(TOUR, sel.id, x)),
+            ),
+          );
+          return `<div class="sfrace">${raceBanner(sel, "rbn sm")}<small class="muted">${esc(sel.nm)} · ${esc(raceLine(sel))}${sel.date ? ` · ${esc(fmtShort(sel.date))}` : ""}</small>${hasDetails(room) ? `<button type="button" class="btn tall rdet" data-rdet="${esc(sel.id)}" data-k="${esc(room.k)}">Race details ›</button>` : ""}</div>
           <table class="tstand troomt tround"><thead><tr><th class="num">Place</th><th>Player</th><th>Uma</th><th class="num">Pts</th></tr></thead><tbody>${rows
             .map(
               (row) =>
@@ -1065,6 +1071,7 @@
   ${races.length > 1 ? panel("e", "Evolution", "Place in the group after each round", `<div class="gwrap">${groupChart(g, races, ph, me)}</div><p class="note">Tap a player to highlight. Dashed line: the cut.</p>`) : ""}
   ${panel("r", "Rounds", sel ? `${esc(sel.label || sel.nm)}: ${esc(g.find((row) => row.res[sel.id] === Math.min(...g.map((x) => x.res[sel.id] || 99)))?.who || "")} won` : "", `<div class="tfmts tgrounds" role="tablist">${races.map((r) => `<button type="button" role="tab" class="tfmt" data-gr="${esc(r.id)}" aria-selected="${r === sel}">${raceBanner(r, "rbn sm")}<b>${esc(shortLabel(r))}</b></button>`).join("")}</div>${round}`)}
   ${panel("u", "Umas used", "Each player's Uma in each round", `<div class="tumas">${umas}</div>`)}`;
+    bindRaceDetails();
     document.querySelectorAll("[data-gr]").forEach((b) =>
       b.addEventListener("click", () => {
         const m = readJson(TGRP_KEY);
@@ -1189,7 +1196,14 @@
   /* ----- Detalhes de uma corrida (semifinal, final e qualquer sala com replay) ----- */
   const RES_COLS = ["Early", "Middle", "Late", "Spurt", "Finish"];
   const STAT_VARS = ["speed", "stamina", "power", "guts", "wit"];
-  const resRoom = {}; // sala aberta em cada corrida
+  const resRoomK = {}; // sala aberta em cada corrida (semente do replay)
+  /** Abre os detalhes de uma corrida já na sala `k`. */
+  function openRaceDetails(id, k) {
+    if (k) resRoomK[id] = k;
+    location.hash = `#tres-${id}`;
+  }
+  /** Tem replay com os detalhes (skills, posições…)? */
+  const hasDetails = (room) => room && room.h.some((x) => x.d);
   /** Salas de uma corrida com os replays, na ordem das montadas antes (sala 1, sala 2…). */
   function raceResultRooms(r) {
     const preset = TOUR.rooms[r.id] || [];
@@ -1203,6 +1217,7 @@
         x.adv = r.adv ? x.p <= r.adv : ph && ph.kind === "races" && x.p === 1;
         x.gap = x.d && t1 && x.d.t ? x.d.t - t1 : null;
       });
+      rows.k = room.k;
       return rows;
     });
     const idx = (rows) => {
@@ -1256,12 +1271,14 @@
     }
     await loadSkillNames();
     const me = tourMe(TOUR);
+    const byK = rooms.findIndex((x) => x.k && x.k === resRoomK[id]);
     const ri = Math.min(
-      resRoom[id] ??
-        Math.max(
-          0,
-          rooms.findIndex((rows) => rows.some((x) => x.who === me)),
-        ),
+      byK >= 0
+        ? byK
+        : Math.max(
+            0,
+            rooms.findIndex((rows) => rows.some((x) => x.who === me)),
+          ),
       rooms.length - 1,
     );
     const rows = rooms[ri];
@@ -1319,7 +1336,7 @@
   ${rows.some((x) => x.d) ? panel("b", "Builds", "Stats and skills of each Uma", `<div class="rruns">${rows.map((x) => raceRunnerHtml(x, me)).join("")}</div>`) : ""}`;
     document.querySelectorAll("[data-rroom]").forEach((b) =>
       b.addEventListener("click", () => {
-        resRoom[id] = +b.dataset.rroom;
+        resRoomK[id] = rooms[+b.dataset.rroom].k;
         viewRaceResult(id);
       }),
     );
@@ -1775,6 +1792,16 @@
   }
 
   /* ---------- Resultados de todos numa corrida (replays do HorseACT) ---------- */
+  /** Botões "Details ›": abrem os detalhes da corrida na sala do botão. */
+  function bindRaceDetails() {
+    document
+      .querySelectorAll("[data-rdet]")
+      .forEach((b) =>
+        b.addEventListener("click", () =>
+          openRaceDetails(b.dataset.rdet, b.dataset.k),
+        ),
+      );
+  }
   function roomsHtml(id) {
     const rooms = TOUR.results[id] || [];
     const nick = (tn) => TOUR.nicks[tn] || tn;
@@ -1783,7 +1810,7 @@
         (
           room,
           i,
-        ) => `<div class="tgroup"><div class="trhead"><b>Room ${i + 1}</b><button type="button" class="btn" data-rm-room="${i}" aria-label="Remove room ${i + 1}">×</button></div>
+        ) => `<div class="tgroup"><div class="trhead"><b>Room ${i + 1}</b>${hasDetails(room) ? `<button type="button" class="btn tall rdet" data-rdet="${esc(id)}" data-k="${esc(room.k)}">Details ›</button>` : ""}<button type="button" class="btn" data-rm-room="${i}" aria-label="Remove room ${i + 1}">×</button></div>
         <ol class="troom">${room.h.map((h) => `<li value="${h.p}"><span>${esc(nick(h.tn))}</span>${nick(h.tn) !== h.tn ? ` <small class="muted">${esc(h.tn)}</small>` : ""} <small class="muted">${esc(umaName(h.d && h.d.c, h.n))}</small></li>`).join("")}</ol></div>`,
       )
       .join("");
@@ -1831,6 +1858,7 @@
     }
   }
   function bindRooms(id) {
+    bindRaceDetails();
     $("#t-rooms").addEventListener("change", async (e) => {
       const files = [...e.target.files];
       e.target.value = "";

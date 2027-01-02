@@ -8247,3 +8247,10 @@ a.back.arr:focus-visible {
 .rskills li.off {
   opacity: 0.45;
 }
+.sfrace .rdet {
+  margin-left: auto;
+}
+.trhead .rdet {
+  margin-left: auto;
+  margin-right: 6px;
+}
