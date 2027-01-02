@@ -1270,5 +1270,21 @@ test("campeonato: quem faltou fica em último (WO), nomes dos grupos e desempate
     "a Cai faltou na Q2: fica em último da sala (4º, 0 pontos); os NPCs não contam",
   );
   assert.deepEqual([g[2].res.Q2, g[2].wo.Q2], [4, true]);
+  // dois WO na mesma sala: na ordem dos NPCs ligados a cada um
+  const T2 = L.normalizeTourney({
+    phases: [{ id: "q", kind: "points", points: [4, 3, 2, 1] }],
+    races: [
+      { id: "Q1", ph: "q" },
+      { id: "Q2", ph: "q" },
+    ],
+    nicks: { "Q2:NPC Foo": "Cai", "Q2:NPC Bar": "Duda" },
+    results: {
+      Q1: [room(["Ana", 1], ["Bia", 2], ["Cai", 3], ["Duda", 4])],
+      Q2: [room(["Bia", 1], ["Ana", 2], ["NPC Bar", 3, 1], ["NPC Foo", 4, 1])],
+    },
+  });
+  const [g2] = L.tourneyStandings(T2, "q").groups;
+  const at = (n) => g2.find((r) => r.who === n).res.Q2;
+  assert.deepEqual([at("Duda"), at("Cai")], [3, 4]);
   assert.equal(L.tourneyNick(T, "Q1", { tn: "NPC Foo", npc: true }), null);
 });

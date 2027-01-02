@@ -1113,16 +1113,32 @@
         );
         if (!mine.length) continue;
         const size = Math.max(...mine.map((x) => x.size));
-        for (const row of g) {
-          if (row.res[r.id]) continue;
-          const got = ph.points[size - 1] || 0;
-          row.res[r.id] = size;
+        // mais de um WO na sala: ocupam os últimos lugares, na ordem em que chegaram os NPCs
+        // ligados a cada um (apelido "corrida:NPC …"); sem NPC ligado, por último
+        const npcAt = new Map();
+        for (const room of t.results[r.id] || [])
+          for (const x of room.h)
+            if (x.npc) {
+              const who = tourneyNick(t, r.id, x);
+              if (who && !npcAt.has(who)) npcAt.set(who, x.p);
+            }
+        const absent = g
+          .filter((row) => !row.res[r.id])
+          .sort(
+            (a, b) =>
+              (npcAt.get(a.who) || 99) - (npcAt.get(b.who) || 99) ||
+              a.who.localeCompare(b.who),
+          );
+        absent.forEach((row, i) => {
+          const place = size - absent.length + 1 + i;
+          const got = ph.points[place - 1] || 0;
+          row.res[r.id] = place;
           row.got[r.id] = got;
           row.wo[r.id] = true;
           row.pts += got;
           row.races++;
-          row.sum += size;
-        }
+          row.sum += place;
+        });
       }
     // desempate pela roleta: posição de cada um na lista do empate decidido
     const manual = (a, b) => {

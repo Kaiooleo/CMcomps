@@ -1222,17 +1222,23 @@
       let wo = [];
       if (st && st.kind === "points") {
         const g = st.groups.find((gr) => gr.some((row) => here.has(row.who)));
-        wo = g ? g.filter((row) => row.wo[r.id]).map((row) => row.who) : [];
+        wo = g
+          ? g
+              .filter((row) => row.wo[r.id])
+              .map((row) => ({ who: row.who, p: row.res[r.id] }))
+          : [];
         // a sala é do grupo de quem correu nela
         if (g) rows.group = g.name;
       } else if (st) {
         const rr = st.races.find((x) => x.race.id === r.id);
         const mine =
           rr && rr.rooms.find((rm) => rm.some((x) => here.has(x.who)));
-        wo = mine ? mine.filter((x) => x.wo).map((x) => x.who) : [];
+        wo = mine
+          ? mine.filter((x) => x.wo).map((x) => ({ who: x.who, p: x.p }))
+          : [];
       }
-      for (const who of wo)
-        rows.push({ who, p: room.h.length, n: "", wo: true });
+      wo.sort((a, b) => a.p - b.p);
+      for (const x of wo) rows.push({ who: x.who, p: x.p, n: "", wo: true });
       const t1 = rows[0] && rows[0].d ? rows[0].d.t : 0;
       rows.forEach((x) => {
         x.adv = r.adv ? x.p <= r.adv : ph && ph.kind === "races" && x.p === 1;
