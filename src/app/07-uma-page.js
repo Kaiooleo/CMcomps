@@ -228,7 +228,7 @@ function bindRunner(card, t, k, rerender, total = L.WINS_TOTAL) {
         {
           base: t.n,
           onPick: (v) => {
-            const b2 = L.baseName(vetTitle(v));
+            const b2 = tourKey(vetTitle(v));
             if (runnerBlocked && runnerBlocked.has(b2))
               return status(`${vetTitle(v)}: ${runnerBlocked.get(b2)}`, true);
             vetPreview(v, (lineage) => change(() => linkVet(t, v, lineage)));

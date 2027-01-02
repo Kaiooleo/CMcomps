@@ -65,11 +65,24 @@ function route() {
   if (h === "vets") return viewVets();
   if (h === "sim" || h === "lab") return viewSim(); // "lab": nome antigo
   if (h.startsWith("vet-")) return viewVet(h.slice(4));
-  if (TOUR && h === TOUR.id) return viewTour();
-  if (TOUR && h.startsWith("race-") && RACE_BY_ID.has(h.slice(5)))
+  if (h.startsWith("tj=")) return importTourCode(h.slice(3));
+  if (h === "tours") return viewTours();
+  if (h.startsWith("tedit-")) return viewTourEdit(h.slice(6));
+  // "#rtd": endereço antigo do Road To Digital
+  const tid = h.startsWith("tour-") ? h.slice(5) : h;
+  if (tourById(tid) && (h.startsWith("tour-") || tid === "rtd")) {
+    useTour(tid);
+    return viewTour();
+  }
+  if (h.startsWith("race-") && RACE_BY_ID.has(h.slice(5))) {
+    useTour(RACE_TOUR.get(h.slice(5)));
     return viewRace(h.slice(5));
+  }
   const opt = /^opt-(.+)-(\d)$/.exec(h);
-  if (TOUR && opt && RACE_BY_ID.has(opt[1])) return viewOpt(opt[1], +opt[2]);
+  if (opt && RACE_BY_ID.has(opt[1])) {
+    useTour(RACE_TOUR.get(opt[1]));
+    return viewOpt(opt[1], +opt[2]);
+  }
   const rk = /^(rank-[a-z]+)(~loh)?$/.exec(h);
   if (rk && RANKINGS[rk[1]]) return viewRanking(rk[1], rk[2] ? "loh" : "cm");
   return viewResumo();

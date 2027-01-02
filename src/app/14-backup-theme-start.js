@@ -212,7 +212,14 @@ function download(text) {
 
 $("#bk-down").addEventListener("click", async () => {
   if (saveTimer) flush();
-  const backup = L.makeBackup(DATA, new Date(), VETS, umabStore, replayStore);
+  const backup = L.makeBackup(
+    DATA,
+    new Date(),
+    VETS,
+    umabStore,
+    replayStore,
+    tourStore,
+  );
   if (getName()) backup.name = getName();
   const text = JSON.stringify(backup, null, 1);
   if (window.showSaveFilePicker) {
@@ -239,6 +246,7 @@ $("#bk-file").addEventListener("change", async (e) => {
     const vets = L.backupVets(text);
     const umab = L.backupUmab(text);
     const replays = L.backupReplays(text);
+    const tourneys = L.backupTourneys(text);
     const name = JSON.parse(text).name;
     const n = Object.keys(data).length;
     const hasData = Object.keys(L.serialize(DATA).data).length > 0;
@@ -269,6 +277,11 @@ $("#bk-file").addEventListener("change", async (e) => {
       replayStore = replays;
       saveReplays();
     }
+    // campeonatos do backup (os de antes não têm: ficam os deste navegador)
+    if (tourneys) {
+      tourStore = tourneys;
+      saveTours();
+    }
     if (typeof name === "string" && name && !getName()) {
       setName(name);
       showName();
@@ -290,8 +303,10 @@ function parentRoute(hash) {
   if (hash.startsWith("#rank-")) return "resumo";
   if (hash.startsWith("#vet-")) return "vets";
   const opt = /^#opt-(.+)-\d$/.exec(hash);
-  if (TOUR && opt) return "race-" + opt[1];
-  if (TOUR && hash.startsWith("#race-")) return TOUR.id;
+  if (opt && RACE_BY_ID.has(opt[1])) return "race-" + opt[1];
+  if (hash.startsWith("#race-") && RACE_TOUR.has(hash.slice(6)))
+    return "tour-" + RACE_TOUR.get(hash.slice(6));
+  if (hash.startsWith("#tour-") || hash.startsWith("#tedit-")) return "tours";
   return "cms";
 }
 $("#back").addEventListener("click", () => {

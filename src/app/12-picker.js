@@ -184,7 +184,7 @@ function renderPicker() {
               (c) =>
                 inPvp(c) &&
                 (!picker.srv || !pickerState.srv || outInGlobal(c)) &&
-                !(picker.blocked && picker.blocked.has(L.baseName(c.n))) &&
+                !(picker.blocked && picker.blocked.has(tourKey(c.n))) &&
                 (!q || c.n.toLowerCase().includes(q)),
             )
             .map((c, i) => ({
@@ -247,7 +247,7 @@ function renderVetPicker(q, list) {
       const b = L.baseName(vetTitle(v));
       const off =
         (picker.off && picker.off.get(b)) ||
-        (picker.blocked && picker.blocked.get(b));
+        (picker.blocked && picker.blocked.get(tourKey(vetTitle(v))));
       const style = L.VET_STYLES[v.style];
       const own = v.fac
         .map((f) => L.splitFactor(f))

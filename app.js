@@ -494,11 +494,24 @@
     if (h === "vets") return viewVets();
     if (h === "sim" || h === "lab") return viewSim(); // "lab": nome antigo
     if (h.startsWith("vet-")) return viewVet(h.slice(4));
-    if (TOUR && h === TOUR.id) return viewTour();
-    if (TOUR && h.startsWith("race-") && RACE_BY_ID.has(h.slice(5)))
+    if (h.startsWith("tj=")) return importTourCode(h.slice(3));
+    if (h === "tours") return viewTours();
+    if (h.startsWith("tedit-")) return viewTourEdit(h.slice(6));
+    // "#rtd": endereço antigo do Road To Digital
+    const tid = h.startsWith("tour-") ? h.slice(5) : h;
+    if (tourById(tid) && (h.startsWith("tour-") || tid === "rtd")) {
+      useTour(tid);
+      return viewTour();
+    }
+    if (h.startsWith("race-") && RACE_BY_ID.has(h.slice(5))) {
+      useTour(RACE_TOUR.get(h.slice(5)));
       return viewRace(h.slice(5));
+    }
     const opt = /^opt-(.+)-(\d)$/.exec(h);
-    if (TOUR && opt && RACE_BY_ID.has(opt[1])) return viewOpt(opt[1], +opt[2]);
+    if (opt && RACE_BY_ID.has(opt[1])) {
+      useTour(RACE_TOUR.get(opt[1]));
+      return viewOpt(opt[1], +opt[2]);
+    }
     const rk = /^(rank-[a-z]+)(~loh)?$/.exec(h);
     if (rk && RANKINGS[rk[1]]) return viewRanking(rk[1], rk[2] ? "loh" : "cm");
     return viewResumo();
@@ -518,18 +531,69 @@
       new window.ResizeObserver(setH).observe(head);
   }
 
-  /* ---------- Campeonato entre amigos (tourney.js) ---------- */
-  const TOUR = window.CM_TOURNEY || null;
-  const RACE_BY_ID = new Map(
-    TOUR ? TOUR.races.map((r) => [r.id, { ...r, tour: true }]) : [],
-  );
+  /* ---------- Campeonatos (o Road To Digital vem do tourney.js; os outros, de quem cria) ---------- */
+  const TOURS_KEY = "cmcomps:tourneys";
+  const TOUR_BUILTIN = window.CM_TOURNEY
+    ? L.normalizeTourney({ ...window.CM_TOURNEY, builtin: true })
+    : null;
+  function loadTours() {
+    try {
+      const a = JSON.parse(localStorage.getItem(TOURS_KEY) || "[]");
+      return Array.isArray(a) ? a.map(L.normalizeTourney) : [];
+    } catch {
+      return [];
+    }
+  }
+  let tourStore = loadTours();
+  /** Todos os campeonatos: os deste navegador e o que vem com o site (se não foi editado). */
+  function allTours() {
+    const list = [...tourStore];
+    if (TOUR_BUILTIN && !list.some((t) => t.id === TOUR_BUILTIN.id))
+      list.push(TOUR_BUILTIN);
+    return list;
+  }
+  const tourById = (id) => allTours().find((t) => t.id === id) || null;
+  let TOUR = null; // campeonato aberto
+  const RACE_BY_ID = new Map();
+  const RACE_TOUR = new Map(); // corrida → campeonato
+  function buildRaceIndex() {
+    RACE_BY_ID.clear();
+    RACE_TOUR.clear();
+    for (const t of allTours())
+      for (const r of t.races) {
+        RACE_BY_ID.set(r.id, { ...r, tour: true });
+        RACE_TOUR.set(r.id, t.id);
+      }
+  }
+  buildRaceIndex();
+  function saveTours() {
+    try {
+      localStorage.setItem(TOURS_KEY, JSON.stringify(tourStore));
+    } catch {
+      status("Could not save in this browser.", true);
+    }
+    buildRaceIndex();
+  }
+  /** Grava (cria ou troca) um campeonato. */
+  function putTour(t) {
+    const n = L.normalizeTourney(t);
+    const i = tourStore.findIndex((x) => x.id === n.id);
+    if (i >= 0) tourStore[i] = n;
+    else tourStore.push(n);
+    saveTours();
+    return n;
+  }
+  const useTour = (id) => (TOUR = tourById(id));
+  /** Nome que conta para ban e repetição neste campeonato. */
+  const tourKey = (n) =>
+    TOUR && TOUR.versions === false ? String(n) : L.baseName(n);
   let runnerBlocked = null; // personagens bloqueadas na corrida aberta
-  if (TOUR) {
+  {
     const nav = $("#nav-cms");
     if (nav && !$("#nav-tour"))
       nav.insertAdjacentHTML(
         "afterend",
-        `<a href="#${TOUR.id}" id="nav-tour" class="tournav">${esc(TOUR.name)}</a>`,
+        `<a href="#tours" id="nav-tour" class="tournav">Tournaments</a>`,
       );
   }
   const ordinal = (n) =>
@@ -543,15 +607,45 @@
           : "th");
   const raceLine = (r) =>
     [r.tr, `${r.m}m`, r.su, distOf(r), r.dir].filter(Boolean).join(" · ");
-  const raceCond = (r) => [r.se, r.we, r.gr, "Great"].join(" · ");
+  const raceCond = (r) =>
+    [r.se, r.we, r.gr, TOUR ? TOUR.mood : ""].filter(Boolean).join(" · ");
 
   /** O que a colocação significa em cada fase. */
   function raceOutcome(r, pos) {
     if (!pos) return "";
-    if (r.ph === "qual") return `${L.tourneyPoints(TOUR, pos)} pts`;
-    if (r.id.endsWith("-SF"))
-      return pos <= TOUR.advance.semi ? "Advanced to the final" : "Out";
+    const ph = L.tourneyPhase(TOUR, r);
+    if (ph.kind === "points") return `${L.tourneyPoints(TOUR, r, pos)} pts`;
+    if (r.adv) return pos <= r.adv ? "Advanced" : "Out";
     return pos === 1 ? "Champion" : `${ordinal(pos)} place`;
+  }
+  /** Regra da corrida antes do resultado. */
+  function raceRule(r) {
+    const ph = L.tourneyPhase(TOUR, r);
+    if (ph.kind === "points")
+      return (
+        "Points: " +
+        ph.points.map((p, j) => `${ordinal(j + 1)} ${p}`).join(" · ")
+      );
+    if (r.adv) return `Top ${r.adv} advance.`;
+    return "1st place is the champion.";
+  }
+  /** Regras do campeonato em uma linha. */
+  function tourRules(t) {
+    return [
+      `${t.size} Umas per room`,
+      t.umas > 1 ? `${t.umas} Umas per player` : "",
+      t.repeat === "all"
+        ? "An Uma runs once in the tournament"
+        : t.repeat === "phase"
+          ? "An Uma runs once per phase"
+          : "Umas can repeat",
+      t.repeat !== "free" && t.versions
+        ? "other versions count as the same"
+        : "",
+      `Mood ${t.mood}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
 
   function viewTour() {
@@ -559,17 +653,22 @@
     const s = L.tourneySummary(TOUR, DATA);
     const today = new Date().toISOString().slice(0, 10);
     const next = TOUR.races.find((r) => r.date >= today);
-    const rows = TOUR.races
-      .map((r) => {
-        const d = DATA[r.id];
-        const t = d && d.team[0];
-        const pos = d && d.pos;
-        return `<a class="trace ${r.ph} ${next && next.id === r.id ? "next" : ""}" href="#race-${esc(r.id)}">
-        <span class="tdate"><b class="num">${esc(r.date.slice(8))}</b><small>${esc(fmtShort(r.date).split(" ")[0])}</small></span>
+    const row = (r) => {
+      const d = DATA[r.id];
+      const t = d && d.team[0];
+      const pos = d && d.pos;
+      return `<a class="trace ${L.tourneyPhase(TOUR, r).kind === "points" ? "qual" : "final"} ${next && next.id === r.id ? "next" : ""}" href="#race-${esc(r.id)}">
+        <span class="tdate">${r.date ? `<b class="num">${esc(r.date.slice(8))}</b><small>${esc(fmtShort(r.date).split(" ")[0])}</small>` : "<small>—</small>"}</span>
         <span class="tinfo"><small class="label">${esc(r.label)}</small><b>${esc(r.nm)}</b><small>${esc(raceLine(r))}</small><small class="tcond">${esc(raceCond(r))}</small></span>
         <span class="tuma">${t && t.n ? `<span class="av">${charImg(t.n, true)}</span><span class="tname"><span>${esc(t.n)}</span>${t.st ? `<small class="${stClass(t.st)}">${esc(t.st)}</small>` : '<small class="muted">No style</small>'}${optsMini(d)}</span>` : '<span class="pick">Choose Uma</span>'}</span>
         <span class="tres">${pos ? `<b class="num">${ordinal(pos)}</b><small>${esc(raceOutcome(r, pos))}</small>` : '<small class="muted">No result</small>'}</span>
       </a>`;
+    };
+    const phases = TOUR.phases
+      .map((ph) => {
+        const rs = TOUR.races.filter((r) => r.ph === ph.id);
+        if (!rs.length) return "";
+        return `${TOUR.phases.length > 1 ? `<div class="label sub">${esc(ph.name)}</div>` : ""}${rs.map(row).join("")}`;
       })
       .join("");
     const bans = TOUR.bans
@@ -578,31 +677,101 @@
         return `<span class="tban"><span class="av">${c ? charImg(c.n, true) : ""}</span>${esc(b)}</span>`;
       })
       .join("");
+    const ptsPh = TOUR.phases.find((p) => p.kind === "points");
+    const nextPh = ptsPh && TOUR.phases[TOUR.phases.indexOf(ptsPh) + 1];
+    const dates = TOUR.races
+      .map((r) => r.date)
+      .filter(Boolean)
+      .sort();
     $("#app").innerHTML = `
   <section class="cmhead tourhead">
-    <div class="ttl"><div class="label">Friends tournament</div><h1>${esc(TOUR.name)}</h1></div>
-    <div class="meta"><span class="chip">${esc(fmtDate(TOUR.races[0].date))} – ${esc(fmtDate(TOUR.races.at(-1).date))}</span><span class="chip">${esc(TOUR.note)}</span></div>
+    <div class="ttl"><div class="label">Tournament</div><h1>${esc(TOUR.name)}</h1></div>
+    <div class="meta">${dates.length ? `<span class="chip">${esc(fmtDate(dates[0]))} – ${esc(fmtDate(dates.at(-1)))}</span>` : ""}${TOUR.note ? `<span class="chip">${esc(TOUR.note)}</span>` : ""}<span class="chip">${esc(tourRules(TOUR))}</span></div>
+    <div class="nav2"><a class="btn" href="#tours">All tournaments</a><a class="btn" href="#tedit-${esc(TOUR.id)}">Edit</a><button type="button" class="btn" id="t-share">Share</button></div>
   </section>
   <section class="row2">
-    <div class="panel tsum">
-      <div class="label">Qualifiers</div>
+    ${
+      ptsPh
+        ? `<div class="panel tsum">
+      <div class="label">${esc(ptsPh.name)}</div>
       <div class="wr"><b class="num">${s.pts}</b><span>points · ${s.done} / ${s.quals} races</span></div>
-      <p class="note">Top ${TOUR.advance.qual} of each group of 10 go to the semifinal. Points per place: ${TOUR.points.map((p, i) => `${ordinal(i + 1)} ${p}`).join(" · ")}.</p>
-    </div>
-    <div class="panel">
-      <div class="label">Ban list</div>
-      <div class="tbans">${bans}</div>
-    </div>
+      <p class="note">${ptsPh.adv ? `Top ${ptsPh.adv} of each group go to ${esc(nextPh ? nextPh.name : "the next phase")}. ` : ""}Points per place: ${ptsPh.points.map((p, i) => `${ordinal(i + 1)} ${p}`).join(" · ")}.</p>
+    </div>`
+        : ""
+    }
+    ${bans ? `<div class="panel"><div class="label">Ban list</div><div class="tbans">${bans}</div></div>` : ""}
   </section>
   <section class="panel">
     <div class="label">Races</div>
-    <div class="traces">${rows}</div>
+    <div class="traces">${phases || '<p class="empty">No races yet.</p>'}</div>
   </section>
+  ${standingsHtml()}
   ${plannerHtml()}
   <section class="panel">
     <div class="label">Characters used (${s.used.length})</div>
     <p class="tused">${s.used.length ? s.used.map(esc).join(" · ") : "None yet."}</p>
   </section>`;
+    $("#t-share").addEventListener("click", () => shareTour(TOUR));
+  }
+
+  /** Classificação de todos (pelos replays importados nas corridas), fase por fase. */
+  function standingsHtml() {
+    const out = TOUR.phases
+      .map((ph) => {
+        const st = L.tourneyStandings(TOUR, ph.id);
+        if (st.kind === "points") {
+          if (!st.groups.length) return "";
+          const head = st.races
+            .map((r) => `<th title="${esc(r.nm)}">${esc(shortLabel(r))}</th>`)
+            .join("");
+          const tables = st.groups
+            .map(
+              (
+                g,
+                gi,
+              ) => `<div class="tgroup">${st.groups.length > 1 ? `<div class="label sub">Group ${String.fromCharCode(65 + gi)}</div>` : ""}
+            <div class="tplanwrap"><table class="tstand"><thead><tr><th>#</th><th></th>${head}<th>Pts</th></tr></thead><tbody>${g
+              .map(
+                (row, i) =>
+                  `<tr class="${row.adv ? "adv" : ""}"><td class="num">${i + 1}</td><th>${esc(row.who)}</th>${st.races.map((r) => `<td class="num">${row.res[r.id] || ""}</td>`).join("")}<td class="num"><b>${row.pts}</b></td></tr>`,
+              )
+              .join("")}</tbody></table></div></div>`,
+            )
+            .join("");
+          return `<div class="label sub">${esc(ph.name)}</div>${tables}`;
+        }
+        const rs = st.races.filter((x) => x.rooms.length);
+        if (!rs.length) return "";
+        return `<div class="label sub">${esc(ph.name)}</div>${rs
+          .map(
+            (x) =>
+              `<div class="tgroup"><b>${esc(x.race.label || x.race.nm)}</b>${x.rooms
+                .map(
+                  (room) =>
+                    `<ol class="troom">${room.map((h) => `<li class="${h.adv ? "adv" : ""}" value="${h.p}"><span>${esc(h.who)}</span><small class="muted">${esc(h.n)}</small></li>`).join("")}</ol>`,
+                )
+                .join("")}</div>`,
+          )
+          .join("")}`;
+      })
+      .join("");
+    return out
+      ? `<section class="panel"><div class="label">Standings</div>${out}</section>`
+      : "";
+  }
+  const shortLabel = (r) =>
+    (r.label || r.nm || "")
+      .replace(/^Qualifier\s*/i, "Q")
+      .replace(/^Semifinal$/i, "SF")
+      .replace(/^(Grand )?Final$/i, "F")
+      .slice(0, 6);
+
+  /** A Uma escolhida na corrida a impede de correr na corrida b? */
+  function tourClash(a, b) {
+    if (TOUR.repeat === "free") return false;
+    const same = a.ph === b.ph;
+    if (TOUR.repeat === "phase" && !same) return false;
+    return !(same && L.tourneyPhase(TOUR, a).share);
   }
 
   /* ---------- Campeonato: opções por corrida ---------- */
@@ -635,7 +804,7 @@
       if (!d) return;
       d.team.forEach((o, k) => {
         if (!o.n) return;
-        const b = L.baseName(o.n);
+        const b = tourKey(o.n);
         if (!rows.has(b)) rows.set(b, { n: o.n, cells: [] });
         const row = rows.get(b);
         row.cells[ri] = k === 0 ? "pick" : row.cells[ri] || "opt";
@@ -648,19 +817,14 @@
         a[0].localeCompare(b[0]),
     );
     const head = TOUR.races
-      .map(
-        (r) =>
-          `<th title="${esc(r.nm)}">${esc(r.label.replace("Qualifier ", "Q").replace("Semifinal", "SF").replace("Grand Final", "F"))}</th>`,
-      )
+      .map((r) => `<th title="${esc(r.nm)}">${esc(shortLabel(r))}</th>`)
       .join("");
     const body = list
       .map(([b, row]) => {
         const picks = TOUR.races.filter((r, i) => row.cells[i] === "pick");
-        // conflito: cogitada numa corrida, mas já escolhida em outra (semifinal e final podem repetir)
+        // conflito: cogitada numa corrida, mas já escolhida em outra que não deixa repetir
         const clashAt = (r) =>
-          picks.some(
-            (p) => p.id !== r.id && !(p.ph === "final" && r.ph === "final"),
-          );
+          picks.some((p) => p.id !== r.id && tourClash(p, r));
         const clash = TOUR.races.some(
           (r, i) => row.cells[i] === "opt" && clashAt(r),
         );
@@ -676,7 +840,7 @@
     return `<section class="panel">
     <div class="label">Planner</div>
     <div class="tplanwrap"><table class="tplan"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    <p class="note">● chosen · ○ option. A character chosen in one race can't run in another, so an option there is a conflict (the semifinal and the final can share).</p>
+    <p class="note">● chosen · ○ option. An option where the character can't run again is a conflict.</p>
   </section>`;
   }
 
@@ -694,14 +858,14 @@
       r.se,
       r.we,
       r.gr,
-      "Mood: Great",
+      `Mood: ${TOUR.mood}`,
     ]
       .map(condChip)
       .join("");
     return `<section class="cmhead">
-    <div class="ttl"><div class="label">${esc(TOUR.name)} · ${esc(r.label)} · ${esc(fmtDate(r.date))}, 20:00</div><h1>${esc(r.nm)}${sub}</h1>${r.sub ? `<div class="label">${esc(r.sub)}</div>` : ""}</div>
+    <div class="ttl"><div class="label">${esc(TOUR.name)} · ${esc(r.label)}${r.date ? ` · ${esc(fmtDate(r.date))}` : ""}${TOUR.time ? `, ${esc(TOUR.time)}` : ""}</div><h1>${esc(r.nm)}${sub}</h1>${r.sub ? `<div class="label">${esc(r.sub)}</div>` : ""}</div>
     <div class="meta">${meta}</div>
-    <div class="nav2">${prev ? `<a class="btn" href="#race-${esc(prev.id)}">← ${esc(prev.label)}</a>` : ""}<a class="btn" href="#${esc(TOUR.id)}">All races</a>${nextR ? `<a class="btn" href="#race-${esc(nextR.id)}">${esc(nextR.label)} →</a>` : ""}</div>
+    <div class="nav2">${prev ? `<a class="btn" href="#race-${esc(prev.id)}">← ${esc(prev.label)}</a>` : ""}<a class="btn" href="#tour-${esc(TOUR.id)}">All races</a>${nextR ? `<a class="btn" href="#race-${esc(nextR.id)}">${esc(nextR.label)} →</a>` : ""}</div>
   </section>`;
   }
 
@@ -770,7 +934,7 @@
             `<span class="m ${j === borrowedAt ? "borrow" : ""} ${x ? "" : "off"}">${x ? img(x) : ""}</span>`,
         )
         .join("");
-    const clash = clashes.get(L.baseName(t.n));
+    const clash = clashes.get(tourKey(t.n));
     const rb = deckRb(t);
     return `<a class="panel umacard tcard ${k === 0 ? "chosen" : ""}" href="${href}" title="Open ${esc(t.n)}">
     <span class="art">${charImg(t.n, true)}</span>
@@ -803,7 +967,7 @@
     pickerPvpId = null;
     pickerPvp = r;
     runnerBlocked = L.tourneyBlocked(TOUR, DATA, id);
-    const clash = t.n && chosenElsewhere(id).get(L.baseName(t.n));
+    const clash = t.n && chosenElsewhere(id).get(tourKey(t.n));
     const tabs = d.team
       .map((u, j) => ({ u, j }))
       .filter(({ u, j }) => j === 0 || u.n || j === k)
@@ -864,7 +1028,7 @@
     compactOpts(d);
     const opts = raceOpts(d);
     const clashes = chosenElsewhere(id);
-    const places = Array.from({ length: 10 }, (_, n) => n + 1);
+    const places = Array.from({ length: TOUR.size }, (_, n) => n + 1);
     const blockedList = [...runnerBlocked].filter(
       ([, why]) => why !== "Banned",
     );
@@ -881,13 +1045,15 @@
   <section class="row2">
     <div class="panel"><div class="label">Result</div>
       <div class="places tplaces" role="group" aria-label="Place in this race">${places.map((n) => `<button type="button" class="${n <= 3 ? `p-${ordinal(n)}` : "p-n"}" data-pos="${n}" aria-pressed="${d.pos === n}">${ordinal(n)}</button>`).join("")}<button type="button" class="p-none" data-pos="" aria-pressed="${!d.pos}">No result</button></div>
-      <p class="note" id="tout">${d.pos ? esc(raceOutcome(r, d.pos)) : r.ph === "qual" ? "Points: " + TOUR.points.map((p, j) => `${ordinal(j + 1)} ${p}`).join(" · ") : r.id.endsWith("-SF") ? `Top ${TOUR.advance.semi} go to the Grand Final.` : "1st place is the champion."}</p>
+      <p class="note" id="tout">${esc(d.pos ? raceOutcome(r, d.pos) : raceRule(r))}</p>
     </div>
     <div class="panel"><div class="label">Not available in this race</div>
-      <p class="note">Banned: ${TOUR.bans.map(esc).join(", ")}.</p>
+      ${TOUR.bans.length ? `<p class="note">Banned: ${TOUR.bans.map(esc).join(", ")}.</p>` : ""}
       ${blockedList.length ? `<p class="note">${blockedList.map(([n, why]) => `${esc(n)} <small>(${esc(why)})</small>`).join(" · ")}</p>` : ""}
     </div>
-  </section>`;
+  </section>
+  ${roomsHtml(id)}`;
+    bindRooms(id);
     const one = document.querySelector(".tourrun .runner");
     if (one) bindRunner(one, t, 0, () => viewRace(id), 0);
 
@@ -904,6 +1070,65 @@
         const v = parseInt(b.dataset.pos, 10);
         d.pos = v || null;
         save();
+        viewRace(id);
+      }),
+    );
+  }
+
+  /* ---------- Resultados de todos numa corrida (replays do HorseACT) ---------- */
+  function roomsHtml(id) {
+    const rooms = TOUR.results[id] || [];
+    const nick = (tn) => TOUR.nicks[tn] || tn;
+    const list = rooms
+      .map(
+        (
+          room,
+          i,
+        ) => `<div class="tgroup"><div class="trhead"><b>Room ${i + 1}</b><button type="button" class="btn" data-rm-room="${i}" aria-label="Remove room ${i + 1}">×</button></div>
+        <ol class="troom">${room.h.map((h) => `<li value="${h.p}"><span>${esc(nick(h.tn))}</span>${nick(h.tn) !== h.tn ? ` <small class="muted">${esc(h.tn)}</small>` : ""} <small class="muted">${esc(h.n)}</small></li>`).join("")}</ol></div>`,
+      )
+      .join("");
+    return `<section class="panel"><div class="label">Everyone's results</div>
+    <div class="toptbar"><label class="btn">Import replays<input type="file" id="t-rooms" accept=".json,application/json" multiple hidden></label></div>
+    ${list ? `<div class="trooms">${list}</div>` : ""}
+  </section>`;
+  }
+  function bindRooms(id) {
+    $("#t-rooms").addEventListener("change", async (e) => {
+      const files = [...e.target.files];
+      e.target.value = "";
+      const t = structuredClone(TOUR);
+      const rooms = t.results[id] || (t.results[id] = []);
+      let added = 0;
+      for (const f of files) {
+        try {
+          const j = JSON.parse(await f.text());
+          if (!j || !Array.isArray(j.raceHorse)) throw new Error();
+          const room = L.tourneyRoom(j);
+          if (!room.h.length) continue;
+          // o mesmo replay (mesma semente) não entra duas vezes
+          const at = rooms.findIndex((x) => x.k && x.k === room.k);
+          if (at >= 0) rooms[at] = room;
+          else {
+            rooms.push(room);
+            added++;
+          }
+        } catch {
+          status(`${f.name} is not a race replay.`, true);
+        }
+      }
+      t.rev = Date.now();
+      TOUR = putTour(t);
+      status(`Rooms added: ${added}`);
+      viewRace(id);
+    });
+    document.querySelectorAll("[data-rm-room]").forEach((b) =>
+      b.addEventListener("click", () => {
+        if (!confirm("Remove this room from the results?")) return;
+        const t = structuredClone(TOUR);
+        t.results[id].splice(+b.dataset.rmRoom, 1);
+        t.rev = Date.now();
+        TOUR = putTour(t);
         viewRace(id);
       }),
     );
@@ -1021,6 +1246,391 @@
     const el = $("#tcmp");
     if (el) el.outerHTML = tourCmpHtml(tourCmp.id);
   });
+
+  /* ---------- Campeonatos: lista, editor e compartilhar por link ---------- */
+  const MOODS = ["Great", "Good", "Normal", "Bad", "Awful"];
+  const newTourId = () =>
+    "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  function viewTours() {
+    setNav("tour");
+    const today = new Date().toISOString().slice(0, 10);
+    const cards = allTours()
+      .map((t) => {
+        const dates = t.races
+          .map((r) => r.date)
+          .filter(Boolean)
+          .sort();
+        const live = dates.length && dates.at(-1) >= today;
+        return `<a class="panel tourcard" href="#tour-${esc(t.id)}">
+        <span class="label">${live ? "Ongoing" : dates.length ? "Finished" : "Draft"}</span>
+        <b>${esc(t.name)}</b>
+        <small class="muted">${dates.length ? `${esc(fmtDate(dates[0]))} – ${esc(fmtDate(dates.at(-1)))} · ` : ""}${t.races.length} races · ${t.phases.map((p) => esc(p.name)).join(" → ")}</small>
+      </a>`;
+      })
+      .join("");
+    $("#app").innerHTML = `
+  <section class="lhead"><h1>Tournaments</h1>
+    <div class="acts"><button type="button" class="btn" id="t-import">Import</button><a class="btn primary" href="#tedit-new">New tournament</a></div></section>
+  <section class="tourcards">${cards || '<p class="empty">No tournaments yet.</p>'}</section>`;
+    $("#t-import").addEventListener("click", () => {
+      const code = window.prompt("Paste the tournament link or code:");
+      if (code) importTourCode(code);
+    });
+  }
+
+  /* ---------- editor ---------- */
+  let tourDraft = null; // cópia em edição (só vai para a lista ao salvar)
+  let tourDraftFor = null; // "new" ou o id do campeonato em edição
+
+  function blankTour() {
+    const t = L.normalizeTourney({
+      id: newTourId(),
+      name: "",
+      size: 9,
+      phases: [
+        {
+          id: "p1",
+          name: "Qualifiers",
+          kind: "points",
+          points: [15, 12, 10, 8, 6, 5, 4, 3, 2],
+          adv: 3,
+        },
+        { id: "p2", name: "Final", kind: "races" },
+      ],
+    });
+    t.name = "";
+    return t;
+  }
+  function blankRace(t) {
+    const c =
+      COURSES.find((x) => x[0] === "Tokyo" && x[1] === 2400) || COURSES[0];
+    const last = t.races.at(-1);
+    return {
+      id: `${t.id}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 4)}`,
+      ph: last ? last.ph : t.phases[0].id,
+      label: `Race ${t.races.length + 1}`,
+      nm: "",
+      date: last ? last.date : "",
+      ...courseFields(c),
+      se: last ? last.se : "Spring",
+      we: last ? last.we : "Sunny",
+      gr: last ? last.gr : "Firm",
+    };
+  }
+  /** Pista do jogo → campos da corrida. */
+  const courseFields = (c) => ({
+    cid: c[8],
+    tr: c[0],
+    m: c[1],
+    su: c[2] === 2 ? "Dirt" : "Turf",
+    dir: TURN[c[4]] || "",
+  });
+
+  function viewTourEdit(id) {
+    setNav("tour");
+    if (!tourDraft || tourDraftFor !== id) {
+      const t = id === "new" ? blankTour() : tourById(id);
+      if (!t) return location.replace("#tours");
+      tourDraft = structuredClone(t);
+      tourDraftFor = id;
+      delete tourDraft.builtin;
+    }
+    const t = tourDraft;
+    const opt = (v, label, sel) =>
+      `<option value="${esc(String(v))}" ${sel ? "selected" : ""}>${esc(label)}</option>`;
+    const tracks = [...new Set(COURSES.map((c) => c[0]))].sort();
+    const courseOpts = (r) => {
+      const seen = {};
+      return COURSES.filter((c) => c[0] === r.tr)
+        .sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[3] - b[3])
+        .map((c) => {
+          const l = `${c[1]}m · ${c[2] === 2 ? "Dirt" : "Turf"}${LAYOUT[c[3]] ? ` (${LAYOUT[c[3]]})` : ""}`;
+          seen[l] = (seen[l] || 0) + 1;
+          return opt(
+            c[8],
+            seen[l] > 1 ? `${l} #${seen[l]}` : l,
+            c[8] === (courseData(r) || [])[8],
+          );
+        })
+        .join("");
+    };
+    const phaseRow = (p, i) => `<div class="tedrow" data-ph="${i}">
+      <label>Name <input data-f="name" value="${esc(p.name)}" maxlength="40"></label>
+      <label>Type <select data-f="kind">${opt("points", "Points per place", p.kind === "points")}${opt("races", "Place in each race", p.kind === "races")}</select></label>
+      ${p.kind === "points" ? `<label class="wide">Points (1st, 2nd, …) <input data-f="points" value="${esc(p.points.join(", "))}" inputmode="numeric"></label><label>Advance per group <input data-f="adv" type="number" min="0" max="99" value="${p.adv || ""}"></label>` : ""}
+      <label class="chk"><input type="checkbox" data-f="share" ${p.share ? "checked" : ""}> Same Uma can run again in this phase</label>
+      <button type="button" class="btn danger" data-del-ph="${i}" ${t.phases.length < 2 ? "disabled" : ""} aria-label="Remove phase">×</button>
+    </div>`;
+    const raceRow = (r, i) => {
+      const ph = L.tourneyPhase(t, r);
+      return `<div class="tedrow" data-race="${i}">
+      <label>Phase <select data-f="ph">${t.phases.map((p) => opt(p.id, p.name, p.id === r.ph)).join("")}</select></label>
+      <label>Label <input data-f="label" value="${esc(r.label)}" maxlength="30"></label>
+      <label>Race name <input data-f="nm" value="${esc(r.nm)}" maxlength="60"></label>
+      <label>Date <input data-f="date" type="date" value="${esc(r.date)}"></label>
+      <label>Track <select data-f="tr">${tracks.map((x) => opt(x, x, x === r.tr)).join("")}</select></label>
+      <label>Course <select data-f="cid">${courseOpts(r)}</select></label>
+      <label>Season <select data-f="se">${SEASONS.map((x) => opt(x, x, x === r.se)).join("")}</select></label>
+      <label>Weather <select data-f="we">${WEATHERS.map((x) => opt(x, x, x === r.we)).join("")}</select></label>
+      <label>Ground <select data-f="gr">${GROUNDS.map((x) => opt(x, x, x === r.gr)).join("")}</select></label>
+      ${ph.kind === "races" ? `<label>Advance <input data-f="adv" type="number" min="0" max="99" value="${r.adv || ""}" placeholder="Champion"></label>` : ""}
+      <button type="button" class="btn danger" data-del-race="${i}" aria-label="Remove race">×</button>
+    </div>`;
+    };
+    const charNames = [
+      ...new Set(CAT.chars.map((c) => L.baseName(c.n))),
+    ].sort();
+    $("#app").innerHTML = `<div id="tedroot">
+  <section class="lhead"><h1>${id === "new" ? "New tournament" : "Edit tournament"}</h1>
+    <div class="acts"><a class="btn" href="${id === "new" ? "#tours" : `#tour-${esc(t.id)}`}">Cancel</a><button type="button" class="btn primary" id="ted-save">Save</button></div></section>
+  <section class="panel tedit">
+    <div class="label">General</div>
+    <div class="tedrow" data-gen>
+      <label class="wide">Name <input data-f="name" value="${esc(t.name)}" maxlength="60" required></label>
+      <label class="wide">Description <input data-f="note" value="${esc(t.note)}" maxlength="200"></label>
+      <label>Time <input data-f="time" value="${esc(t.time)}" maxlength="20" placeholder="20:00 BRT"></label>
+      <label>Mood <select data-f="mood">${MOODS.map((m) => opt(m, m, m === t.mood)).join("")}</select></label>
+      <label>Umas per room <input data-f="size" type="number" min="2" max="18" value="${t.size}"></label>
+      <label>Umas per player <input data-f="umas" type="number" min="1" max="3" value="${t.umas}"></label>
+      <label>Repeat <select data-f="repeat">${opt("all", "An Uma runs once in the tournament", t.repeat === "all")}${opt("phase", "An Uma runs once per phase", t.repeat === "phase")}${opt("free", "Umas can repeat", t.repeat === "free")}</select></label>
+      <label class="chk"><input type="checkbox" data-f="versions" ${t.versions ? "checked" : ""}> Other versions count as the same character</label>
+    </div>
+  </section>
+  <section class="panel tedit">
+    <div class="label">Ban list</div>
+    <div class="tbans">${t.bans.map((b, i) => `<span class="tban">${esc(b)}<button type="button" class="x" data-del-ban="${i}" aria-label="Remove ${esc(b)}">×</button></span>`).join("")}</div>
+    <div class="tedrow"><label class="wide">Add <input id="ted-ban" list="ted-chars" placeholder="Character"></label><datalist id="ted-chars">${charNames.map((n) => `<option value="${esc(n)}">`).join("")}</datalist><button type="button" class="btn" id="ted-addban">Ban</button></div>
+  </section>
+  <section class="panel tedit">
+    <div class="label">Phases</div>
+    ${t.phases.map(phaseRow).join("")}
+    <button type="button" class="btn" id="ted-addph">+ Add phase</button>
+  </section>
+  <section class="panel tedit">
+    <div class="label">Races</div>
+    ${t.races.map(raceRow).join("")}
+    <button type="button" class="btn" id="ted-addrace">+ Add race</button>
+  </section>
+  <section class="panel tedit">
+    <div class="label">Players</div>
+    <label class="wide">In-game name = name on the standings, one per line
+    <textarea id="ted-nicks" rows="4" placeholder="Kaioo = Kaio">${esc(
+      Object.entries(t.nicks)
+        .map(([a, b]) => `${a} = ${b}`)
+        .join("\n"),
+    )}</textarea></label>
+  </section>
+  ${id !== "new" ? `<div class="toptbar"><button type="button" class="btn danger" id="ted-del">${t.id === (TOUR_BUILTIN && TOUR_BUILTIN.id) ? "Undo my changes" : "Delete tournament"}</button></div>` : ""}</div>`;
+    bindTourEdit(id);
+  }
+
+  function bindTourEdit(id) {
+    const t = tourDraft;
+    const redraw = () => {
+      const y = window.scrollY;
+      viewTourEdit(id);
+      window.scrollTo(0, y);
+    };
+    const num = (v) => (v === "" ? null : parseInt(v, 10));
+    $("#tedroot").addEventListener("change", (e) => {
+      const el = e.target.closest("[data-f]");
+      if (!el) return;
+      const f = el.dataset.f;
+      const v = el.type === "checkbox" ? el.checked : el.value;
+      const gen = el.closest("[data-gen]");
+      const phRow = el.closest("[data-ph]");
+      const raceRow = el.closest("[data-race]");
+      if (gen) {
+        t[f] = f === "size" || f === "umas" ? num(v) : v;
+        return;
+      }
+      if (phRow) {
+        const p = t.phases[+phRow.dataset.ph];
+        if (f === "points")
+          p.points = String(v)
+            .split(/[^\d]+/)
+            .filter(Boolean)
+            .map(Number);
+        else if (f === "adv") p.adv = num(v);
+        else p[f] = v;
+        if (f === "kind") redraw();
+        return;
+      }
+      if (raceRow) {
+        const r = t.races[+raceRow.dataset.race];
+        if (f === "tr") {
+          const c = COURSES.filter((x) => x[0] === v).sort(
+            (a, b) => a[2] - b[2] || a[1] - b[1],
+          )[0];
+          if (c) Object.assign(r, courseFields(c));
+          redraw();
+        } else if (f === "cid") {
+          const c = COURSES.find((x) => x[8] === +v);
+          if (c) Object.assign(r, courseFields(c));
+        } else if (f === "adv") {
+          const n = num(v);
+          if (n) r.adv = n;
+          else delete r.adv;
+        } else {
+          r[f] = v;
+          if (f === "ph") redraw();
+        }
+      }
+    });
+    $("#ted-addban").addEventListener("click", () => {
+      const v = $("#ted-ban").value.trim();
+      if (v && !t.bans.includes(v)) t.bans.push(v);
+      redraw();
+    });
+    document.querySelectorAll("[data-del-ban]").forEach((b) =>
+      b.addEventListener("click", () => {
+        t.bans.splice(+b.dataset.delBan, 1);
+        redraw();
+      }),
+    );
+    $("#ted-addph").addEventListener("click", () => {
+      t.phases.push({
+        id: "p" + Date.now().toString(36),
+        name: `Phase ${t.phases.length + 1}`,
+        kind: "races",
+        points: [],
+        adv: null,
+        share: false,
+      });
+      redraw();
+    });
+    document.querySelectorAll("[data-del-ph]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const p = t.phases[+b.dataset.delPh];
+        if (
+          t.races.some((r) => r.ph === p.id) &&
+          !confirm(`Remove ${p.name}? Its races move to the first phase.`)
+        )
+          return;
+        t.phases.splice(+b.dataset.delPh, 1);
+        for (const r of t.races) if (r.ph === p.id) r.ph = t.phases[0].id;
+        redraw();
+      }),
+    );
+    $("#ted-addrace").addEventListener("click", () => {
+      t.races.push(blankRace(t));
+      redraw();
+    });
+    document.querySelectorAll("[data-del-race]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const r = t.races[+b.dataset.delRace];
+        if (
+          (DATA[r.id] || (t.results[r.id] || []).length) &&
+          !confirm(`Remove ${r.label}? Its results go with it.`)
+        )
+          return;
+        t.races.splice(+b.dataset.delRace, 1);
+        delete t.results[r.id];
+        redraw();
+      }),
+    );
+    $("#ted-save").addEventListener("click", () => {
+      if (!t.name.trim()) {
+        status("Give the tournament a name.", true);
+        return;
+      }
+      t.nicks = {};
+      for (const ln of $("#ted-nicks").value.split("\n")) {
+        const m = /^(.+?)\s*=\s*(.+)$/.exec(ln.trim());
+        if (m) t.nicks[m[1].trim()] = m[2].trim();
+      }
+      t.rev = Date.now();
+      const saved = putTour(t);
+      tourDraft = null;
+      status("Tournament saved");
+      location.hash = "tour-" + saved.id;
+    });
+    const del = $("#ted-del");
+    if (del)
+      del.addEventListener("click", () => {
+        const builtin = TOUR_BUILTIN && t.id === TOUR_BUILTIN.id;
+        if (
+          !confirm(
+            builtin
+              ? "Undo your changes to this tournament?"
+              : `Delete ${t.name}? Your picks for its races stay saved.`,
+          )
+        )
+          return;
+        tourStore = tourStore.filter((x) => x.id !== t.id);
+        saveTours();
+        tourDraft = null;
+        location.hash = builtin ? "tour-" + t.id : "tours";
+      });
+  }
+
+  /* ---------- compartilhar por link (campeonato + resultados, compactado) ---------- */
+  async function packTour(t) {
+    const json = JSON.stringify({ ...t, builtin: undefined });
+    const stream = new Blob([json])
+      .stream()
+      .pipeThrough(new window.CompressionStream("deflate-raw"));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return window
+      .btoa(bin)
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+  }
+  async function unpackTour(code) {
+    const b64 = code.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b64 + "===".slice((b64.length + 3) % 4));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const stream = new Blob([bytes])
+      .stream()
+      .pipeThrough(new DecompressionStream("deflate-raw"));
+    return L.normalizeTourney(JSON.parse(await new Response(stream).text()));
+  }
+  async function shareTour(t) {
+    try {
+      const url = `${location.origin}${location.pathname}#tj=${await packTour(t)}`;
+      if (navigator.share && matchMedia("(pointer: coarse)").matches)
+        await navigator.share({ title: t.name, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        status(
+          "Link copied. Whoever opens it gets this tournament and its standings.",
+        );
+      }
+    } catch (e) {
+      if (!e || e.name !== "AbortError")
+        status("Could not create the link.", true);
+    }
+  }
+  /** Abre um link/código de campeonato: cria ou atualiza a cópia deste navegador. */
+  async function importTourCode(text) {
+    const code = String(text)
+      .trim()
+      .replace(/^.*#tj=/, "");
+    let t;
+    try {
+      t = await unpackTour(code);
+    } catch {
+      status("This is not a tournament link.", true);
+      return;
+    }
+    const old = tourById(t.id);
+    if (
+      old &&
+      !old.builtin &&
+      old.rev > t.rev &&
+      !confirm(`Your copy of ${t.name} is newer than this link. Replace it?`)
+    ) {
+      location.replace("#tour-" + t.id);
+      return;
+    }
+    putTour(t);
+    status(old ? `${t.name} updated` : `${t.name} added`);
+    location.replace("#tour-" + t.id);
+  }
 
   /* ---------- Veterans: Umas treinadas (importadas do jogo) ---------- */
   // nomes das skills: chegam com skillnames.js logo depois da página abrir (loadSkillNames)
@@ -3237,7 +3847,7 @@
           {
             base: t.n,
             onPick: (v) => {
-              const b2 = L.baseName(vetTitle(v));
+              const b2 = tourKey(vetTitle(v));
               if (runnerBlocked && runnerBlocked.has(b2))
                 return status(`${vetTitle(v)}: ${runnerBlocked.get(b2)}`, true);
               vetPreview(v, (lineage) => change(() => linkVet(t, v, lineage)));
@@ -7022,7 +7632,7 @@
                 (c) =>
                   inPvp(c) &&
                   (!picker.srv || !pickerState.srv || outInGlobal(c)) &&
-                  !(picker.blocked && picker.blocked.has(L.baseName(c.n))) &&
+                  !(picker.blocked && picker.blocked.has(tourKey(c.n))) &&
                   (!q || c.n.toLowerCase().includes(q)),
               )
               .map((c, i) => ({
@@ -7087,7 +7697,7 @@
         const b = L.baseName(vetTitle(v));
         const off =
           (picker.off && picker.off.get(b)) ||
-          (picker.blocked && picker.blocked.get(b));
+          (picker.blocked && picker.blocked.get(tourKey(vetTitle(v))));
         const style = L.VET_STYLES[v.style];
         const own = v.fac
           .map((f) => L.splitFactor(f))
@@ -8782,7 +9392,14 @@
 
   $("#bk-down").addEventListener("click", async () => {
     if (saveTimer) flush();
-    const backup = L.makeBackup(DATA, new Date(), VETS, umabStore, replayStore);
+    const backup = L.makeBackup(
+      DATA,
+      new Date(),
+      VETS,
+      umabStore,
+      replayStore,
+      tourStore,
+    );
     if (getName()) backup.name = getName();
     const text = JSON.stringify(backup, null, 1);
     if (window.showSaveFilePicker) {
@@ -8809,6 +9426,7 @@
       const vets = L.backupVets(text);
       const umab = L.backupUmab(text);
       const replays = L.backupReplays(text);
+      const tourneys = L.backupTourneys(text);
       const name = JSON.parse(text).name;
       const n = Object.keys(data).length;
       const hasData = Object.keys(L.serialize(DATA).data).length > 0;
@@ -8839,6 +9457,11 @@
         replayStore = replays;
         saveReplays();
       }
+      // campeonatos do backup (os de antes não têm: ficam os deste navegador)
+      if (tourneys) {
+        tourStore = tourneys;
+        saveTours();
+      }
       if (typeof name === "string" && name && !getName()) {
         setName(name);
         showName();
@@ -8860,8 +9483,10 @@
     if (hash.startsWith("#rank-")) return "resumo";
     if (hash.startsWith("#vet-")) return "vets";
     const opt = /^#opt-(.+)-\d$/.exec(hash);
-    if (TOUR && opt) return "race-" + opt[1];
-    if (TOUR && hash.startsWith("#race-")) return TOUR.id;
+    if (opt && RACE_BY_ID.has(opt[1])) return "race-" + opt[1];
+    if (hash.startsWith("#race-") && RACE_TOUR.has(hash.slice(6)))
+      return "tour-" + RACE_TOUR.get(hash.slice(6));
+    if (hash.startsWith("#tour-") || hash.startsWith("#tedit-")) return "tours";
     return "cms";
   }
   $("#back").addEventListener("click", () => {

@@ -961,3 +961,132 @@ test("veterans: a apagada que ainda é usada fica guardada (gone) e continua ass
   assert.equal(r.vets[0].gone, true);
   assert.equal(L.parseVets([{ id: "v2" }])[0].gone, undefined);
 });
+
+test("campeonato: formato antigo vira fases e o novo segue as regras de repetição", () => {
+  const old = L.normalizeTourney({
+    points: [15, 12],
+    advance: { qual: 4, semi: 5 },
+    races: [
+      { id: "R-Q1", ph: "qual", label: "Q1" },
+      { id: "R-SF", ph: "final", label: "SF" },
+      { id: "R-F", ph: "final", label: "F" },
+    ],
+  });
+  assert.deepEqual(
+    old.phases.map((p) => [p.id, p.kind, p.adv, p.share]),
+    [
+      ["qual", "points", 4, false],
+      ["final", "races", null, true],
+    ],
+  );
+  assert.equal(old.races[1].adv, 5, "a semi do formato antigo: 5 avançam");
+  assert.equal(old.races[2].adv, undefined);
+  const rec = (n) => L.normalizeRecord({ team: [{ n }] });
+  const T = L.normalizeTourney({
+    repeat: "phase",
+    versions: false,
+    bans: ["Oguri Cap"],
+    phases: [
+      { id: "a", kind: "points", points: [3, 2, 1] },
+      { id: "b", kind: "races" },
+    ],
+    races: [
+      { id: "A1", ph: "a", label: "A1" },
+      { id: "A2", ph: "a", label: "A2" },
+      { id: "B1", ph: "b", label: "B1" },
+    ],
+  });
+  const data = { A1: rec("Gold Ship (Summer)") };
+  const bA2 = L.tourneyBlocked(T, data, "A2");
+  assert.equal(bA2.get("Gold Ship (Summer)"), "Used in A1");
+  assert.ok(
+    !bA2.has("Gold Ship"),
+    "versões diferentes não contam como a mesma",
+  );
+  assert.ok(bA2.has("Oguri Cap") && !bA2.has("Oguri Cap (Christmas)"));
+  assert.ok(
+    !L.tourneyBlocked(T, data, "B1").has("Gold Ship (Summer)"),
+    "por fase: na fase seguinte pode repetir",
+  );
+});
+
+test("campeonato: classificação de todos pelos replays (grupos, pontos e quem avança)", () => {
+  const room = (...tns) => ({
+    h: tns.map((tn, i) => ({ tn, p: i + 1, n: "X" })),
+  });
+  const T = L.normalizeTourney({
+    nicks: { Kaioo: "Kaio" },
+    phases: [
+      { id: "q", kind: "points", points: [3, 2, 1], adv: 1 },
+      { id: "f", kind: "races" },
+    ],
+    races: [
+      { id: "Q1", ph: "q" },
+      { id: "Q2", ph: "q" },
+      { id: "F", ph: "f", adv: 2 },
+    ],
+    results: {
+      Q1: [room("Kaioo", "Ana", "Bia"), room("Caio", "Duda")],
+      Q2: [room("Ana", "Kaioo", "Bia"), room("Duda", "Caio")],
+      F: [room("Ana", "Duda", "Kaio")],
+    },
+  });
+  const st = L.tourneyStandings(T, "q");
+  assert.equal(st.groups.length, 2, "quem correu junto forma um grupo");
+  const [g1, g2] = st.groups;
+  assert.deepEqual(
+    g1.map((r) => [r.who, r.pts, r.adv]),
+    [
+      ["Ana", 5, true],
+      ["Kaio", 5, false],
+      ["Bia", 2, false],
+    ],
+    "empate em pontos: desempate pela média de colocação (iguais: ordem do nome)",
+  );
+  assert.deepEqual(
+    g1[1].res,
+    { Q1: 1, Q2: 2 },
+    "o apelido junta o nick do jogo",
+  );
+  assert.deepEqual(
+    g2.map((r) => [r.who, r.pts]),
+    [
+      ["Caio", 5],
+      ["Duda", 5],
+    ],
+  );
+  const fin = L.tourneyStandings(T, "f");
+  assert.deepEqual(
+    fin.races[0].rooms[0].map((h) => [h.who, h.adv]),
+    [
+      ["Ana", true],
+      ["Duda", true],
+      ["Kaio", false],
+    ],
+  );
+  assert.equal(L.tourneyPoints(T, T.races[0], 2), 2);
+  assert.equal(
+    L.tourneyPoints(T, T.races[2], 1),
+    0,
+    "fase de corridas não dá pontos",
+  );
+});
+
+test("campeonato: sala de um replay (NPC fora, colocação do jogo)", () => {
+  const room = L.tourneyRoom({
+    randomSeed: 42,
+    raceHorse: [
+      { trainerName: "B", finishOrder: 1, charaName: "Gold Ship" },
+      { trainerName: "", finishOrder: 0, charaName: "NPC" },
+      { trainerName: "A", finishOrder: 2, charaName: "Vodka", mobId: 0 },
+    ],
+  });
+  assert.equal(room.k, "42");
+  assert.deepEqual(
+    room.h.map((h) => [h.tn, h.p]),
+    [
+      ["B", 2],
+      ["A", 3],
+    ],
+  );
+});

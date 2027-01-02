@@ -651,43 +651,297 @@
           .trim()
       : "";
 
+  const TOURNEY_KINDS = ["points", "races"];
+  const TOURNEY_REPEAT = ["all", "phase", "free"];
+  const RACE_FIELDS = "label nm sub date tr su dir se we gr".split(" ");
+
   /**
-   * Personagens que não podem correr numa corrida do campeonato: as banidas e as
-   * já usadas em outra corrida. Semifinal e Grande Final são uma fase só: entre
-   * elas pode repetir, mas não com as classificatórias.
+   * Campeonato no formato atual (aceita o antigo do Road To Digital, com points/advance e
+   * fases "qual"/"final"). Fases: "points" soma pontos por colocação e os `adv` melhores de
+   * cada grupo avançam; "races" vale a colocação em cada corrida (`adv` da corrida: quantos
+   * avançam; sem adv, 1º = campeão). `share`: as corridas da fase podem repetir Uma entre si.
+   * repeat: "all" (a Uma corre uma vez no campeonato), "phase" (uma vez por fase) ou "free".
+   * versions: versões da mesma personagem contam como a mesma (bans e repetição).
+   */
+  function normalizeTourney(raw) {
+    const t = raw && typeof raw === "object" ? raw : {};
+    const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+    const int = (v, lo, hi) =>
+      Number.isInteger(v) && v >= lo && v <= hi ? v : null;
+    const legacy = !Array.isArray(t.phases) && Array.isArray(t.points);
+    let phases = legacy
+      ? [
+          {
+            id: "qual",
+            name: "Qualifiers",
+            kind: "points",
+            points: t.points,
+            adv: t.advance && t.advance.qual,
+          },
+          { id: "final", name: "Finals", kind: "races", share: true },
+        ]
+      : Array.isArray(t.phases)
+        ? t.phases
+        : [];
+    phases = phases
+      .filter((p) => p && typeof p.id === "string" && p.id)
+      .slice(0, 12)
+      .map((p) => ({
+        id: p.id.slice(0, 24),
+        name: str(p.name, 40) || "Phase",
+        kind: TOURNEY_KINDS.includes(p.kind) ? p.kind : "races",
+        points: (Array.isArray(p.points) ? p.points : [])
+          .slice(0, 18)
+          .map((x) => (Number.isFinite(x) && x >= 0 ? Math.round(x) : 0)),
+        adv: int(p.adv, 1, 99),
+        share: !!p.share,
+      }));
+    if (!phases.length)
+      phases = [
+        {
+          id: "p1",
+          name: "Races",
+          kind: "races",
+          points: [],
+          adv: null,
+          share: false,
+        },
+      ];
+    const ids = new Set(phases.map((p) => p.id));
+    const races = (Array.isArray(t.races) ? t.races : [])
+      .filter((r) => r && typeof r.id === "string" && r.id)
+      .slice(0, 60)
+      .map((r) => {
+        const o = { id: r.id.slice(0, 40) };
+        for (const f of RACE_FIELDS) o[f] = str(r[f], 60);
+        o.m = int(r.m, 800, 4000);
+        const cid = int(r.cid, 1, 999999);
+        if (cid) o.cid = cid;
+        o.ph = ids.has(r.ph) ? r.ph : phases[0].id;
+        const adv = int(r.adv, 1, 99);
+        if (adv) o.adv = adv;
+        else if (legacy && /-SF$/.test(o.id) && t.advance && t.advance.semi)
+          o.adv = t.advance.semi;
+        return o;
+      });
+    const nicks = {};
+    if (t.nicks && typeof t.nicks === "object")
+      for (const [k, v] of Object.entries(t.nicks).slice(0, 300))
+        if (typeof v === "string" && v) nicks[k.slice(0, 24)] = v.slice(0, 24);
+    const results = {};
+    if (t.results && typeof t.results === "object")
+      for (const r of races) {
+        const rooms = t.results[r.id];
+        if (!Array.isArray(rooms)) continue;
+        results[r.id] = rooms
+          .filter((room) => room && Array.isArray(room.h))
+          .slice(0, 40)
+          .map((room) => ({
+            k: str(room.k, 40),
+            h: room.h
+              .filter((x) => x && Number.isInteger(x.p))
+              .slice(0, 18)
+              .map((x) => ({
+                tn: str(x.tn, 24),
+                p: x.p,
+                n: str(x.n, 60),
+              })),
+          }));
+      }
+    return {
+      id: (typeof t.id === "string" && t.id.slice(0, 24)) || "t",
+      name: str(t.name, 60) || "Tournament",
+      note: str(t.note, 200),
+      time: str(t.time, 20),
+      mood: str(t.mood, 10) || "Great",
+      size: int(t.size, 2, 18) || 9,
+      umas: int(t.umas, 1, 3) || 1,
+      repeat: TOURNEY_REPEAT.includes(t.repeat) ? t.repeat : "all",
+      versions: t.versions !== false,
+      bans: (Array.isArray(t.bans) ? t.bans : [])
+        .filter((b) => typeof b === "string" && b)
+        .slice(0, 60),
+      phases,
+      races,
+      nicks,
+      results,
+      rev: Number.isFinite(t.rev) ? t.rev : 0,
+      ...(t.builtin ? { builtin: true } : {}),
+    };
+  }
+
+  const tourneyPhase = (t, race) =>
+    (race && t.phases.find((p) => p.id === race.ph)) || t.phases[0];
+  /** Nome que conta para ban e repetição (sem a roupa, se versões contam como a mesma). */
+  const tourneyKey = (t, n) => (t.versions === false ? String(n) : baseName(n));
+
+  /**
+   * Personagens que não podem correr numa corrida do campeonato: as banidas e as já
+   * escolhidas em corridas que não deixam repetir (pela regra `repeat` e pelo `share` da fase).
    */
   function tourneyBlocked(t, data, raceId) {
+    t = t.phases ? t : normalizeTourney(t);
     const race = t.races.find((r) => r.id === raceId);
-    const out = new Map(t.bans.map((b) => [baseName(b), "Banned"]));
+    const ph = tourneyPhase(t, race);
+    const out = new Map(t.bans.map((b) => [tourneyKey(t, b), "Banned"]));
+    if (t.repeat === "free") return out;
     for (const r of t.races) {
       if (r.id === raceId) continue;
-      if (race && race.ph === "final" && r.ph === "final") continue;
+      const same = race && r.ph === race.ph;
+      if (t.repeat === "phase" && !same) continue;
+      if (same && ph.share) continue;
       const n = data[r.id] && data[r.id].team[0] && data[r.id].team[0].n;
-      if (n && !out.has(baseName(n)))
-        out.set(baseName(n), "Used in " + r.label);
+      if (n && !out.has(tourneyKey(t, n)))
+        out.set(tourneyKey(t, n), "Used in " + (r.label || r.nm || r.id));
     }
     return out;
   }
 
-  /** Pontos de uma colocação nas classificatórias (fora da tabela = 0). */
-  const tourneyPoints = (t, pos) => (pos && t.points[pos - 1]) || 0;
+  /** Pontos de uma colocação numa corrida (só fases de pontos; fora da tabela = 0). */
+  function tourneyPoints(t, race, pos) {
+    t = t.phases ? t : normalizeTourney(t);
+    // formato antigo: tourneyPoints(t, pos)
+    if (typeof race === "number") {
+      pos = race;
+      race = t.races.find((r) => tourneyPhase(t, r).kind === "points");
+    }
+    const ph = tourneyPhase(t, race);
+    return (ph.kind === "points" && pos && ph.points[pos - 1]) || 0;
+  }
 
-  /** Resumo do campeonato: pontos das classificatórias, corridas feitas e Umas usadas. */
+  /** Resumo do campeonato: seus pontos nas fases de pontos, corridas feitas e Umas usadas. */
   function tourneySummary(t, data) {
+    t = t.phases ? t : normalizeTourney(t);
     let pts = 0,
-      done = 0;
+      done = 0,
+      max = 0;
     const used = [];
     for (const r of t.races) {
       const d = data[r.id];
       const n = d && d.team[0] && d.team[0].n;
-      if (n && !used.includes(baseName(n))) used.push(baseName(n));
-      if (r.ph === "qual" && d && d.pos) {
-        pts += tourneyPoints(t, d.pos);
+      if (n && !used.includes(tourneyKey(t, n))) used.push(tourneyKey(t, n));
+      const ph = tourneyPhase(t, r);
+      if (ph.kind !== "points") continue;
+      max += ph.points[0] || 0;
+      if (d && d.pos) {
+        pts += tourneyPoints(t, r, d.pos);
         done++;
       }
     }
-    const quals = t.races.filter((r) => r.ph === "qual").length;
-    return { pts, done, quals, used, max: quals * t.points[0] };
+    const quals = t.races.filter(
+      (r) => tourneyPhase(t, r).kind === "points",
+    ).length;
+    return { pts, done, quals, used, max };
+  }
+
+  /**
+   * Sala de um replay do HorseACT para a classificação: colocação de cada Uma com treinador
+   * (NPCs e Umas sem treinador ficam de fora, mas contam na colocação). k = chave do replay.
+   */
+  function tourneyRoom(j) {
+    const h = (j.raceHorse || [])
+      .filter((rh) => rh && rh.trainerName && !(rh.mobId > 0))
+      .map((rh) => ({
+        tn: String(rh.trainerName).slice(0, 24),
+        p: (rh.finishOrder || 0) + 1,
+        n: String(rh.charaName || "").slice(0, 60),
+        c: rh.trainedCharaData && rh.trainedCharaData.cardId,
+      }))
+      .sort((a, b) => a.p - b.p);
+    return { k: String(j.randomSeed || "").slice(0, 40), h };
+  }
+
+  /**
+   * Classificação de todos numa fase, a partir das salas dos replays. Cada treinador conta
+   * a melhor Uma dele na sala. Fase de pontos: grupos = treinadores que correram juntos;
+   * soma de pontos, desempate pela melhor média de colocação; os `adv` primeiros de cada
+   * grupo avançam. Fase de corridas: colocação em cada sala, quem avança (adv da corrida).
+   */
+  function tourneyStandings(t, phaseId) {
+    t = t.phases ? t : normalizeTourney(t);
+    const ph = t.phases.find((p) => p.id === phaseId) || t.phases[0];
+    const races = t.races.filter((r) => r.ph === ph.id);
+    const nick = (tn) => t.nicks[tn] || tn;
+    const rooms = [];
+    for (const r of races)
+      for (const room of t.results[r.id] || []) {
+        const best = new Map();
+        for (const x of room.h) {
+          const who = nick(x.tn);
+          if (!best.has(who) || x.p < best.get(who).p) best.set(who, x);
+        }
+        rooms.push({ race: r, best });
+      }
+    if (ph.kind !== "points")
+      return {
+        kind: "races",
+        races: races.map((r) => ({
+          race: r,
+          rooms: rooms
+            .filter((x) => x.race === r)
+            .map((x) =>
+              [...x.best.entries()]
+                .map(([who, h]) => ({
+                  who,
+                  p: h.p,
+                  n: h.n,
+                  adv: r.adv ? h.p <= r.adv : h.p === 1,
+                }))
+                .sort((a, b) => a.p - b.p),
+            ),
+        })),
+      };
+    // grupos: quem correu junto (união das salas)
+    const parent = new Map();
+    const find = (a) => {
+      while (parent.get(a) !== a) a = parent.get(a);
+      return a;
+    };
+    for (const x of rooms) {
+      const who = [...x.best.keys()];
+      for (const w of who) if (!parent.has(w)) parent.set(w, w);
+      for (const w of who.slice(1)) parent.set(find(w), find(who[0]));
+    }
+    const rows = new Map();
+    for (const x of rooms)
+      for (const [who, h] of x.best) {
+        if (!rows.has(who))
+          rows.set(who, { who, pts: 0, races: 0, sum: 0, res: {} });
+        const row = rows.get(who);
+        // a mesma corrida conta uma vez (a melhor colocação, se aparecer em duas salas)
+        const prev = row.res[x.race.id];
+        if (prev && prev <= h.p) continue;
+        if (prev) {
+          row.pts -= ph.points[prev - 1] || 0;
+          row.races--;
+          row.sum -= prev;
+        }
+        row.pts += (h.p && ph.points[h.p - 1]) || 0;
+        row.races++;
+        row.sum += h.p;
+        row.res[x.race.id] = h.p;
+      }
+    const groups = new Map();
+    for (const row of rows.values()) {
+      const g = find(row.who);
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(row);
+    }
+    const list = [...groups.values()].map((g) => {
+      g.sort(
+        (a, b) =>
+          b.pts - a.pts ||
+          a.sum / a.races - b.sum / b.races ||
+          a.who.localeCompare(b.who),
+      );
+      g.forEach((row, i) => (row.adv = !!ph.adv && i < ph.adv));
+      return g;
+    });
+    // grupos grandes primeiro; dentro disso, pela ordem alfabética do líder
+    list.sort(
+      (a, b) => b.length - a.length || a[0].who.localeCompare(b[0].who),
+    );
+    return { kind: "points", races, groups: list };
   }
 
   /**
@@ -1593,6 +1847,7 @@
     vets = [],
     umab = {},
     replays = {},
+    tourneys = [],
   ) {
     return {
       app: "cmcomps",
@@ -1600,6 +1855,7 @@
       vets,
       umab,
       replays,
+      tourneys,
       saved: now.toISOString(),
     };
   }
@@ -1618,6 +1874,16 @@
     try {
       const u = JSON.parse(text).replays;
       return u && typeof u === "object" && !Array.isArray(u) ? u : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** Campeonatos de um arquivo de backup; null em backups antigos. */
+  function backupTourneys(text) {
+    try {
+      const u = JSON.parse(text).tourneys;
+      return Array.isArray(u) ? u.map(normalizeTourney) : null;
     } catch (_) {
       return null;
     }
@@ -2229,9 +2495,13 @@
     ratingScore,
     winsTotal,
     baseName,
+    normalizeTourney,
+    tourneyPhase,
     tourneyBlocked,
     tourneyPoints,
     tourneySummary,
+    tourneyRoom,
+    tourneyStandings,
     isLohId,
     LOH_RANKS,
     LOH_MAX_RACES,
@@ -2263,6 +2533,7 @@
     serialize,
     makeBackup,
     parseBackup,
+    backupTourneys,
     backupVets,
     APT_KEYS,
     HINT_DISCOUNT,

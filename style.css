@@ -7488,3 +7488,134 @@ dialog {
 dialog * {
   overscroll-behavior: contain;
 }
+
+/* Campeonatos: lista, editor e classificação */
+.lhead .acts {
+  display: flex;
+  gap: 8px;
+}
+.tourcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.tourcard {
+  display: grid;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.tourcard:hover {
+  border-color: var(--accent);
+}
+.tourcard b {
+  font-size: 17px;
+}
+.tedit {
+  display: grid;
+  gap: 10px;
+}
+.tedit > .btn {
+  justify-self: start;
+}
+.tedrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.tedrow:last-of-type {
+  border-bottom: 0;
+}
+.tedit label {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tedit label.wide {
+  flex: 1 1 240px;
+}
+.tedit label.chk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font-size: 13px;
+}
+.tedit input:not([type="checkbox"]),
+.tedit select,
+.tedit textarea {
+  min-width: 0;
+  font: inherit;
+  font-size: 14px;
+}
+.tedit input[type="number"] {
+  width: 80px;
+}
+.tedit textarea {
+  width: 100%;
+}
+.tedrow > .btn.danger {
+  margin-left: auto;
+}
+.tban .x {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.tgroup {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.tstand {
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 100%;
+}
+.tstand th,
+.tstand td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  white-space: nowrap;
+}
+.tstand tbody th {
+  text-align: left;
+}
+.tstand thead th {
+  color: var(--muted);
+  font-size: 11px;
+}
+.tstand tr.adv td:first-child,
+.tstand tr.adv th {
+  color: var(--accent);
+  font-weight: 700;
+}
+.trooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.trhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.troom {
+  margin: 0;
+  padding-left: 28px;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+.troom li.adv > span {
+  color: var(--accent);
+  font-weight: 700;
+}

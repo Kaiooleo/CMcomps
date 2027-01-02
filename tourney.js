@@ -4,7 +4,10 @@
 window.CM_TOURNEY = {
   id: "rtd",
   name: "Road To Digital",
-  note: "Tournament in honor of Agnes Digital · all races at 20:00 (BRT) · mood Great",
+  note: "Tournament in honor of Agnes Digital",
+  time: "20:00 BRT",
+  mood: "Great",
+  size: 10,
   bans: ["Oguri Cap", "Kitasan Black", "Nishino Flower"],
   // pontos por colocação nas classificatórias (1º … 10º)
   points: [15, 12, 10, 8, 6, 5, 4, 3, 2, 1],
