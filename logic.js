@@ -935,6 +935,9 @@
           ].slice(0, 60);
           d.q = REPLAY_CHECKS.map((x) => rankAt(i, x));
           d.r = fr.some(([, hs]) => hs[i] && hs[i][2] !== 0) ? 1 : 0;
+          // atraso na largada; acima de 0,08 s é largada ruim (is_badstart do Umalator)
+          if (sim.delay && Number.isFinite(sim.delay[i]))
+            d.sd = Math.round(sim.delay[i] * 10000) / 10000;
           d.hp = Math.max(
             0,
             Math.round(
@@ -974,6 +977,7 @@
     if (Array.isArray(d.q)) o.q = ints(d.q, REPLAY_CHECKS.length);
     if (d.r === 0 || d.r === 1) o.r = d.r;
     if (Number.isFinite(d.hp)) o.hp = d.hp;
+    if (Number.isFinite(d.sd)) o.sd = d.sd;
     return o;
   }
 
@@ -2315,6 +2319,10 @@
       o += fs;
     }
     skip();
+    // resultado de cada Uma: colocação, tempo, diferença e o atraso na largada (segundos)
+    const delay = [];
+    for (let h = 0; h < hn; h++)
+      delay.push(hrs >= 16 ? dv.getFloat32(o + h * hrs + 12, true) : 0);
     o += hn * hrs;
     skip();
     const ec = i32();
@@ -2329,7 +2337,7 @@
       events.push([typ, ps]);
       o += sz;
     }
-    return { hn, frames, events };
+    return { hn, frames, events, delay };
   }
   // 2: rivais com os debuffs que levavam e os que ativaram; 3: e a única herdada da Gold Ship (Summer)
   // 4: a ativação da única herdada também; 5: HP que sobrou nas Umas do jogador;
@@ -2348,6 +2356,8 @@
   ];
   // pontos da corrida em que guardamos a colocação de cada Uma: início, meio, fim e reta final
   const REPLAY_CHECKS = [1 / 6, 1 / 2, 3 / 4, 7 / 8];
+  // largada ruim: atraso acima disso (is_badstart no motor do Umalator)
+  const LATE_START = 0.08;
   /**
    * Resumo compacto de uma corrida, para guardar: semente (s), quando foi jogada (t, em ms)
    * e, de cada Uma (h), carta (c), estilo (y), time da sala (m), colocação final (p) e
@@ -2758,6 +2768,7 @@
     tourneySummary,
     tourneyRoom,
     REPLAY_CHECKS,
+    LATE_START,
     tourneyNick,
     tourneyStandings,
     isLohId,

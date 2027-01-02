@@ -1152,6 +1152,7 @@ test("campeonato: detalhes de cada Uma no replay e na normalização", () => {
       [3, [0, 12]],
       [3, [1, 99]],
     ],
+    delay: [0.05, 0.09],
   };
   const room = L.tourneyRoom(j, sim);
   const a = room.h[0].d;
@@ -1162,6 +1163,7 @@ test("campeonato: detalhes de cada Uma no replay e na normalização", () => {
   assert.equal(a.q.length, L.REPLAY_CHECKS.length);
   assert.equal(room.h[1].d.y, 5, "estilo especial = Runaway");
   assert.equal(room.h[1].d.r, 1);
+  assert.deepEqual([a.sd, room.h[1].d.sd > L.LATE_START], [0.05, true]);
   const T = L.normalizeTourney({
     phases: [{ id: "f", kind: "races" }],
     races: [{ id: "F", ph: "f" }],
