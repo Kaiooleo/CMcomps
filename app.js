@@ -1312,9 +1312,7 @@
       ? `<details class="rskills"><summary>Skills${d.a ? ` · ${skills.filter((id) => act.has(id)).length} of ${skills.length} activated` : ` · ${skills.length}`}</summary><ul>${skills.map((id) => `<li class="${!d.a || act.has(id) ? "" : "off"}">${skillIcon(id)}<span>${esc(skillName(id))}</span></li>`).join("")}</ul></details>`
       : "";
     const tags = [
-      d && d.g
-        ? `<span class="rtag" title="Gate number">Gate ${d.g}</span>`
-        : "",
+      // como no Hakuraku: atraso acima de um quadro (o jogo só avisa acima de 80 ms)
       d && d.sd > L.LATE_START
         ? `<span class="rtag warn" title="Start delay ${(d.sd * 1000).toFixed(1)} ms">Late start</span>`
         : "",
@@ -1322,7 +1320,7 @@
       d && d.hp != null ? `<span class="rtag">HP left ${d.hp}</span>` : "",
     ].join("");
     return `<div class="rrun ${x.adv ? "adv" : ""} ${x.who === me ? "mine" : ""}">
-      <div class="rrh"><b class="rrp num">${ordinal(x.p)}</b><span class="av">${charImg(name) || charImg(x.n)}</span><span class="rrn"><b>${esc(x.who)}</b><small>${esc(name)}${st ? ` · <span class="${stClass(st)}">${esc(st)}</span>` : ""}</small></span>${x.gap ? `<small class="rgap num">+${x.gap.toFixed(2)}s</small>` : ""}</div>
+      <div class="rrh"><span class="rrpos"><b class="rrp num">${ordinal(x.p)}</b></span><span class="av">${charImg(name) || charImg(x.n)}${d && d.g ? `<i class="rbib num" title="No. ${d.g} (the Uma's number in the race)">${d.g}</i>` : ""}</span><span class="rrn"><b>${esc(x.who)}</b><small>${esc(name)}${st ? ` · <span class="${stClass(st)}">${esc(st)}</span>` : ""}</small></span>${x.gap ? `<small class="rgap num">+${x.gap.toFixed(2)}s</small>` : ""}</div>
       ${stats}${tags ? `<div class="rtags">${tags}</div>` : ""}${sk}
     </div>`;
   }

@@ -8326,3 +8326,27 @@ a.back.arr:focus-visible {
   flex: none;
   white-space: nowrap;
 }
+/* número da Uma na corrida (馬番): bolinha no canto do ícone, como o número do uniforme */
+.rrpos {
+  min-width: 38px;
+}
+.rrh .av {
+  position: relative;
+}
+.rbib {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  border: 2px solid var(--surface);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}

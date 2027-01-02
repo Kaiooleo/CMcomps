@@ -2359,9 +2359,9 @@
   ];
   // pontos da corrida em que guardamos a colocação de cada Uma: início, meio, fim e reta final
   const REPLAY_CHECKS = [1 / 6, 1 / 2, 3 / 4, 7 / 8];
-  // largada ruim, como o Hakuraku marca "Late": atraso maior que um quadro da corrida
-  // (1/15 s). Na Arima Kinen do RTD ele marcou 75,2 ms como Late e 66,3 ms como Normal.
-  // (O is_badstart do motor do Umalator usa 0,08 s; aqui segue o Hakuraku.)
+  // largada ruim como no Hakuraku: atraso maior que um quadro da corrida (1/15 s), quando a
+  // Uma perde um quadro de aceleração. O jogo só avisa acima de 0,08 s (is_badstart do
+  // Umalator). Nos replays do RTD o Hakuraku marcou 66,3 ms como Normal e 67,3 ms como Late.
   const LATE_START = 1 / 15;
   /**
    * Resumo compacto de uma corrida, para guardar: semente (s), quando foi jogada (t, em ms)
