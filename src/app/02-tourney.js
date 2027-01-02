@@ -730,8 +730,9 @@ function raceRunnerHtml(x, me) {
     ? `<details class="rskills"><summary>Skills${d.a ? ` · ${skills.filter((id) => act.has(id)).length} of ${skills.length} activated` : ` · ${skills.length}`}</summary><ul>${skills.map((id) => `<li class="${!d.a || act.has(id) ? "" : "off"}">${skillIcon(id)}<span>${esc(skillName(id))}</span></li>`).join("")}</ul></details>`
     : "";
   const tags = [
+    d && d.g ? `<span class="rtag" title="Gate number">Gate ${d.g}</span>` : "",
     d && d.sd > L.LATE_START
-      ? `<span class="rtag warn" title="Start delay ${d.sd.toFixed(3)}s">Late start</span>`
+      ? `<span class="rtag warn" title="Start delay ${(d.sd * 1000).toFixed(1)} ms">Late start</span>`
       : "",
     d && d.r ? '<span class="rtag warn">Rushed</span>' : "",
     d && d.hp != null ? `<span class="rtag">HP left ${d.hp}</span>` : "",

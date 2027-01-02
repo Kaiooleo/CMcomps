@@ -1163,6 +1163,7 @@ test("campeonato: detalhes de cada Uma no replay e na normalização", () => {
   assert.equal(a.q.length, L.REPLAY_CHECKS.length);
   assert.equal(room.h[1].d.y, 5, "estilo especial = Runaway");
   assert.equal(room.h[1].d.r, 1);
+  assert.deepEqual([a.g, room.h[1].d.g], [1, 2], "número do portão");
   assert.deepEqual([a.sd, room.h[1].d.sd > L.LATE_START], [0.05, true]);
   const T = L.normalizeTourney({
     phases: [{ id: "f", kind: "races" }],

@@ -920,6 +920,8 @@
               : rd.running_style || 0,
           s: [rd.speed, rd.stamina, rd.pow, rd.guts, rd.wiz].map((v) => v | 0),
           t: Math.round((rh.finishTimeRaw || 0) * 1000) / 1000,
+          // número do portão (como no jogo e no Hakuraku: a ordem das Umas na largada)
+          g: Number.isInteger(i) ? i + 1 : 0,
           k: (rd.skill_array || [])
             .map((x) => x.skill_id)
             .filter(Boolean)
@@ -972,6 +974,7 @@
       s: ints(d.s, 5),
       t: Number.isFinite(d.t) ? d.t : 0,
       k: ints(d.k, 60),
+      ...(Number.isInteger(d.g) && d.g > 0 ? { g: d.g } : {}),
     };
     if (Array.isArray(d.a)) o.a = ints(d.a, 60);
     if (Array.isArray(d.q)) o.q = ints(d.q, REPLAY_CHECKS.length);
@@ -2356,8 +2359,10 @@
   ];
   // pontos da corrida em que guardamos a colocação de cada Uma: início, meio, fim e reta final
   const REPLAY_CHECKS = [1 / 6, 1 / 2, 3 / 4, 7 / 8];
-  // largada ruim: atraso acima disso (is_badstart no motor do Umalator)
-  const LATE_START = 0.08;
+  // largada ruim, como o Hakuraku marca "Late": atraso maior que um quadro da corrida
+  // (1/15 s). Na Arima Kinen do RTD ele marcou 75,2 ms como Late e 66,3 ms como Normal.
+  // (O is_badstart do motor do Umalator usa 0,08 s; aqui segue o Hakuraku.)
+  const LATE_START = 1 / 15;
   /**
    * Resumo compacto de uma corrida, para guardar: semente (s), quando foi jogada (t, em ms)
    * e, de cada Uma (h), carta (c), estilo (y), time da sala (m), colocação final (p) e
