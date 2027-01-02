@@ -980,7 +980,16 @@
     for (const x of rooms)
       for (const [who, h] of x.best) {
         if (!rows.has(who))
-          rows.set(who, { who, pts: 0, races: 0, sum: 0, res: {}, got: {} });
+          rows.set(who, {
+            who,
+            pts: 0,
+            races: 0,
+            sum: 0,
+            res: {},
+            got: {},
+            uma: {},
+            npc: {},
+          });
         const row = rows.get(who);
         // a mesma corrida conta uma vez (a melhor colocação, se aparecer em duas salas)
         const prev = row.res[x.race.id];
@@ -999,6 +1008,10 @@
         row.races++;
         row.sum += h.p;
         row.res[x.race.id] = h.p;
+        row.uma[x.race.id] = h.n || "";
+        // correu um NPC no lugar do jogador
+        if (h.npc) row.npc[x.race.id] = h.tn.replace(/^NPC /, "");
+        else delete row.npc[x.race.id];
       }
     const groups = new Map();
     for (const row of rows.values()) {

@@ -44,7 +44,7 @@ function cardImg(key) {
 
 /* ---------- navegação ---------- */
 function setNav(tab) {
-  $("#back").hidden = !/^#(cm|rank|uma|race|opt|vet)-/.test(location.hash);
+  $("#back").hidden = !/^#(cm|rank|uma|race|opt|vet|tgrp)-/.test(location.hash);
   // aba principal: Races (Summary, PvP e torneio como sub-abas) ou Veterans
   const top = tab === "vets" || tab === "sim" ? tab : "comp";
   for (const id of ["comp", "vets", "sim", "resumo", "cms", "tour"]) {
@@ -73,6 +73,11 @@ function route() {
   if (tourById(tid) && (h.startsWith("tour-") || tid === "rtd")) {
     useTour(tid);
     return viewTour();
+  }
+  const grp = /^tgrp-([^~]+)~([^~]+)~(.+)$/.exec(h);
+  if (grp && tourById(decodeURIComponent(grp[1]))) {
+    useTour(decodeURIComponent(grp[1]));
+    return viewGroup(decodeURIComponent(grp[2]), decodeURIComponent(grp[3]));
   }
   if (h.startsWith("race-") && RACE_BY_ID.has(h.slice(5))) {
     useTour(RACE_TOUR.get(h.slice(5)));

@@ -7888,3 +7888,216 @@ dialog * {
 .tfinal > .tgroup {
   align-content: start;
 }
+
+/* Tela do grupo do campeonato */
+a.tglink {
+  color: inherit;
+  text-decoration: none;
+}
+a.tglink:hover b,
+a.tglink:focus-visible b {
+  color: var(--accent);
+}
+a.tglink small {
+  font-weight: 600;
+}
+.tgtabs a {
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tgtabs a[aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.tstand.tfull td.tcell {
+  line-height: 1.1;
+}
+.tstand.tfull td.tcell b {
+  display: block;
+  font-weight: 600;
+}
+.tstand.tfull td.tcell small {
+  color: var(--faint);
+  font-size: 0.72rem;
+}
+.tstand.tfull td.tcell.win b {
+  color: var(--accent);
+}
+.gwrap {
+  overflow-x: auto;
+}
+.gchart {
+  display: block;
+  width: 100%;
+  min-width: 480px;
+  max-width: 760px;
+  height: auto;
+  font-size: 12px;
+}
+.gchart .gx,
+.gchart .gl,
+.gchart .gcut {
+  pointer-events: none;
+}
+.gchart .gx {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.gchart .gl {
+  fill: var(--faint);
+  font-weight: 600;
+}
+.gchart .gcut {
+  stroke: var(--faint);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.gline {
+  cursor: pointer;
+  outline: none;
+}
+.gline polyline.ghit {
+  stroke: transparent !important;
+  stroke-width: 16 !important;
+  opacity: 1;
+}
+.gline polyline {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+.gline circle {
+  fill: var(--faint);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.gline text {
+  fill: var(--muted);
+}
+.gline.adv polyline {
+  stroke: var(--accent);
+  opacity: 0.75;
+}
+.gline.adv circle {
+  fill: var(--accent);
+}
+.gline.adv text {
+  fill: var(--fg);
+  font-weight: 600;
+}
+.gline.on text {
+  text-decoration: underline;
+}
+.hassel .gline:not(.sel) {
+  opacity: 0.25;
+}
+.gline.sel polyline {
+  stroke: var(--pink);
+  stroke-width: 3;
+  opacity: 1;
+}
+.gline.sel circle {
+  fill: var(--pink);
+}
+.gline.sel text {
+  fill: var(--fg);
+  font-weight: 700;
+}
+.gline:focus-visible polyline {
+  stroke-width: 3;
+}
+.tgrounds {
+  margin-bottom: 12px;
+}
+.tgrounds .tfmt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  font: inherit;
+  color: inherit;
+}
+.tgrounds .tfmt[aria-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.tround {
+  max-width: 560px;
+}
+.tuma {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tuma .spr,
+.tuma img {
+  width: 28px;
+  height: 28px;
+}
+.tnpc {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--surface-2);
+  border-radius: 6px;
+  padding: 1px 5px;
+  vertical-align: 1px;
+}
+.tumas {
+  display: grid;
+  gap: 6px;
+}
+.tumarow {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+}
+.tumarow.mine {
+  background: var(--accent-soft);
+}
+.tumarow > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tumac {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 44px;
+}
+.tumac .spr,
+.tumac img,
+.tumac i {
+  width: 40px;
+  height: 40px;
+}
+.tumac i {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--faint);
+  font-style: normal;
+  font-size: 0.8rem;
+}
+.tumac small {
+  color: var(--faint);
+  font-size: 0.68rem;
+}
+@media (max-width: 600px) {
+  .tumarow {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

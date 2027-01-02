@@ -473,7 +473,9 @@
 
   /* ---------- navegação ---------- */
   function setNav(tab) {
-    $("#back").hidden = !/^#(cm|rank|uma|race|opt|vet)-/.test(location.hash);
+    $("#back").hidden = !/^#(cm|rank|uma|race|opt|vet|tgrp)-/.test(
+      location.hash,
+    );
     // aba principal: Races (Summary, PvP e torneio como sub-abas) ou Veterans
     const top = tab === "vets" || tab === "sim" ? tab : "comp";
     for (const id of ["comp", "vets", "sim", "resumo", "cms", "tour"]) {
@@ -502,6 +504,11 @@
     if (tourById(tid) && (h.startsWith("tour-") || tid === "rtd")) {
       useTour(tid);
       return viewTour();
+    }
+    const grp = /^tgrp-([^~]+)~([^~]+)~(.+)$/.exec(h);
+    if (grp && tourById(decodeURIComponent(grp[1]))) {
+      useTour(decodeURIComponent(grp[1]));
+      return viewGroup(decodeURIComponent(grp[2]), decodeURIComponent(grp[3]));
     }
     if (h.startsWith("race-") && RACE_BY_ID.has(h.slice(5))) {
       useTour(RACE_TOUR.get(h.slice(5)));
@@ -831,31 +838,25 @@
   ${TOUR.phases.map((ph) => (ph.kind === "points" ? pointsHtml(ph) : raceRoomsHtml(ph))).join("")}`;
   }
 
-  /** Classificação de uma fase de pontos: um quadro por grupo. */
+  /** Classificação de uma fase de pontos: um quadro por grupo; o detalhe fica na tela do grupo. */
   function pointsHtml(ph) {
     const st = L.tourneyStandings(TOUR, ph.id);
     if (!st.groups.length) return "";
     const me = tourMe(TOUR);
     const all = !!FOLDS[`tst-${TOUR.id}-${ph.id}`];
     const top = (ph.adv || 4) + 1;
-    const head = st.races
-      .map(
-        (r) =>
-          `<th class="num" title="${esc(r.nm)}">${esc(shortLabel(r))}</th>`,
-      )
-      .join("");
     const tables = st.groups
       .map(
         (
           g,
-        ) => `<div class="tgroup"><div class="tgh"><b>Group ${esc(g.name)}</b><small class="muted">${esc(g[0].who)} leads</small></div>
-        <div class="tplanwrap"><table class="tstand"><thead><tr><th>#</th><th>Player</th>${head}<th class="num">Pts</th></tr></thead><tbody>${g
+        ) => `<div class="tgroup"><a class="tgh tglink" href="#${groupHash(ph.id, g.name)}"><b>Group ${esc(g.name)}</b><small class="muted">Rounds ›</small></a>
+        <table class="tstand"><thead><tr><th>#</th><th>Player</th><th class="num">Pts</th></tr></thead><tbody>${g
           .filter((row, i) => all || i < top)
           .map(
             (row, i) =>
-              `<tr class="${row.adv ? "adv" : ""} ${ph.adv && i === ph.adv - 1 ? "cut" : ""} ${row.who === me ? "mine" : ""}"><td class="num">${i + 1}</td><th>${esc(row.who)}${row.tie ? ` <span class="ttie ${row.tie}">${row.tie === "roulette" ? "roulette" : "tie"}</span>` : ""}</th>${st.races.map((r) => `<td class="num ${row.res[r.id] === 1 ? "win" : ""}">${row.res[r.id] || "–"}</td>`).join("")}<td class="num"><b>${row.pts}</b></td></tr>`,
+              `<tr class="${row.adv ? "adv" : ""} ${ph.adv && i === ph.adv - 1 ? "cut" : ""} ${row.who === me ? "mine" : ""}"><td class="num">${i + 1}</td><th>${esc(row.who)}${row.tie ? ` <span class="ttie ${row.tie}">${row.tie === "roulette" ? "roulette" : "tie"}</span>` : ""}</th><td class="num"><b>${row.pts}</b></td></tr>`,
           )
-          .join("")}</tbody></table></div></div>`,
+          .join("")}</tbody></table></div>`,
       )
       .join("");
     const key = `tp-${TOUR.id}-${ph.id}`;
@@ -866,6 +867,178 @@
     <div class="foldb"><div class="tgroups">${tables}</div>
     <p class="note">▍ goes on · - - - cut line${ph.tb === "manual" ? " · roulette: tie decided by roulette" : ""}</p></div>
   </section>`;
+  }
+
+  /* ----- Tela de um grupo ----- */
+  const groupHash = (phId, g) =>
+    `tgrp-${encodeURIComponent(TOUR.id)}~${encodeURIComponent(phId)}~${encodeURIComponent(g)}`;
+  const TGRP_KEY = "cmcomps:tgrpround";
+
+  /** Posição de cada jogador depois de cada rodada (pontos somados até ali). */
+  function groupEvolution(g, races) {
+    const fin = new Map(g.map((row, i) => [row.who, i]));
+    const acc = new Map(g.map((row) => [row.who, 0]));
+    return races.map((r) => {
+      g.forEach((row) =>
+        acc.set(row.who, acc.get(row.who) + (row.got[r.id] || 0)),
+      );
+      const order = [...g].sort(
+        (a, b) =>
+          acc.get(b.who) - acc.get(a.who) ||
+          // empate em pontos: a ordem final do grupo (roleta, média)
+          fin.get(a.who) - fin.get(b.who),
+      );
+      return new Map(
+        order.map((row, i) => [
+          row.who,
+          { rank: i + 1, pts: acc.get(row.who) },
+        ]),
+      );
+    });
+  }
+
+  function groupChart(g, races, ph, me) {
+    const evo = groupEvolution(g, races);
+    const n = g.length;
+    const W = 640,
+      padL = 92,
+      padR = 92,
+      top = 26,
+      rowH = 30,
+      H = top + (n - 1) * rowH + 24;
+    const x = (k) =>
+      padL +
+      (races.length > 1 ? (k * (W - padL - padR)) / (races.length - 1) : 0);
+    const y = (rank) => top + (rank - 1) * rowH;
+    const cols = races
+      .map(
+        (r, k) =>
+          `<line x1="${x(k)}" x2="${x(k)}" y1="${top - 8}" y2="${H - 16}" class="gx"/><text x="${x(k)}" y="${top - 12}" class="gl" text-anchor="middle">${esc(shortLabel(r))}</text>`,
+      )
+      .join("");
+    const cut =
+      ph.adv && ph.adv < n
+        ? `<line x1="${padL - 80}" x2="${W - padR + 80}" y1="${y(ph.adv) + rowH / 2}" y2="${y(ph.adv) + rowH / 2}" class="gcut"/>`
+        : "";
+    const lines = g
+      .map((row) => {
+        const pts = evo.map((m, k) => [x(k), y(m.get(row.who).rank)]);
+        const first = evo[0].get(row.who).rank,
+          last = evo.at(-1).get(row.who).rank;
+        const dots = evo
+          .map((m, k) => {
+            const v = m.get(row.who);
+            const r = races[k];
+            const place = row.res[r.id];
+            return `<circle cx="${x(k)}" cy="${y(v.rank)}" r="5"><title>${esc(row.who)} · ${esc(shortLabel(r))}: ${place ? ordinal(place) : "—"} (+${row.got[r.id] || 0}) · ${v.pts} pts, ${ordinal(v.rank)} in the group</title></circle>`;
+          })
+          .join("");
+        return `<g class="gline ${row.adv ? "adv" : ""} ${row.who === me ? "on" : ""}" data-who="${esc(row.who)}" tabindex="0">
+          <polyline class="ghit" points="${pts.map((p) => p.join(",")).join(" ")}"/><polyline points="${pts.map((p) => p.join(",")).join(" ")}"/>${dots}
+          <text x="${padL - 10}" y="${y(first) + 4}" text-anchor="end">${esc(row.who)}</text>
+          <text x="${W - padR + 10}" y="${y(last) + 4}">${esc(row.who)}</text></g>`;
+      })
+      .join("");
+    return `<svg class="gchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Place in the group after each round">${cols}${cut}${lines}</svg>`;
+  }
+
+  function viewGroup(phId, gName) {
+    setNav("tour");
+    const ph = TOUR.phases.find((p) => p.id === phId);
+    const st = ph && L.tourneyStandings(TOUR, ph.id);
+    const g = st && st.groups.find((x) => x.name === gName);
+    if (!g) {
+      location.hash = `#tour-${TOUR.id}`;
+      return;
+    }
+    const me = tourMe(TOUR);
+    const races = st.races.filter((r) => g.some((row) => row.res[r.id]));
+    const rk = readJson(TGRP_KEY);
+    const sel = races.find((r) => r.id === rk[TOUR.id]) || races.at(-1);
+    const tie = (row) =>
+      row.tie
+        ? ` <span class="ttie ${row.tie}">${row.tie === "roulette" ? "roulette" : "tie"}</span>`
+        : "";
+    const cell = (row, r) => {
+      const p = row.res[r.id];
+      if (!p) return '<td class="num muted">–</td>';
+      return `<td class="num tcell ${p === 1 ? "win" : ""}"><b>${ordinal(p)}</b><small>+${row.got[r.id] || 0}</small></td>`;
+    };
+    const full = `<div class="tplanwrap"><table class="tstand tfull"><thead><tr><th>#</th><th>Player</th>${races.map((r) => `<th class="num" title="${esc(r.nm)}">${esc(shortLabel(r))}</th>`).join("")}<th class="num">Pts</th></tr></thead><tbody>${g
+      .map(
+        (row, i) =>
+          `<tr class="${row.adv ? "adv" : ""} ${ph.adv && i === ph.adv - 1 ? "cut" : ""} ${row.who === me ? "mine" : ""}"><td class="num">${i + 1}</td><th>${esc(row.who)}${tie(row)}</th>${races.map((r) => cell(row, r)).join("")}<td class="num"><b>${row.pts}</b></td></tr>`,
+      )
+      .join("")}</tbody></table></div>`;
+    const round = sel
+      ? (() => {
+          const rows = g
+            .filter((row) => row.res[sel.id])
+            .sort((a, b) => a.res[sel.id] - b.res[sel.id]);
+          return `<div class="sfrace">${raceBanner(sel, "rbn sm")}<small class="muted">${esc(sel.nm)} · ${esc(raceLine(sel))}${sel.date ? ` · ${esc(fmtShort(sel.date))}` : ""}</small></div>
+          <table class="tstand troomt tround"><thead><tr><th class="num">Place</th><th>Player</th><th>Uma</th><th class="num">Pts</th></tr></thead><tbody>${rows
+            .map(
+              (row) =>
+                `<tr class="${row.who === me ? "mine" : ""}"><td class="num ${row.res[sel.id] === 1 ? "win" : ""}">${ordinal(row.res[sel.id])}</td><th>${esc(row.who)}${row.npc[sel.id] ? ` <span class="tnpc" title="An NPC ran in this player's place">NPC</span>` : ""}</th><td><span class="tuma">${charImg(row.uma[sel.id])}<span>${esc(row.uma[sel.id] || "—")}</span></span></td><td class="num">+${row.got[sel.id] || 0}</td></tr>`,
+            )
+            .join("")}</tbody></table>`;
+        })()
+      : "";
+    const umas = g
+      .map(
+        (row) =>
+          `<div class="tumarow ${row.who === me ? "mine" : ""}"><b>${esc(row.who)}</b><div>${races
+            .map((r) =>
+              row.uma[r.id]
+                ? `<span class="tumac" title="${esc(shortLabel(r))} · ${esc(row.uma[r.id])}${row.npc[r.id] ? " (NPC)" : ""}">${charImg(row.uma[r.id]) || `<i>${esc(row.uma[r.id].slice(0, 2))}</i>`}<small>${esc(shortLabel(r))}</small></span>`
+                : `<span class="tumac none"><i>–</i><small>${esc(shortLabel(r))}</small></span>`,
+            )
+            .join("")}</div></div>`,
+      )
+      .join("");
+    const panel = (k, title, sum, body, def = true) => {
+      const key = `tg${k}-${TOUR.id}`;
+      const open = foldOpen(key, def);
+      return `<section class="panel ${foldCls(open)}">${foldHead(key, title, sum, open)}<div class="foldb">${body}</div></section>`;
+    };
+    const adv = g.filter((row) => row.adv).map((row) => row.who);
+    $("#app").innerHTML = `
+  <section class="cmhead tourhead">
+    <div class="ttl"><div class="label">${esc(TOUR.name)} · ${esc(ph.name)}</div><h1>Group ${esc(g.name)}</h1></div>
+    <div class="meta"><span class="chip">${g.length} players</span><span class="chip">${races.length} rounds</span>${ph.adv ? `<span class="chip">Top ${ph.adv} go on</span>` : ""}</div>
+    <div class="nav2"><a class="btn" href="#tour-${esc(TOUR.id)}">Back to the tournament</a></div>
+  </section>
+  <nav class="tourtabs tgtabs" aria-label="Groups">${st.groups.map((x) => `<a href="#${groupHash(ph.id, x.name)}" ${x === g ? 'aria-current="page"' : ""}>Group ${esc(x.name)}</a>`).join("")}</nav>
+  ${panel("s", "Standings", adv.length ? `Going on: ${esc(adv.join(", "))}` : `${esc(g[0].who)} leads`, full + `<p class="note">Place and points in each round · ▍ goes on · - - - cut line</p>`)}
+  ${races.length > 1 ? panel("e", "Evolution", "Place in the group after each round", `<div class="gwrap">${groupChart(g, races, ph, me)}</div><p class="note">Tap a player to highlight. Dashed line: the cut.</p>`) : ""}
+  ${panel("r", "Rounds", sel ? `${esc(sel.label || sel.nm)}: ${esc(g.find((row) => row.res[sel.id] === Math.min(...g.map((x) => x.res[sel.id] || 99)))?.who || "")} won` : "", `<div class="tfmts tgrounds" role="tablist">${races.map((r) => `<button type="button" role="tab" class="tfmt" data-gr="${esc(r.id)}" aria-selected="${r === sel}">${raceBanner(r, "rbn sm")}<b>${esc(shortLabel(r))}</b></button>`).join("")}</div>${round}`)}
+  ${panel("u", "Umas used", "Each player's Uma in each round", `<div class="tumas">${umas}</div>`)}`;
+    document.querySelectorAll("[data-gr]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const m = readJson(TGRP_KEY);
+        m[TOUR.id] = b.dataset.gr;
+        writeJson(TGRP_KEY, m);
+        viewGroup(phId, gName);
+      }),
+    );
+    document.querySelectorAll(".gline").forEach((l) => {
+      const pick = () => {
+        const on = !l.classList.contains("sel");
+        document
+          .querySelectorAll(".gline")
+          .forEach((x) => x.classList.remove("sel"));
+        l.classList.toggle("sel", on);
+        l.parentNode.classList.toggle("hassel", on);
+        if (on) l.parentNode.appendChild(l);
+      };
+      l.addEventListener("click", pick);
+      l.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          pick();
+        }
+      });
+    });
   }
 
   /**
