@@ -454,9 +454,15 @@
     );
   }
   /** Arte da Uma (`big`) ou ícone; cai para as iniciais se não houver imagem. */
+  // o jogo e o catálogo às vezes escrevem o nome diferente ("T.M. Opera O" e "TM Opera O")
+  const charKey = (n) =>
+    String(n)
+      .toLowerCase()
+      .replace(/[^a-z0-9()]/g, "");
+  const CHAR_LOOSE = new Map(CAT.chars.map((c) => [charKey(c.n), c]));
   function charImg(name, big = false) {
     if (!name) return "";
-    const c = CHAR.get(name);
+    const c = CHAR.get(name) || CHAR_LOOSE.get(charKey(name));
     const order = big ? [c && c.s, c && c.i] : [c && c.i, c && c.s];
     const file = order.find((f) => f && ATLAS[f]);
     return file
