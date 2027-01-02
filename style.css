@@ -7642,3 +7642,249 @@ dialog * {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* Campeonato: abas Overview / My run */
+.tourtabs {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.tourtabs button {
+  margin-bottom: -1px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tourtabs button[aria-selected="true"] {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.tfmts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.tfmt {
+  display: grid;
+  flex: 1 1 140px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.tfmt small {
+  color: var(--muted);
+}
+.tban s {
+  text-decoration-thickness: 2px;
+}
+.rbn {
+  display: block;
+  width: 64px;
+  height: 32px;
+  border-radius: 6px;
+}
+.rbn.sm {
+  width: 48px;
+  height: 24px;
+}
+.trace.ov {
+  grid-template-columns: 54px 64px minmax(0, 1fr) auto;
+}
+.tres .ok {
+  color: var(--accent);
+  font-weight: 700;
+}
+.tfh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tfh .foldh {
+  flex: 1;
+}
+.btn.tall {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.closed .btn.tall {
+  display: none;
+}
+.tgroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+.tgh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tstand tr.cut td,
+.tstand tr.cut th {
+  border-bottom: 2px dashed var(--accent);
+}
+.tstand tr.adv td:first-child {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.tstand tr.mine td,
+.tstand tr.mine th {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.tstand td.win {
+  color: var(--accent);
+  font-weight: 700;
+}
+.tstand td.muted {
+  color: var(--muted);
+}
+.ttie {
+  padding: 0 6px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+}
+.ttie.open {
+  border-color: var(--loh);
+  color: var(--loh);
+}
+.twait {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.sfrace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tpod {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  align-items: end;
+  gap: 8px;
+  text-align: center;
+}
+.tpod > div {
+  display: grid;
+  align-content: start;
+  padding: 10px 6px;
+  border-radius: 12px 12px 0 0;
+  background: var(--surface-2);
+}
+.tpod b {
+  font-size: 18px;
+}
+.tpod small {
+  color: var(--muted);
+}
+.tpod .p1 {
+  height: 120px;
+  border-top: 3px solid var(--gold);
+}
+.tpod .p2 {
+  height: 96px;
+}
+.tpod .p3 {
+  height: 80px;
+}
+.tcards4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+@media (max-width: 760px) {
+  .tcards4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.tstat b {
+  display: block;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.tstat small {
+  color: var(--muted);
+}
+.tstat.ac b {
+  color: var(--accent);
+}
+.tbars {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+.tbrow {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.tbrow i {
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.tbrow.adv i {
+  background: color-mix(in oklab, var(--accent) 55%, var(--line));
+}
+.tbrow.mine i {
+  background: var(--accent);
+}
+.tbrow.mine span {
+  color: var(--accent);
+  font-weight: 800;
+}
+.tbrow b {
+  text-align: right;
+}
+.tbcut {
+  position: relative;
+  margin: 2px 0;
+  border-top: 2px dashed var(--accent);
+}
+.tbcut small {
+  position: absolute;
+  top: -9px;
+  right: 0;
+  padding-left: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 11px;
+}
+.tme {
+  justify-content: flex-end;
+}
+@media (max-width: 640px) {
+  .trace.ov {
+    grid-template-columns: 44px 56px minmax(0, 1fr);
+  }
+  .trace.ov .tres {
+    grid-column: 2 / 4;
+  }
+}
+.troomt td:nth-child(n + 2),
+.troomt th:nth-child(n + 2) {
+  text-align: left;
+}
+.tfinal > .tgroup {
+  align-content: start;
+}

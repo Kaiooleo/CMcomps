@@ -701,6 +701,8 @@
         share: !!p.share,
         // com mais de uma Uma por jogador: conta a melhor ("best") ou soma as de todas ("sum")
         score: p.score === "sum" ? "sum" : "best",
+        // desempate: melhor colocação média ("avg") ou pela ordem definida pelo organizador (roleta)
+        tb: p.tb === "manual" ? "manual" : "avg",
       }));
     if (!phases.length)
       phases = [
@@ -723,6 +725,8 @@
         o.m = int(r.m, 800, 4000);
         const cid = int(r.cid, 1, 999999);
         if (cid) o.cid = cid;
+        const bn = int(r.bn, 1, 99999);
+        if (bn) o.bn = bn; // banner da corrida no jogo (img/races/<bn>.webp)
         o.ph = ids.has(r.ph) ? r.ph : phases[0].id;
         const adv = int(r.adv, 1, 99);
         if (adv) o.adv = adv;
@@ -732,8 +736,30 @@
       });
     const nicks = {};
     if (t.nicks && typeof t.nicks === "object")
-      for (const [k, v] of Object.entries(t.nicks).slice(0, 300))
-        if (typeof v === "string" && v) nicks[k.slice(0, 24)] = v.slice(0, 24);
+      for (const [k, v] of Object.entries(t.nicks).slice(0, 400))
+        if (typeof v === "string" && v) nicks[k.slice(0, 64)] = v.slice(0, 24);
+    const names = (a) =>
+      (Array.isArray(a) ? a : [])
+        .filter((x) => typeof x === "string" && x)
+        .slice(0, 40)
+        .map((x) => x.slice(0, 24));
+    // grupos com nome (A, B…): jogadores de cada um, para a tabela usar o nome certo
+    const groups = {};
+    if (t.groups && typeof t.groups === "object")
+      for (const [k, v] of Object.entries(t.groups).slice(0, 26))
+        if (names(v).length) groups[k.slice(0, 12)] = names(v);
+    // desempates decididos (roleta): por fase, listas na ordem em que ficaram
+    const order = {};
+    if (t.order && typeof t.order === "object")
+      for (const [k, v] of Object.entries(t.order))
+        if (ids.has(k) && Array.isArray(v))
+          order[k] = v.map(names).filter((x) => x.length > 1);
+    // salas montadas antes da corrida (quem corre com quem)
+    const rooms = {};
+    if (t.rooms && typeof t.rooms === "object")
+      for (const r of races)
+        if (Array.isArray(t.rooms[r.id]))
+          rooms[r.id] = t.rooms[r.id].map(names).filter((x) => x.length);
     const results = {};
     if (t.results && typeof t.results === "object")
       for (const r of races) {
@@ -748,9 +774,10 @@
               .filter((x) => x && Number.isInteger(x.p))
               .slice(0, 18)
               .map((x) => ({
-                tn: str(x.tn, 24),
+                tn: str(x.tn, 40),
                 p: x.p,
                 n: str(x.n, 60),
+                ...(x.npc ? { npc: true } : {}),
               })),
           }));
       }
@@ -770,6 +797,9 @@
       phases,
       races,
       nicks,
+      groups,
+      order,
+      rooms,
       results,
       rev: Number.isFinite(t.rev) ? t.rev : 0,
       ...(t.builtin ? { builtin: true } : {}),
@@ -862,16 +892,33 @@
    * (NPCs e Umas sem treinador ficam de fora, mas contam na colocação). k = chave do replay.
    */
   function tourneyRoom(j) {
+    // NPC (entra no lugar de quem faltou): fica com o nome dele, para o organizador ligar
+    // ao jogador ("NPC For Shoes = Torres"); sem apelido, não entra na classificação
     const h = (j.raceHorse || [])
-      .filter((rh) => rh && rh.trainerName && !(rh.mobId > 0))
-      .map((rh) => ({
-        tn: String(rh.trainerName).slice(0, 24),
-        p: (rh.finishOrder || 0) + 1,
-        n: String(rh.charaName || "").slice(0, 60),
-        c: rh.trainedCharaData && rh.trainedCharaData.cardId,
-      }))
+      .filter((rh) => rh && (rh.trainerName || rh.mobId > 0))
+      .map((rh) => {
+        const npc = !rh.trainerName || rh.mobId > 0;
+        return {
+          tn: npc
+            ? `NPC ${String(rh.charaName || "").slice(0, 36)}`
+            : String(rh.trainerName).trim().slice(0, 40),
+          p: (rh.finishOrder || 0) + 1,
+          n: String(rh.charaName || "").slice(0, 60),
+          ...(npc ? { npc: true } : {}),
+        };
+      })
       .sort((a, b) => a.p - b.p);
     return { k: String(j.randomSeed || "").slice(0, 40), h };
+  }
+
+  /**
+   * Jogador de um nick num replay: apelido só daquela corrida ("RTD-Q5:Halarp2HP"), o apelido
+   * geral, ou o próprio nick. NPC sem apelido: null (não entra na classificação).
+   */
+  function tourneyNick(t, raceId, x) {
+    const v = t.nicks[`${raceId}:${x.tn}`] || t.nicks[x.tn];
+    if (v) return v;
+    return x.npc ? null : x.tn;
   }
 
   /**
@@ -884,14 +931,14 @@
     t = t.phases ? t : normalizeTourney(t);
     const ph = t.phases.find((p) => p.id === phaseId) || t.phases[0];
     const races = t.races.filter((r) => r.ph === ph.id);
-    const nick = (tn) => t.nicks[tn] || tn;
     const rooms = [];
     for (const r of races)
       for (const room of t.results[r.id] || []) {
         const best = new Map();
         const all = new Map();
         for (const x of room.h) {
-          const who = nick(x.tn);
+          const who = tourneyNick(t, r.id, x);
+          if (!who) continue;
           if (!best.has(who) || x.p < best.get(who).p) best.set(who, x);
           if (!all.has(who)) all.set(who, []);
           all.get(who).push(x.p);
@@ -913,7 +960,8 @@
                   n: h.n,
                   adv: r.adv ? h.p <= r.adv : h.p === 1,
                 }))
-                .sort((a, b) => a.p - b.p),
+                .sort((a, b) => a.p - b.p)
+                .map((x, i) => ({ ...x, rank: i + 1 })),
             ),
         })),
       };
@@ -958,21 +1006,63 @@
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(row);
     }
+    // desempate pela roleta: posição de cada um na lista do empate decidido
+    const manual = (a, b) => {
+      if (ph.tb !== "manual") return 0;
+      for (const o of t.order[ph.id] || []) {
+        const i = o.indexOf(a.who),
+          j = o.indexOf(b.who);
+        if (i >= 0 && j >= 0) return i - j;
+      }
+      return 0;
+    };
+    const decided = (a, b) =>
+      (t.order[ph.id] || []).some(
+        (o) => o.includes(a.who) && o.includes(b.who),
+      );
     const list = [...groups.values()].map((g) => {
       g.sort(
         (a, b) =>
           b.pts - a.pts ||
+          manual(a, b) ||
           a.sum / a.races - b.sum / b.races ||
           a.who.localeCompare(b.who),
       );
       g.forEach((row, i) => (row.adv = !!ph.adv && i < ph.adv));
+      g.forEach((row, i) => {
+        const near = [g[i - 1], g[i + 1]].filter((x) => x && x.pts === row.pts);
+        // empate que decide vaga: decidido na roleta ou ainda em aberto (só com roleta)
+        if (ph.tb === "manual" && ph.adv && near.some((x) => x.adv !== row.adv))
+          row.tie = near.some((x) => x.adv !== row.adv && decided(row, x))
+            ? "roulette"
+            : "open";
+      });
       return g;
     });
-    // grupos grandes primeiro; dentro disso, pela ordem alfabética do líder
-    list.sort(
-      (a, b) => b.length - a.length || a[0].who.localeCompare(b[0].who),
+    // nome de cada grupo: o da lista de grupos do campeonato (A, B…) ou pela ordem
+    const named = list.map((g) => {
+      const hit = Object.entries(t.groups).find(([, ns]) =>
+        g.some((row) => ns.includes(row.who)),
+      );
+      return { name: hit ? hit[0] : "", rows: g };
+    });
+    named.sort(
+      (a, b) =>
+        (a.name || "~").localeCompare(b.name || "~") ||
+        b.rows.length - a.rows.length ||
+        a.rows[0].who.localeCompare(b.rows[0].who),
     );
-    return { kind: "points", races, groups: list };
+    let k = 0;
+    for (const g of named)
+      if (!g.name) {
+        while (t.groups[String.fromCharCode(65 + k)]) k++;
+        g.name = String.fromCharCode(65 + k++);
+      }
+    return {
+      kind: "points",
+      races,
+      groups: named.map((g) => Object.assign(g.rows, { name: g.name })),
+    };
   }
 
   /**
@@ -2533,6 +2623,7 @@
     tourneyPoints,
     tourneySummary,
     tourneyRoom,
+    tourneyNick,
     tourneyStandings,
     isLohId,
     LOH_RANKS,

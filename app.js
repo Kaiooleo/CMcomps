@@ -547,7 +547,11 @@
   let tourStore = loadTours();
   /** Todos os campeonatos: os deste navegador e o que vem com o site (se não foi editado). */
   function allTours() {
-    const list = [...tourStore];
+    // o do site vale sobre uma cópia deste navegador mais antiga que ele
+    const list = tourStore.filter(
+      (t) =>
+        !(TOUR_BUILTIN && t.id === TOUR_BUILTIN.id && t.rev < TOUR_BUILTIN.rev),
+    );
     if (TOUR_BUILTIN && !list.some((t) => t.id === TOUR_BUILTIN.id))
       list.push(TOUR_BUILTIN);
     return list;
@@ -674,21 +678,282 @@
       .join(" · ");
   }
 
+  /* ---------- página do campeonato: Overview (todos) e My run (você) ---------- */
+  const TOUR_TAB_KEY = "cmcomps:tourtab";
+  const TOUR_ME_KEY = "cmcomps:tourme";
+  const readJson = (k) => {
+    try {
+      return JSON.parse(localStorage.getItem(k) || "{}") || {};
+    } catch {
+      return {};
+    }
+  };
+  const writeJson = (k, v) => {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch {
+      /* sem localStorage */
+    }
+  };
+  /** Jogadores do campeonato (grupos, salas e resultados), já com os apelidos. */
+  function tourPlayers(t) {
+    const out = new Set(Object.values(t.groups).flat());
+    for (const rs of Object.values(t.rooms))
+      rs.flat().forEach((n) => out.add(n));
+    for (const r of t.races)
+      for (const room of t.results[r.id] || [])
+        for (const x of room.h) {
+          const w = L.tourneyNick(t, r.id, x);
+          if (w) out.add(w);
+        }
+    return [...out].sort((a, b) => a.localeCompare(b));
+  }
+  /** Quem você é neste campeonato: escolhido aqui ou pelo nome do perfil (nick do jogo). */
+  function tourMe(t) {
+    const saved = readJson(TOUR_ME_KEY)[t.id];
+    if (saved) return saved;
+    const nm = (typeof getName === "function" && getName()) || "";
+    if (!nm) return "";
+    const players = tourPlayers(t);
+    return (
+      t.nicks[nm] ||
+      players.find((p) => p.toLowerCase() === nm.toLowerCase()) ||
+      ""
+    );
+  }
+  const raceBanner = (r, cls = "rbn") =>
+    r.bn
+      ? `<img class="${cls}" src="img/races/${r.bn}.webp" alt="" width="64" height="32" loading="lazy">`
+      : "";
+
   function viewTour() {
     setNav("tour");
+    const tabs = readJson(TOUR_TAB_KEY);
+    const tab = tabs[TOUR.id] === "ov" ? "ov" : "me";
+    const dates = TOUR.races
+      .map((r) => r.date)
+      .filter(Boolean)
+      .sort();
+    $("#app").innerHTML = `
+  <section class="cmhead tourhead">
+    <div class="ttl"><div class="label">Tournament</div><h1>${esc(TOUR.name)}</h1></div>
+    <div class="meta">${dates.length ? `<span class="chip">${esc(fmtDate(dates[0]))} – ${esc(fmtDate(dates.at(-1)))}</span>` : ""}${TOUR.time ? `<span class="chip">${esc(TOUR.time)}</span>` : ""}${TOUR.note ? `<span class="chip">${esc(TOUR.note)}</span>` : ""}<span class="chip">${esc(tourRules(TOUR))}</span></div>
+    <div class="nav2"><a class="btn" href="#tours">All tournaments</a><a class="btn" href="#tedit-${esc(TOUR.id)}">Edit</a><button type="button" class="btn" id="t-share">Share</button></div>
+  </section>
+  <nav class="tourtabs" role="tablist" aria-label="Tournament">
+    <button type="button" role="tab" data-ttab="ov" aria-selected="${tab === "ov"}">Overview</button>
+    <button type="button" role="tab" data-ttab="me" aria-selected="${tab === "me"}">My run</button>
+  </nav>
+  ${tab === "ov" ? overviewHtml() : myRunHtml()}`;
+    $("#t-share").addEventListener("click", () => shareTour(TOUR));
+    document.querySelectorAll("[data-ttab]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const t2 = readJson(TOUR_TAB_KEY);
+        t2[TOUR.id] = b.dataset.ttab;
+        writeJson(TOUR_TAB_KEY, t2);
+        viewTour();
+      }),
+    );
+    document.querySelectorAll("[data-stall]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const k = `tst-${TOUR.id}-${b.dataset.stall}`;
+        FOLDS[k] = !FOLDS[k];
+        writeJson(FOLD_KEY, FOLDS);
+        viewTour();
+      }),
+    );
+    const who = $("#t-me");
+    if (who)
+      who.addEventListener("change", () => {
+        const m = readJson(TOUR_ME_KEY);
+        if (who.value) m[TOUR.id] = who.value;
+        else delete m[TOUR.id];
+        writeJson(TOUR_ME_KEY, m);
+        viewTour();
+      });
+  }
+
+  /* ----- Overview ----- */
+  function overviewHtml() {
+    const bans = TOUR.bans
+      .map((b) => {
+        const c = CAT.chars.find((x) => x.n === b);
+        return `<span class="tban"><span class="av">${c ? charImg(c.n, true) : ""}</span><s>${esc(b)}</s></span>`;
+      })
+      .join("");
+    const fmt = TOUR.phases
+      .map((ph) => {
+        const rs = TOUR.races.filter((r) => r.ph === ph.id);
+        if (ph.kind === "points")
+          return `<div class="tfmt"><b>${esc(ph.name)}</b><small>${rs.length} races · points per place${ph.adv ? ` · top ${ph.adv} of each group go on` : ""}</small></div>`;
+        return rs
+          .map(
+            (r) =>
+              `<div class="tfmt"><b>${esc(r.label || r.nm)}</b><small>${(TOUR.rooms[r.id] || []).length > 1 ? `${TOUR.rooms[r.id].length} rooms · ` : ""}${r.adv ? `top ${r.adv} go on` : "1st is the champion"}</small></div>`,
+          )
+          .join("");
+      })
+      .join("");
+    const ptsPh = TOUR.phases.find((p) => p.kind === "points");
+    const today = new Date().toISOString().slice(0, 10);
+    const next = TOUR.races.find((r) => r.date >= today);
+    const rows = TOUR.races
+      .map((r) => {
+        const rooms = (TOUR.results[r.id] || []).length;
+        return `<a class="trace ov ${next && next.id === r.id ? "next" : ""}" href="#race-${esc(r.id)}">
+        <span class="tdate">${r.date ? `<b class="num">${esc(r.date.slice(8))}</b><small>${esc(fmtShort(r.date).split(" ")[0])}</small>` : "<small>—</small>"}</span>
+        ${raceBanner(r)}
+        <span class="tinfo"><small class="label">${esc(r.label)}</small><b>${esc(r.nm)}</b><small>${esc(raceLine(r))}</small></span>
+        <span class="tres"><small class="${rooms ? "ok" : "muted"}">${rooms ? `Done · ${rooms} room${rooms > 1 ? "s" : ""}` : next && next.id === r.id ? "Next" : ""}</small></span>
+      </a>`;
+      })
+      .join("");
+    const racesOpen = foldOpen(`tr-${TOUR.id}`, true);
+    return `
+  <section class="row2">
+    <div class="panel"><div class="label">Format</div><div class="tfmts">${fmt}</div>
+      ${ptsPh ? `<p class="note">Points: ${ptsPh.points.map((p, i) => `${ordinal(i + 1)} ${p}`).join(" · ")}${ptsPh.tb === "manual" ? ". Ties at the cut: roulette." : ""}</p>` : ""}</div>
+    ${bans ? `<div class="panel"><div class="label">Ban list</div><div class="tbans">${bans}</div>${TOUR.versions ? '<p class="note">Other versions of these characters are banned too.</p>' : ""}</div>` : ""}
+  </section>
+  <section class="panel ${foldCls(racesOpen)}">
+    ${foldHead(`tr-${TOUR.id}`, "Races", next ? `Next: ${esc(next.label || next.nm)}${next.date ? `, ${esc(fmtShort(next.date))}` : ""}` : `${TOUR.races.length} races`, racesOpen)}
+    <div class="foldb"><div class="traces">${rows || '<p class="empty">No races yet.</p>'}</div></div>
+  </section>
+  ${TOUR.phases.map((ph) => (ph.kind === "points" ? pointsHtml(ph) : raceRoomsHtml(ph))).join("")}`;
+  }
+
+  /** Classificação de uma fase de pontos: um quadro por grupo. */
+  function pointsHtml(ph) {
+    const st = L.tourneyStandings(TOUR, ph.id);
+    if (!st.groups.length) return "";
+    const me = tourMe(TOUR);
+    const all = !!FOLDS[`tst-${TOUR.id}-${ph.id}`];
+    const top = (ph.adv || 4) + 1;
+    const head = st.races
+      .map(
+        (r) =>
+          `<th class="num" title="${esc(r.nm)}">${esc(shortLabel(r))}</th>`,
+      )
+      .join("");
+    const tables = st.groups
+      .map(
+        (
+          g,
+        ) => `<div class="tgroup"><div class="tgh"><b>Group ${esc(g.name)}</b><small class="muted">${esc(g[0].who)} leads</small></div>
+        <div class="tplanwrap"><table class="tstand"><thead><tr><th>#</th><th>Player</th>${head}<th class="num">Pts</th></tr></thead><tbody>${g
+          .filter((row, i) => all || i < top)
+          .map(
+            (row, i) =>
+              `<tr class="${row.adv ? "adv" : ""} ${ph.adv && i === ph.adv - 1 ? "cut" : ""} ${row.who === me ? "mine" : ""}"><td class="num">${i + 1}</td><th>${esc(row.who)}${row.tie ? ` <span class="ttie ${row.tie}">${row.tie === "roulette" ? "roulette" : "tie"}</span>` : ""}</th>${st.races.map((r) => `<td class="num ${row.res[r.id] === 1 ? "win" : ""}">${row.res[r.id] || "–"}</td>`).join("")}<td class="num"><b>${row.pts}</b></td></tr>`,
+          )
+          .join("")}</tbody></table></div></div>`,
+      )
+      .join("");
+    const key = `tp-${TOUR.id}-${ph.id}`;
+    const open = foldOpen(key, true);
+    const leaders = st.groups.map((g) => g[0].who).join(", ");
+    return `<section class="panel tstands ${foldCls(open)}">
+    <div class="tfh">${foldHead(key, `Standings · ${esc(ph.name)}`, `Leaders: ${esc(leaders)}`, open)}<button type="button" class="btn tall" data-stall="${esc(ph.id)}" aria-pressed="${!all}">${all ? "All" : `Top ${top}`}</button></div>
+    <div class="foldb"><div class="tgroups">${tables}</div>
+    <p class="note">▍ goes on · - - - cut line${ph.tb === "manual" ? " · roulette: tie decided by roulette" : ""}</p></div>
+  </section>`;
+  }
+
+  /**
+   * Corridas de uma fase de colocação (semifinal, final): resultado de cada sala; antes da
+   * corrida, as salas montadas ou as vagas vindas da corrida anterior; na última, o pódio.
+   */
+  function raceRoomsHtml(ph) {
+    const me = tourMe(TOUR);
+    const rs = TOUR.races.filter((r) => r.ph === ph.id);
+    return rs
+      .map((r, ri) => {
+        const res = L.tourneyStandings(TOUR, ph.id).races.find(
+          (x) => x.race.id === r.id,
+        );
+        const done = res && res.rooms.length;
+        const last = !r.adv && ri === rs.length - 1;
+        const roomTable = (
+          rows,
+          i,
+          n,
+        ) => `<div class="tgroup"><div class="tgh"><b>${n > 1 ? `Room ${i + 1}` : last ? "Finalists" : "Players"}</b>${done ? "" : '<span class="twait">Waiting for the race</span>'}</div>
+          <div class="sfrace">${raceBanner(r, "rbn sm")}<small class="muted">${esc(r.nm)} · ${esc(raceLine(r))}</small></div>
+          <table class="tstand troomt"><thead><tr><th class="num">Place</th><th>Player</th><th>${done ? "Uma" : ""}</th></tr></thead><tbody>${rows
+            .map(
+              (x, k) =>
+                `<tr class="${r.adv && k === r.adv - 1 ? "cut" : ""} ${x.adv ? "adv" : ""} ${x.who === me ? "mine" : ""}"><td class="num">${x.rank ? ordinal(x.rank) : "–"}</td><td class="${x.slot ? "muted" : ""}">${esc(x.who)}</td><td class="muted">${esc(x.n || "")}</td></tr>`,
+            )
+            .join("")}</tbody></table></div>`;
+        let body;
+        if (done)
+          body = res.rooms
+            .map((room, i) => roomTable(room, i, res.rooms.length))
+            .join("");
+        else if ((TOUR.rooms[r.id] || []).length)
+          body = TOUR.rooms[r.id]
+            .map((ns, i, a) =>
+              roomTable(
+                ns.map((who) => ({ who })),
+                i,
+                a.length,
+              ),
+            )
+            .join("");
+        else {
+          // vagas: as primeiras colocações de cada sala da corrida anterior da fase
+          const prev = rs[ri - 1];
+          const nr = prev
+            ? (TOUR.rooms[prev.id] || TOUR.results[prev.id] || []).length || 1
+            : 0;
+          const slots =
+            prev && prev.adv
+              ? Array.from({ length: prev.adv }, (_, k) =>
+                  Array.from({ length: nr }, (_, g) => ({
+                    who: `${ordinal(k + 1)}${nr > 1 ? ` of room ${g + 1}` : ""} · ${prev.label || prev.nm}`,
+                    slot: true,
+                  })),
+                ).flat()
+              : [];
+          body = slots.length ? roomTable(slots, 0, 1) : "";
+        }
+        let podium = "";
+        if (last) {
+          const top3 = done ? res.rooms[0].slice(0, 3) : [];
+          const nm = (i) => (top3[i] ? esc(top3[i].who) : "?");
+          podium = `<div class="tgroup"><div class="tgh"><b>Podium</b>${r.date ? `<span class="twait">${esc(fmtShort(r.date))}</span>` : ""}</div><div class="tpod"><div class="p2"><small>2nd</small><b>${nm(1)}</b></div><div class="p1"><small>Champion</small><b>${nm(0)}</b></div><div class="p3"><small>3rd</small><b>${nm(2)}</b></div></div></div>`;
+        }
+        if (!body && !podium) return "";
+        const key = `trr-${TOUR.id}-${r.id}`;
+        const open = foldOpen(key, true);
+        const title = `${esc(r.label || r.nm)}${r.date ? ` · ${esc(fmtShort(r.date))}` : ""} · ${r.adv ? `top ${r.adv}${(TOUR.rooms[r.id] || []).length > 1 ? " of each room" : ""} go on` : "1st is the champion"}`;
+        const sum = done
+          ? `Winner${res.rooms.length > 1 ? "s" : ""}: ${res.rooms.map((x) => esc(x[0].who)).join(", ")}`
+          : me && (TOUR.rooms[r.id] || []).some((ns) => ns.includes(me))
+            ? `You are in room ${TOUR.rooms[r.id].findIndex((ns) => ns.includes(me)) + 1}`
+            : "Waiting for the race";
+        return `<section class="panel ${foldCls(open)}">${foldHead(key, title, sum, open)}<div class="foldb"><div class="tgroups ${last ? "tfinal" : ""}">${podium}${body}</div></div></section>`;
+      })
+      .join("");
+  }
+
+  /* ----- My run ----- */
+  function myRunHtml() {
     const s = L.tourneySummary(TOUR, DATA);
     const today = new Date().toISOString().slice(0, 10);
     const next = TOUR.races.find((r) => r.date >= today);
+    const me = tourMe(TOUR);
+    const players = tourPlayers(TOUR);
     const row = (r) => {
       const d = DATA[r.id];
       const t = d && d.team[0];
       const picks = L.tourneyPicks(TOUR, d);
-      const pos = d && d.pos;
+      const pos = (d && d.pos) || myPlace(r, me);
       return `<a class="trace ${L.tourneyPhase(TOUR, r).kind === "points" ? "qual" : "final"} ${next && next.id === r.id ? "next" : ""}" href="#race-${esc(r.id)}">
         <span class="tdate">${r.date ? `<b class="num">${esc(r.date.slice(8))}</b><small>${esc(fmtShort(r.date).split(" ")[0])}</small>` : "<small>—</small>"}</span>
         <span class="tinfo"><small class="label">${esc(r.label)}</small><b>${esc(r.nm)}</b><small>${esc(raceLine(r))}</small><small class="tcond">${esc(raceCond(r))}</small></span>
         <span class="tuma">${NPICK() > 1 ? (picks.length ? `<span class="avs">${picks.map((u) => `<span class="av" title="${esc(u.n)}">${charImg(u.n, true)}</span>`).join("")}</span><span class="tname"><small>${picks.length} / ${NPICK()}</small>${optsMini(d)}</span>` : '<span class="pick">Choose Umas</span>') : t && t.n ? `<span class="av">${charImg(t.n, true)}</span><span class="tname"><span>${esc(t.n)}</span>${t.st ? `<small class="${stClass(t.st)}">${esc(t.st)}</small>` : '<small class="muted">No style</small>'}${optsMini(d)}</span>` : '<span class="pick">Choose Uma</span>'}</span>
-        <span class="tres">${NPICK() > 1 ? (picks.some((u) => u.tp) ? `<b class="num">${ordinal(Math.min(...picks.filter((u) => u.tp).map((u) => u.tp)))}</b><small>${esc(teamOutcome(r, d).split(" → ").pop())}</small>` : '<small class="muted">No result</small>') : pos ? `<b class="num">${ordinal(pos)}</b><small>${esc(raceOutcome(r, pos))}</small>` : '<small class="muted">No result</small>'}</span>
+        <span class="tres">${NPICK() > 1 && picks.some((u) => u.tp) ? `<b class="num">${ordinal(Math.min(...picks.filter((u) => u.tp).map((u) => u.tp)))}</b><small>${esc(teamOutcome(r, d).split(" → ").pop())}</small>` : pos ? `<b class="num">${ordinal(pos)}</b><small>${esc(raceOutcome(r, pos))}</small>` : '<small class="muted">No result</small>'}</span>
       </a>`;
     };
     const phases = TOUR.phases
@@ -698,94 +963,65 @@
         return `${TOUR.phases.length > 1 ? `<div class="label sub">${esc(ph.name)}</div>` : ""}${rs.map(row).join("")}`;
       })
       .join("");
-    const bans = TOUR.bans
-      .map((b) => {
-        const c = CAT.chars.find((x) => x.n === b);
-        return `<span class="tban"><span class="av">${c ? charImg(c.n, true) : ""}</span>${esc(b)}</span>`;
-      })
-      .join("");
+    // você na classificação (fase de pontos com replays)
     const ptsPh = TOUR.phases.find((p) => p.kind === "points");
-    const nextPh = ptsPh && TOUR.phases[TOUR.phases.indexOf(ptsPh) + 1];
-    const dates = TOUR.races
-      .map((r) => r.date)
-      .filter(Boolean)
-      .sort();
-    $("#app").innerHTML = `
-  <section class="cmhead tourhead">
-    <div class="ttl"><div class="label">Tournament</div><h1>${esc(TOUR.name)}</h1></div>
-    <div class="meta">${dates.length ? `<span class="chip">${esc(fmtDate(dates[0]))} – ${esc(fmtDate(dates.at(-1)))}</span>` : ""}${TOUR.note ? `<span class="chip">${esc(TOUR.note)}</span>` : ""}<span class="chip">${esc(tourRules(TOUR))}</span></div>
-    <div class="nav2"><a class="btn" href="#tours">All tournaments</a><a class="btn" href="#tedit-${esc(TOUR.id)}">Edit</a><button type="button" class="btn" id="t-share">Share</button></div>
-  </section>
-  <section class="row2">
-    ${
-      ptsPh
-        ? `<div class="panel tsum">
-      <div class="label">${esc(ptsPh.name)}</div>
-      <div class="wr"><b class="num">${s.pts}</b><span>points · ${s.done} / ${s.quals} races</span></div>
-      <p class="note">${ptsPh.adv ? `Top ${ptsPh.adv} of each group go to ${esc(nextPh ? nextPh.name : "the next phase")}. ` : ""}Points per place: ${ptsPh.points.map((p, i) => `${ordinal(i + 1)} ${p}`).join(" · ")}.</p>
-    </div>`
-        : ""
+    const st = ptsPh && L.tourneyStandings(TOUR, ptsPh.id);
+    const grp = st && me && st.groups.find((g) => g.some((x) => x.who === me));
+    let cards = "";
+    let bars = "";
+    if (grp) {
+      const i = grp.findIndex((x) => x.who === me);
+      const mine = grp[i];
+      const adv = ptsPh.adv || 0;
+      const rivals = adv ? grp[mine.adv ? adv : adv - 1] : null;
+      const gap = rivals ? mine.pts - rivals.pts : null;
+      const max = st.races.length * (ptsPh.points[0] || 0);
+      cards = `<section class="tcards4">
+        <div class="panel tstat ac"><div class="label">Group ${esc(grp.name)}</div><b>${ordinal(i + 1)}</b><small>of ${grp.length}${adv ? (mine.adv ? " · goes on" : " · below the cut") : ""}</small></div>
+        <div class="panel tstat"><div class="label">Points</div><b class="num">${mine.pts}</b><small>${mine.races} of ${st.races.length} races · max ${max}</small></div>
+        ${rivals ? `<div class="panel tstat"><div class="label">${mine.adv ? "Over the cut" : "To the cut"}</div><b class="num">${gap > 0 ? "+" : ""}${gap}</b><small>${mine.adv ? "over" : "behind"} ${ordinal(grp.indexOf(rivals) + 1)} (${esc(rivals.who)}, ${rivals.pts})</small></div>` : ""}
+        ${next ? `<div class="panel tstat"><div class="label">Next</div><b>${next.date ? esc(fmtShort(next.date)) : "—"}</b><small>${esc(next.label || next.nm)}${(TOUR.rooms[next.id] || []).some((ns) => ns.includes(me)) ? ` · room ${TOUR.rooms[next.id].findIndex((ns) => ns.includes(me)) + 1}` : ""}</small></div>` : ""}
+      </section>`;
+      const top = grp[0].pts || 1;
+      const key = `tb-${TOUR.id}`;
+      const open = foldOpen(key, true);
+      bars = `<section class="panel ${foldCls(open)}">${foldHead(key, `Group ${esc(grp.name)} · points`, `${ordinal(i + 1)} with ${mine.pts}`, open)}<div class="foldb"><div class="tbars">${grp
+        .map(
+          (x, k) =>
+            `${adv && k === adv ? '<div class="tbcut"><small>cut</small></div>' : ""}<div class="tbrow ${x.adv ? "adv" : ""} ${x.who === me ? "mine" : ""}"><span>${esc(x.who)}</span><i style="width:${((x.pts / top) * 100).toFixed(1)}%"></i><b class="num">${x.pts}</b></div>`,
+        )
+        .join("")}</div></div></section>`;
     }
-    ${bans ? `<div class="panel"><div class="label">Ban list</div><div class="tbans">${bans}</div></div>` : ""}
-  </section>
+    return `
+  ${players.length ? `<div class="toptbar tme"><label>You are <select id="t-me"><option value="">—</option>${players.map((p) => `<option ${p === me ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label></div>` : ""}
+  ${
+    cards ||
+    (ptsPh
+      ? `<section class="row2"><div class="panel tsum"><div class="label">${esc(ptsPh.name)}</div><div class="wr"><b class="num">${s.pts}</b><span>points · ${s.done} / ${s.quals} races</span></div></div></section>`
+      : "")
+  }
+  ${bars}
   <section class="panel">
-    <div class="label">Races</div>
+    <div class="label">Your races</div>
     <div class="traces">${phases || '<p class="empty">No races yet.</p>'}</div>
   </section>
-  ${standingsHtml()}
   ${plannerHtml()}
   <section class="panel">
     <div class="label">Characters used (${s.used.length})</div>
     <p class="tused">${s.used.length ? s.used.map(esc).join(" · ") : "None yet."}</p>
   </section>`;
-    $("#t-share").addEventListener("click", () => shareTour(TOUR));
+  }
+  /** Sua colocação numa corrida pelos replays (quando você não marcou na página da corrida). */
+  function myPlace(r, me) {
+    if (!me) return null;
+    let best = null;
+    for (const room of TOUR.results[r.id] || [])
+      for (const x of room.h)
+        if (L.tourneyNick(TOUR, r.id, x) === me && (!best || x.p < best))
+          best = x.p;
+    return best;
   }
 
-  /** Classificação de todos (pelos replays importados nas corridas), fase por fase. */
-  function standingsHtml() {
-    const out = TOUR.phases
-      .map((ph) => {
-        const st = L.tourneyStandings(TOUR, ph.id);
-        if (st.kind === "points") {
-          if (!st.groups.length) return "";
-          const head = st.races
-            .map((r) => `<th title="${esc(r.nm)}">${esc(shortLabel(r))}</th>`)
-            .join("");
-          const tables = st.groups
-            .map(
-              (
-                g,
-                gi,
-              ) => `<div class="tgroup">${st.groups.length > 1 ? `<div class="label sub">Group ${String.fromCharCode(65 + gi)}</div>` : ""}
-            <div class="tplanwrap"><table class="tstand"><thead><tr><th>#</th><th></th>${head}<th>Pts</th></tr></thead><tbody>${g
-              .map(
-                (row, i) =>
-                  `<tr class="${row.adv ? "adv" : ""}"><td class="num">${i + 1}</td><th>${esc(row.who)}</th>${st.races.map((r) => `<td class="num">${row.res[r.id] || ""}</td>`).join("")}<td class="num"><b>${row.pts}</b></td></tr>`,
-              )
-              .join("")}</tbody></table></div></div>`,
-            )
-            .join("");
-          return `<div class="label sub">${esc(ph.name)}</div>${tables}`;
-        }
-        const rs = st.races.filter((x) => x.rooms.length);
-        if (!rs.length) return "";
-        return `<div class="label sub">${esc(ph.name)}</div>${rs
-          .map(
-            (x) =>
-              `<div class="tgroup"><b>${esc(x.race.label || x.race.nm)}</b>${x.rooms
-                .map(
-                  (room) =>
-                    `<ol class="troom">${room.map((h) => `<li class="${h.adv ? "adv" : ""}" value="${h.p}"><span>${esc(h.who)}</span><small class="muted">${esc(h.n)}</small></li>`).join("")}</ol>`,
-                )
-                .join("")}</div>`,
-          )
-          .join("")}`;
-      })
-      .join("");
-    return out
-      ? `<section class="panel"><div class="label">Standings</div>${out}</section>`
-      : "";
-  }
   const shortLabel = (r) =>
     (r.label || r.nm || "")
       .replace(/^Qualifier\s*/i, "Q")

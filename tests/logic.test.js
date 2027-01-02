@@ -1159,3 +1159,37 @@ test("campeonato com 3 Umas: colocação de cada Uma (tp) nos seus pontos", () =
   assert.equal(L.tourneySummary(mk("sum"), data).pts, 6);
   assert.equal(L.tourneySummary(mk("sum"), data).max, 15);
 });
+
+test("campeonato: NPC ligado a quem faltou, nomes dos grupos e desempate na roleta", () => {
+  const room = (...h) => ({
+    h: h.map(([tn, p, npc]) => ({ tn, p, ...(npc ? { npc: true } : {}) })),
+  });
+  const T = L.normalizeTourney({
+    phases: [
+      { id: "q", kind: "points", points: [3, 2, 1], adv: 1, tb: "manual" },
+    ],
+    races: [
+      { id: "Q1", ph: "q" },
+      { id: "Q2", ph: "q" },
+    ],
+    groups: { X: ["Ana", "Bia", "Cai"] },
+    order: { q: [["Bia", "Ana"]] },
+    nicks: { "Q2:NPC Foo": "Cai" },
+    results: {
+      Q1: [room(["Ana", 1], ["Bia", 2], ["Cai", 3])],
+      Q2: [room(["Bia", 1], ["Ana", 2], ["NPC Foo", 3, 1], ["NPC Bar", 4, 1])],
+    },
+  });
+  const [g] = L.tourneyStandings(T, "q").groups;
+  assert.equal(g.name, "X");
+  assert.deepEqual(
+    g.map((r) => [r.who, r.pts, r.adv, r.tie || ""]),
+    [
+      ["Bia", 5, true, "roulette"],
+      ["Ana", 5, false, "roulette"],
+      ["Cai", 2, false, ""],
+    ],
+    "o NPC da Q2 conta para a Cai; o NPC sem dono fica de fora",
+  );
+  assert.equal(L.tourneyNick(T, "Q1", { tn: "NPC Foo", npc: true }), null);
+});

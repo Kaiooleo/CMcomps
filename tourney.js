@@ -1,5 +1,6 @@
-// Campeonato entre amigos (fora dos PvPs oficiais). Para tirar do site depois que
-// acabar: apagar este arquivo e a linha <script src="tourney.js"> do index.html.
+// Road To Digital: campeonato entre amigos (fora dos PvPs oficiais), com os replays das salas.
+// Para tirar do site depois que acabar: apagar este arquivo e a linha <script src="tourney.js">
+// do index.html.
 // Os dados salvos ficam guardados com os ids "RTD-…" e não aparecem em lugar nenhum.
 window.CM_TOURNEY = {
   id: "rtd",
@@ -8,10 +9,24 @@ window.CM_TOURNEY = {
   time: "20:00 BRT",
   mood: "Great",
   size: 10,
+  rev: 1798858800000,
   bans: ["Oguri Cap", "Kitasan Black", "Nishino Flower"],
-  // pontos por colocação nas classificatórias (1º … 10º)
-  points: [15, 12, 10, 8, 6, 5, 4, 3, 2, 1],
-  advance: { qual: 4, semi: 5 }, // os 4 melhores do grupo vão à semi; os 5 melhores da semi à final
+  phases: [
+    {
+      id: "qual",
+      name: "Qualifiers",
+      kind: "points",
+      points: [15, 12, 10, 8, 6, 5, 4, 3, 2, 1],
+      adv: 4,
+      tb: "manual",
+    },
+    {
+      id: "final",
+      name: "Finals",
+      kind: "races",
+      share: true,
+    },
+  ],
   races: [
     {
       id: "RTD-Q1",
@@ -26,6 +41,7 @@ window.CM_TOURNEY = {
       se: "Fall",
       we: "Sunny",
       gr: "Firm",
+      bn: 1018,
     },
     {
       id: "RTD-Q2",
@@ -40,6 +56,7 @@ window.CM_TOURNEY = {
       se: "Winter",
       we: "Sunny",
       gr: "Firm",
+      bn: 1001,
     },
     {
       id: "RTD-Q3",
@@ -54,6 +71,7 @@ window.CM_TOURNEY = {
       se: "Winter",
       we: "Sunny",
       gr: "Firm",
+      bn: 1023,
     },
     {
       id: "RTD-Q4",
@@ -69,6 +87,7 @@ window.CM_TOURNEY = {
       se: "Winter",
       we: "Sunny",
       gr: "Firm",
+      bn: 1024,
     },
     {
       id: "RTD-Q5",
@@ -83,6 +102,7 @@ window.CM_TOURNEY = {
       se: "Spring",
       we: "Sunny",
       gr: "Firm",
+      bn: 2018,
     },
     {
       id: "RTD-SF",
@@ -97,6 +117,8 @@ window.CM_TOURNEY = {
       se: "Fall",
       we: "Rainy",
       gr: "Soft",
+      bn: 1016,
+      adv: 5,
     },
     {
       id: "RTD-F",
@@ -111,6 +133,1618 @@ window.CM_TOURNEY = {
       se: "Fall",
       we: "Rainy",
       gr: "Soft",
+      bn: 1016,
     },
   ],
+  groups: {
+    A: [
+      "Galetion",
+      "William",
+      "Sonetto",
+      "Truki",
+      "Louis",
+      "Perez",
+      "Biblos",
+      "Brunoha",
+      "Hayan",
+      "Altera",
+    ],
+    B: [
+      "Wizard45",
+      "Kuhora",
+      "Geny",
+      "Fera",
+      "Jack",
+      "Neu",
+      "Dory",
+      "Ebrincks",
+      "Kouve",
+      "Torres",
+    ],
+    C: [
+      "Alonez",
+      "Igaum",
+      "Emi",
+      "Jota",
+      "Braia",
+      "Ayza",
+      "Raven",
+      "Sonic",
+      "Miky",
+      "Akiyne",
+    ],
+    D: [
+      "Reiji",
+      "Kaio",
+      "Leo",
+      "Tapioka",
+      "Dago",
+      "4Queen",
+      "PP",
+      "Kay",
+      "Angelou",
+      "Y'mphalos",
+    ],
+    E: [
+      "GgNatsu",
+      "Frans",
+      "Kirell",
+      "Aqua",
+      "Sleeper",
+      "Jay",
+      "Hiko",
+      "Ricardo",
+      "Teles",
+      "Luskas",
+    ],
+  },
+  order: {
+    qual: [
+      ["Louis", "Biblos"],
+      ["Jota", "Sonic"],
+    ],
+  },
+  rooms: {
+    "RTD-SF": [
+      [
+        "Fera",
+        "Kirell",
+        "Alonez",
+        "William",
+        "4Queen",
+        "Igaum",
+        "Frans",
+        "Louis",
+        "Geny",
+        "Kaio",
+      ],
+      [
+        "GgNatsu",
+        "Reiji",
+        "Galetion",
+        "Wizard45",
+        "Jota",
+        "Sonetto",
+        "Leo",
+        "Emi",
+        "Kuhora",
+        "Aqua",
+      ],
+    ],
+  },
+  nicks: {
+    Halarp1HP: "Hayan",
+    Panthalassa: "Altera",
+    PepinoBR: "Perez",
+    "Louis Morra GM": "Louis",
+    "WIZARD VACALOS": "Wizard45",
+    "Sellen Glazer": "Geny",
+    "Fish Ball Cat": "Geny",
+    Lucas: "Geny",
+    "Dava Jonas": "Geny",
+    Torresmin: "Torres",
+    BoraBilAbacaxi: "Dory",
+    LaEle67receba: "Dory",
+    DoryAlter: "Dory",
+    IGAUM: "Igaum",
+    "J0TA－2": "Jota",
+    Volkspartei: "Emi",
+    Kuhakhu: "Braia",
+    Nuvity: "Braia",
+    GmtSonic: "Sonic",
+    miku: "Miky",
+    "RAVEN O INSANO": "Raven",
+    "YT＠4Queen": "4Queen",
+    Kaioo: "Kaio",
+    "Nebra Disk": "Leo",
+    "La Ele Prime": "PP",
+    DioEmperorLaEle: "PP",
+    Tambaqui: "PP",
+    CBFootJob: "PP",
+    "MedagliaD’Oro": "Dago",
+    Tucunare: "Dago",
+    angelou: "Angelou",
+    "Angelo Odeia GM": "Angelou",
+    "ApoHa do Sukuna": "Angelou",
+    ResenhaCancelaD: "Angelou",
+    "Mr Resenha Slop": "Angelou",
+    "Alis Glazer": "Frans",
+    "Build dGL Silva": "Frans",
+    "Engine No．9": "Frans",
+    Santos: "Frans",
+    "Frans！": "Frans",
+    ragna: "Ricardo",
+    ggnatsu: "GgNatsu",
+    Sleeperson: "Sleeper",
+    Willian: "William",
+    galetion: "Galetion",
+    brunoha: "Brunoha",
+    "Fera Eterna": "Fera",
+    "★ST☆ EBRINCKS": "Ebrincks",
+    AloneZ: "Alonez",
+    "★ST☆ Y’mphalos": "Y'mphalos",
+    hiko: "Hiko",
+    Tacunare: "Hiko",
+    "Eva Gabunda": "Hiko",
+    "Hugo Souzomeno": "Luskas",
+    Halarp2HP: "Jay",
+    "RTD-Q2:NPC For Shoes": "Torres",
+    "RTD-Q3:NPC Gorgeous Parfait": "Kouve",
+    "RTD-Q4:NPC Set Your Record": "Torres",
+    "RTD-Q4:NPC Atrum Grimoire": "Kuhora",
+    "RTD-Q4:NPC Place in Heaven": "Y'mphalos",
+    "RTD-Q5:NPC Desert Baby": "Torres",
+    "RTD-Q5:NPC Punipuni": "Y'mphalos",
+    "RTD-Q5:NPC Tutor Support": "Ricardo",
+    "Halarp1HP ": "Hayan",
+    "Panthalassa ": "Altera",
+    "PepinoBR ": "Perez",
+    "Louis Morra GM ": "Louis",
+    "WIZARD VACALOS ": "Wizard45",
+    "Sellen Glazer ": "Geny",
+    "Fish Ball Cat ": "Geny",
+    "Lucas ": "Geny",
+    "Dava Jonas ": "Geny",
+    "Torresmin ": "Torres",
+    "BoraBilAbacaxi ": "Dory",
+    "LaEle67receba ": "Dory",
+    "DoryAlter ": "Dory",
+    "IGAUM ": "Igaum",
+    "J0TA－2 ": "Jota",
+    "Volkspartei ": "Emi",
+    "Kuhakhu ": "Braia",
+    "Nuvity ": "Braia",
+    "GmtSonic ": "Sonic",
+    "miku ": "Miky",
+    "RAVEN O INSANO ": "Raven",
+    "YT＠4Queen ": "4Queen",
+    "Kaioo ": "Kaio",
+    "Nebra Disk ": "Leo",
+    "La Ele Prime ": "PP",
+    "DioEmperorLaEle ": "PP",
+    "Tambaqui ": "PP",
+    "CBFootJob ": "PP",
+    "MedagliaD’Oro ": "Dago",
+    "Tucunare ": "Dago",
+    "angelou ": "Angelou",
+    "Angelo Odeia GM ": "Angelou",
+    "ApoHa do Sukuna ": "Angelou",
+    "ResenhaCancelaD ": "Angelou",
+    "Mr Resenha Slop ": "Angelou",
+    "Alis Glazer ": "Frans",
+    "Build dGL Silva ": "Frans",
+    "Engine No．9 ": "Frans",
+    "Santos ": "Frans",
+    "Frans！ ": "Frans",
+    "ragna ": "Ricardo",
+    "ggnatsu ": "GgNatsu",
+    "Sleeperson ": "Sleeper",
+    "Willian ": "William",
+    "galetion ": "Galetion",
+    "brunoha ": "Brunoha",
+    "Fera Eterna ": "Fera",
+    "★ST☆ EBRINCKS ": "Ebrincks",
+    "AloneZ ": "Alonez",
+    "★ST☆ Y’mphalos ": "Y'mphalos",
+    "hiko ": "Hiko",
+    "Tacunare ": "Hiko",
+    "Eva Gabunda ": "Hiko",
+    "Hugo Souzomeno ": "Luskas",
+    "Halarp2HP ": "Jay",
+  },
+  results: {
+    "RTD-Q1": [
+      {
+        k: "1514669376",
+        h: [
+          {
+            tn: "IGAUM",
+            p: 1,
+            n: "Air Groove",
+          },
+          {
+            tn: "J0TA－2",
+            p: 2,
+            n: "Curren Chan",
+          },
+          {
+            tn: "Volkspartei",
+            p: 3,
+            n: "Fuji Kiseki",
+          },
+          {
+            tn: "Akiyne",
+            p: 4,
+            n: "Daitaku Helios",
+          },
+          {
+            tn: "Ayza",
+            p: 5,
+            n: "Daitaku Helios",
+          },
+          {
+            tn: "RAVEN O INSANO",
+            p: 6,
+            n: "Bamboo Memory",
+          },
+          {
+            tn: "AloneZ",
+            p: 7,
+            n: "Daiichi Ruby",
+          },
+          {
+            tn: "miku",
+            p: 8,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Kuhakhu",
+            p: 9,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "GmtSonic",
+            p: 10,
+            n: "Fuji Kiseki",
+          },
+        ],
+      },
+      {
+        k: "355869830",
+        h: [
+          {
+            tn: "Willian",
+            p: 1,
+            n: "Daitaku Helios",
+          },
+          {
+            tn: "galetion",
+            p: 2,
+            n: "Ines Fujin",
+          },
+          {
+            tn: "Sonetto",
+            p: 3,
+            n: "Grass Wonder",
+          },
+          {
+            tn: "brunoha",
+            p: 4,
+            n: "Fuji Kiseki",
+          },
+          {
+            tn: "Truki",
+            p: 5,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Louis",
+            p: 6,
+            n: "Fine Motion",
+          },
+          {
+            tn: "Biblos",
+            p: 7,
+            n: "Mejiro Palmer",
+          },
+          {
+            tn: "PepinoBR",
+            p: 8,
+            n: "El Condor Pasa",
+          },
+          {
+            tn: "Halarp1HP",
+            p: 9,
+            n: "Silence Suzuka",
+          },
+          {
+            tn: "Panthalassa",
+            p: 10,
+            n: "Twin Turbo",
+          },
+        ],
+      },
+      {
+        k: "1740746784",
+        h: [
+          {
+            tn: "Alis Glazer",
+            p: 1,
+            n: "Ines Fujin",
+          },
+          {
+            tn: "ggnatsu",
+            p: 2,
+            n: "Yamanin Zephyr",
+          },
+          {
+            tn: "hiko",
+            p: 3,
+            n: "Narita Taishin",
+          },
+          {
+            tn: "Aqua",
+            p: 4,
+            n: "Daitaku Helios",
+          },
+          {
+            tn: "Sleeperson",
+            p: 5,
+            n: "Bamboo Memory",
+          },
+          {
+            tn: "ragna",
+            p: 6,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Jay",
+            p: 7,
+            n: "Ines Fujin",
+          },
+          {
+            tn: "Teles",
+            p: 8,
+            n: "Seeking the Pearl",
+          },
+          {
+            tn: "Luskas",
+            p: 9,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Kirell",
+            p: 10,
+            n: "Fine Motion",
+          },
+        ],
+      },
+      {
+        k: "1510885944",
+        h: [
+          {
+            tn: "Kuhora",
+            p: 1,
+            n: "Silence Suzuka",
+          },
+          {
+            tn: "WIZARD VACALOS",
+            p: 2,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Dory",
+            p: 3,
+            n: "Mihono Bourbon",
+          },
+          {
+            tn: "Jack",
+            p: 4,
+            n: "Silence Suzuka",
+          },
+          {
+            tn: "Kouve",
+            p: 5,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Torresmin",
+            p: 6,
+            n: "Seeking the Pearl",
+          },
+          {
+            tn: "Neu",
+            p: 7,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Sellen Glazer",
+            p: 8,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Fera Eterna",
+            p: 9,
+            n: "Fuji Kiseki",
+          },
+          {
+            tn: "★ST☆ EBRINCKS",
+            p: 10,
+            n: "Fuji Kiseki",
+          },
+        ],
+      },
+      {
+        k: "1243513175",
+        h: [
+          {
+            tn: "YT＠4Queen",
+            p: 1,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Nebra Disk",
+            p: 2,
+            n: "Daitaku Helios",
+          },
+          {
+            tn: "Kaioo",
+            p: 3,
+            n: "Bamboo Memory",
+          },
+          {
+            tn: "Reiji",
+            p: 4,
+            n: "Daitaku Helios",
+          },
+          {
+            tn: "MedagliaD’Oro",
+            p: 5,
+            n: "Air Groove",
+          },
+          {
+            tn: "La Ele Prime",
+            p: 6,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Tapioka",
+            p: 7,
+            n: "Daiichi Ruby",
+          },
+          {
+            tn: "★ST☆ Y’mphalos",
+            p: 8,
+            n: "Fuji Kiseki",
+          },
+          {
+            tn: "Kay",
+            p: 9,
+            n: "Daitaku Helios",
+          },
+          {
+            tn: "angelou",
+            p: 10,
+            n: "Silence Suzuka",
+          },
+        ],
+      },
+    ],
+    "RTD-Q2": [
+      {
+        k: "1359492804",
+        h: [
+          {
+            tn: "AloneZ",
+            p: 1,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "GmtSonic",
+            p: 2,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "IGAUM",
+            p: 3,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Kuhakhu",
+            p: 4,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "RAVEN O INSANO",
+            p: 5,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "J0TA－2",
+            p: 6,
+            n: "Agnes Digital",
+          },
+          {
+            tn: "Volkspartei",
+            p: 7,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "Ayza",
+            p: 8,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Akiyne",
+            p: 9,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "miku",
+            p: 10,
+            n: "Yamanin Zephyr",
+          },
+        ],
+      },
+      {
+        k: "1290232831",
+        h: [
+          {
+            tn: "ggnatsu",
+            p: 1,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "Build dGL Silva",
+            p: 2,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "Kirell",
+            p: 3,
+            n: "Hokko Tarumae",
+          },
+          {
+            tn: "Sleeperson",
+            p: 4,
+            n: "Yamanin Zephyr",
+          },
+          {
+            tn: "Aqua",
+            p: 5,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "ragna",
+            p: 6,
+            n: "El Condor Pasa",
+          },
+          {
+            tn: "hiko",
+            p: 7,
+            n: "Agnes Digital",
+          },
+          {
+            tn: "Jay",
+            p: 8,
+            n: "Agnes Digital",
+          },
+          {
+            tn: "Luskas",
+            p: 9,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "Teles",
+            p: 10,
+            n: "Shinko Windy",
+          },
+        ],
+      },
+      {
+        k: "1235673426",
+        h: [
+          {
+            tn: "Willian",
+            p: 1,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "Halarp1HP",
+            p: 2,
+            n: "Agnes Digital",
+          },
+          {
+            tn: "galetion",
+            p: 3,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Panthalassa",
+            p: 4,
+            n: "Shinko Windy",
+          },
+          {
+            tn: "Biblos",
+            p: 5,
+            n: "Agnes Digital",
+          },
+          {
+            tn: "brunoha",
+            p: 6,
+            n: "Haru Urara",
+          },
+          {
+            tn: "Sonetto",
+            p: 7,
+            n: "Smart Falcon",
+          },
+          {
+            tn: "Louis Morra GM",
+            p: 8,
+            n: "Agnes Digital",
+          },
+          {
+            tn: "Truki",
+            p: 9,
+            n: "Agnes Digital",
+          },
+          {
+            tn: "PepinoBR",
+            p: 10,
+            n: "Taiki Shuttle",
+          },
+        ],
+      },
+      {
+        k: "310145429",
+        h: [
+          {
+            tn: "Kuhora",
+            p: 1,
+            n: "Inari One",
+          },
+          {
+            tn: "Fera Eterna",
+            p: 2,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "Jack",
+            p: 3,
+            n: "Smart Falcon",
+          },
+          {
+            tn: "WIZARD VACALOS",
+            p: 4,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "★ST☆ EBRINCKS",
+            p: 5,
+            n: "Haru Urara",
+          },
+          {
+            tn: "BoraBilAbacaxi",
+            p: 6,
+            n: "Bamboo Memory",
+          },
+          {
+            tn: "Neu",
+            p: 7,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "Kouve",
+            p: 8,
+            n: "El Condor Pasa",
+          },
+          {
+            tn: "Sellen Glazer",
+            p: 9,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "NPC For Shoes",
+            p: 10,
+            n: "For Shoes",
+            npc: true,
+          },
+        ],
+      },
+      {
+        k: "327714544",
+        h: [
+          {
+            tn: "Reiji",
+            p: 1,
+            n: "Wonder Acute",
+          },
+          {
+            tn: "Kay",
+            p: 2,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "MedagliaD’Oro",
+            p: 3,
+            n: "Smart Falcon",
+          },
+          {
+            tn: "Kaioo",
+            p: 4,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Tapioka",
+            p: 5,
+            n: "Agnes Digital",
+          },
+          {
+            tn: "DioEmperorLaEle",
+            p: 6,
+            n: "Agnes Digital",
+          },
+          {
+            tn: "Nebra Disk",
+            p: 7,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "YT＠4Queen",
+            p: 8,
+            n: "Copano Rickey",
+          },
+          {
+            tn: "Angelo Odeia GM",
+            p: 9,
+            n: "Agnes Digital",
+          },
+          {
+            tn: "★ST☆ Y’mphalos",
+            p: 10,
+            n: "Hokko Tarumae",
+          },
+        ],
+      },
+    ],
+    "RTD-Q3": [
+      {
+        k: "601079090",
+        h: [
+          {
+            tn: "Truki",
+            p: 1,
+            n: "Manhattan Cafe",
+          },
+          {
+            tn: "galetion",
+            p: 2,
+            n: "Narita Brian",
+          },
+          {
+            tn: "PepinoBR",
+            p: 3,
+            n: "Matikanefukukitaru",
+          },
+          {
+            tn: "Louis Morra GM",
+            p: 4,
+            n: "Seiun Sky",
+          },
+          {
+            tn: "brunoha",
+            p: 5,
+            n: "T.M. Opera O",
+          },
+          {
+            tn: "Biblos",
+            p: 6,
+            n: "Seiun Sky",
+          },
+          {
+            tn: "Halarp1HP",
+            p: 7,
+            n: "Narita Taishin",
+          },
+          {
+            tn: "Sonetto",
+            p: 8,
+            n: "T.M. Opera O",
+          },
+          {
+            tn: "Willian",
+            p: 9,
+            n: "Mejiro McQueen",
+          },
+          {
+            tn: "Panthalassa",
+            p: 10,
+            n: "T.M. Opera O",
+          },
+        ],
+      },
+      {
+        k: "371075024",
+        h: [
+          {
+            tn: "Kirell",
+            p: 1,
+            n: "Narita Brian",
+          },
+          {
+            tn: "Engine No．9",
+            p: 2,
+            n: "Mihono Bourbon",
+          },
+          {
+            tn: "Jay",
+            p: 3,
+            n: "Narita Taishin",
+          },
+          {
+            tn: "Sleeperson",
+            p: 4,
+            n: "Symboli Kris S",
+          },
+          {
+            tn: "Aqua",
+            p: 5,
+            n: "Mihono Bourbon",
+          },
+          {
+            tn: "ggnatsu",
+            p: 6,
+            n: "Mr. C.B.",
+          },
+          {
+            tn: "hiko",
+            p: 7,
+            n: "Inari One",
+          },
+          {
+            tn: "ragna",
+            p: 8,
+            n: "Seiun Sky",
+          },
+          {
+            tn: "Teles",
+            p: 9,
+            n: "Mr. C.B.",
+          },
+          {
+            tn: "Luskas",
+            p: 10,
+            n: "Tamamo Cross",
+          },
+        ],
+      },
+      {
+        k: "304315913",
+        h: [
+          {
+            tn: "WIZARD VACALOS",
+            p: 1,
+            n: "Narita Brian",
+          },
+          {
+            tn: "Fish Ball Cat",
+            p: 2,
+            n: "Mr. C.B.",
+          },
+          {
+            tn: "Kuhora",
+            p: 3,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "Fera Eterna",
+            p: 4,
+            n: "Seiun Sky",
+          },
+          {
+            tn: "★ST☆ EBRINCKS",
+            p: 5,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "Torresmin",
+            p: 6,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "Neu",
+            p: 7,
+            n: "Mejiro McQueen",
+          },
+          {
+            tn: "Jack",
+            p: 8,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "BoraBilAbacaxi",
+            p: 9,
+            n: "Zenno Rob Roy",
+          },
+          {
+            tn: "NPC Gorgeous Parfait",
+            p: 10,
+            n: "Gorgeous Parfait",
+            npc: true,
+          },
+        ],
+      },
+      {
+        k: "1511873573",
+        h: [
+          {
+            tn: "Reiji",
+            p: 1,
+            n: "Narita Brian",
+          },
+          {
+            tn: "Nebra Disk",
+            p: 2,
+            n: "Narita Brian",
+          },
+          {
+            tn: "Kaioo",
+            p: 3,
+            n: "Symboli Kris S",
+          },
+          {
+            tn: "DioEmperorLaEle",
+            p: 4,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "MedagliaD’Oro",
+            p: 5,
+            n: "Mejiro McQueen",
+          },
+          {
+            tn: "ApoHa do Sukuna",
+            p: 6,
+            n: "Grass Wonder",
+          },
+          {
+            tn: "Tapioka",
+            p: 7,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "Kay",
+            p: 8,
+            n: "Narita Brian",
+          },
+          {
+            tn: "★ST☆ Y’mphalos",
+            p: 9,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "YT＠4Queen",
+            p: 10,
+            n: "Narita Brian",
+          },
+        ],
+      },
+      {
+        k: "138047481",
+        h: [
+          {
+            tn: "AloneZ",
+            p: 1,
+            n: "Narita Taishin",
+          },
+          {
+            tn: "Kuhakhu",
+            p: 2,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "IGAUM",
+            p: 3,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "miku",
+            p: 4,
+            n: "Mejiro McQueen",
+          },
+          {
+            tn: "Volkspartei",
+            p: 5,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "RAVEN O INSANO",
+            p: 6,
+            n: "Mr. C.B.",
+          },
+          {
+            tn: "GmtSonic",
+            p: 7,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "J0TA－2",
+            p: 8,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "Akiyne",
+            p: 9,
+            n: "Satono Diamond",
+          },
+          {
+            tn: "Ayza",
+            p: 10,
+            n: "Narita Brian",
+          },
+        ],
+      },
+    ],
+    "RTD-Q4": [
+      {
+        k: "899411483",
+        h: [
+          {
+            tn: "ggnatsu",
+            p: 1,
+            n: "Ines Fujin",
+          },
+          {
+            tn: "Kirell",
+            p: 2,
+            n: "Meisho Doto",
+          },
+          {
+            tn: "Aqua",
+            p: 3,
+            n: "Seiun Sky",
+          },
+          {
+            tn: "Jay",
+            p: 4,
+            n: "Tokai Teio",
+          },
+          {
+            tn: "Sleeperson",
+            p: 5,
+            n: "Special Week",
+          },
+          {
+            tn: "Teles",
+            p: 6,
+            n: "Ines Fujin",
+          },
+          {
+            tn: "Tacunare",
+            p: 7,
+            n: "Mr. C.B.",
+          },
+          {
+            tn: "ragna",
+            p: 8,
+            n: "Special Week",
+          },
+          {
+            tn: "Luskas",
+            p: 9,
+            n: "Seiun Sky",
+          },
+          {
+            tn: "Santos",
+            p: 10,
+            n: "Daiwa Scarlet",
+          },
+        ],
+      },
+      {
+        k: "1480160092",
+        h: [
+          {
+            tn: "Sonetto",
+            p: 1,
+            n: "Mejiro Ardan",
+          },
+          {
+            tn: "PepinoBR",
+            p: 2,
+            n: "Narita Taishin",
+          },
+          {
+            tn: "Louis Morra GM",
+            p: 3,
+            n: "Tokai Teio",
+          },
+          {
+            tn: "Biblos",
+            p: 4,
+            n: "Maruzensky",
+          },
+          {
+            tn: "Willian",
+            p: 5,
+            n: "Mr. C.B.",
+          },
+          {
+            tn: "Truki",
+            p: 6,
+            n: "Eishin Flash",
+          },
+          {
+            tn: "galetion",
+            p: 7,
+            n: "Tokai Teio",
+          },
+          {
+            tn: "brunoha",
+            p: 8,
+            n: "Tosen Jordan",
+          },
+          {
+            tn: "Halarp1HP",
+            p: 9,
+            n: "Tokai Teio",
+          },
+          {
+            tn: "Panthalassa",
+            p: 10,
+            n: "Meisho Doto",
+          },
+        ],
+      },
+      {
+        k: "1055594036",
+        h: [
+          {
+            tn: "Ayza",
+            p: 1,
+            n: "Mihono Bourbon",
+          },
+          {
+            tn: "Volkspartei",
+            p: 2,
+            n: "Mihono Bourbon",
+          },
+          {
+            tn: "J0TA－2",
+            p: 3,
+            n: "Tosen Jordan",
+          },
+          {
+            tn: "AloneZ",
+            p: 4,
+            n: "Tokai Teio",
+          },
+          {
+            tn: "RAVEN O INSANO",
+            p: 5,
+            n: "Twin Turbo",
+          },
+          {
+            tn: "miku",
+            p: 6,
+            n: "Tokai Teio",
+          },
+          {
+            tn: "Nuvity",
+            p: 7,
+            n: "Tokai Teio",
+          },
+          {
+            tn: "IGAUM",
+            p: 8,
+            n: "Kawakami Princess",
+          },
+          {
+            tn: "GmtSonic",
+            p: 9,
+            n: "Tokai Teio",
+          },
+          {
+            tn: "Akiyne",
+            p: 10,
+            n: "Tosen Jordan",
+          },
+        ],
+      },
+      {
+        k: "2094760005",
+        h: [
+          {
+            tn: "Lucas",
+            p: 1,
+            n: "Mihono Bourbon",
+          },
+          {
+            tn: "Neu",
+            p: 2,
+            n: "Fine Motion",
+          },
+          {
+            tn: "WIZARD VACALOS",
+            p: 3,
+            n: "Ines Fujin",
+          },
+          {
+            tn: "Fera Eterna",
+            p: 4,
+            n: "Silence Suzuka",
+          },
+          {
+            tn: "Kouve",
+            p: 5,
+            n: "Mejiro Dober",
+          },
+          {
+            tn: "LaEle67receba",
+            p: 6,
+            n: "Silence Suzuka",
+          },
+          {
+            tn: "Jack",
+            p: 7,
+            n: "Mihono Bourbon",
+          },
+          {
+            tn: "★ST☆ EBRINCKS",
+            p: 8,
+            n: "Fine Motion",
+          },
+          {
+            tn: "NPC Set Your Record",
+            p: 9,
+            n: "Set Your Record",
+            npc: true,
+          },
+          {
+            tn: "NPC Atrum Grimoire",
+            p: 10,
+            n: "Atrum Grimoire",
+            npc: true,
+          },
+        ],
+      },
+      {
+        k: "1439273048",
+        h: [
+          {
+            tn: "Tapioka",
+            p: 1,
+            n: "Symboli Rudolf",
+          },
+          {
+            tn: "Kaioo",
+            p: 2,
+            n: "Ines Fujin",
+          },
+          {
+            tn: "Nebra Disk",
+            p: 3,
+            n: "Ines Fujin",
+          },
+          {
+            tn: "YT＠4Queen",
+            p: 4,
+            n: "Tamamo Cross",
+          },
+          {
+            tn: "Reiji",
+            p: 5,
+            n: "Tamamo Cross",
+          },
+          {
+            tn: "Tucunare",
+            p: 6,
+            n: "Tokai Teio",
+          },
+          {
+            tn: "Tambaqui",
+            p: 7,
+            n: "Symboli Rudolf",
+          },
+          {
+            tn: "ResenhaCancelaD",
+            p: 8,
+            n: "T.M. Opera O",
+          },
+          {
+            tn: "Kay",
+            p: 9,
+            n: "Meisho Doto",
+          },
+          {
+            tn: "NPC Place in Heaven",
+            p: 10,
+            n: "Place in Heaven",
+            npc: true,
+          },
+        ],
+      },
+    ],
+    "RTD-Q5": [
+      {
+        k: "307196000",
+        h: [
+          {
+            tn: "Neu",
+            p: 1,
+            n: "Curren Chan",
+          },
+          {
+            tn: "Kuhora",
+            p: 2,
+            n: "Aston Machan",
+          },
+          {
+            tn: "Fera Eterna",
+            p: 3,
+            n: "Fine Motion",
+          },
+          {
+            tn: "Dava Jonas",
+            p: 4,
+            n: "Curren Chan",
+          },
+          {
+            tn: "WIZARD VACALOS",
+            p: 5,
+            n: "Curren Chan",
+          },
+          {
+            tn: "★ST☆ EBRINCKS",
+            p: 6,
+            n: "King Halo",
+          },
+          {
+            tn: "DoryAlter",
+            p: 7,
+            n: "Daiichi Ruby",
+          },
+          {
+            tn: "Jack",
+            p: 8,
+            n: "Sakura Bakushin O",
+          },
+          {
+            tn: "Kouve",
+            p: 9,
+            n: "Curren Chan",
+          },
+          {
+            tn: "NPC Desert Baby",
+            p: 10,
+            n: "Desert Baby",
+            npc: true,
+          },
+        ],
+      },
+      {
+        k: "63693823",
+        h: [
+          {
+            tn: "CBFootJob",
+            p: 1,
+            n: "Nakayama Festa",
+          },
+          {
+            tn: "YT＠4Queen",
+            p: 2,
+            n: "Daiichi Ruby",
+          },
+          {
+            tn: "MedagliaD’Oro",
+            p: 3,
+            n: "Curren Chan",
+          },
+          {
+            tn: "Mr Resenha Slop",
+            p: 4,
+            n: "Seeking the Pearl",
+          },
+          {
+            tn: "Kaioo",
+            p: 5,
+            n: "Seeking the Pearl",
+          },
+          {
+            tn: "Tapioka",
+            p: 6,
+            n: "King Halo",
+          },
+          {
+            tn: "Reiji",
+            p: 7,
+            n: "Daiichi Ruby",
+          },
+          {
+            tn: "Kay",
+            p: 8,
+            n: "Silence Suzuka",
+          },
+          {
+            tn: "Nebra Disk",
+            p: 9,
+            n: "Sakura Bakushin O",
+          },
+          {
+            tn: "NPC Punipuni",
+            p: 10,
+            n: "Punipuni",
+            npc: true,
+          },
+        ],
+      },
+      {
+        k: "1330796873",
+        h: [
+          {
+            tn: "GmtSonic",
+            p: 1,
+            n: "Sakura Bakushin O",
+          },
+          {
+            tn: "IGAUM",
+            p: 2,
+            n: "Seeking the Pearl",
+          },
+          {
+            tn: "RAVEN O INSANO",
+            p: 3,
+            n: "Daiichi Ruby",
+          },
+          {
+            tn: "AloneZ",
+            p: 4,
+            n: "Aston Machan",
+          },
+          {
+            tn: "Volkspartei",
+            p: 5,
+            n: "King Halo",
+          },
+          {
+            tn: "miku",
+            p: 6,
+            n: "Curren Chan",
+          },
+          {
+            tn: "J0TA－2",
+            p: 7,
+            n: "Seeking the Pearl",
+          },
+          {
+            tn: "Nuvity",
+            p: 8,
+            n: "El Condor Pasa",
+          },
+          {
+            tn: "Ayza",
+            p: 9,
+            n: "Aston Machan",
+          },
+          {
+            tn: "Akiyne",
+            p: 10,
+            n: "T.M. Opera O",
+          },
+        ],
+      },
+      {
+        k: "44717106",
+        h: [
+          {
+            tn: "galetion",
+            p: 1,
+            n: "Seeking the Pearl",
+          },
+          {
+            tn: "Sonetto",
+            p: 2,
+            n: "Air Groove",
+          },
+          {
+            tn: "Panthalassa",
+            p: 3,
+            n: "Seeking the Pearl",
+          },
+          {
+            tn: "Biblos",
+            p: 4,
+            n: "Curren Chan",
+          },
+          {
+            tn: "brunoha",
+            p: 5,
+            n: "Curren Chan",
+          },
+          {
+            tn: "Louis Morra GM",
+            p: 6,
+            n: "Sakura Chiyono O",
+          },
+          {
+            tn: "Halarp1HP",
+            p: 7,
+            n: "Curren Chan",
+          },
+          {
+            tn: "PepinoBR",
+            p: 8,
+            n: "King Halo",
+          },
+          {
+            tn: "Truki",
+            p: 9,
+            n: "Daiichi Ruby",
+          },
+          {
+            tn: "Willian",
+            p: 10,
+            n: "Daiichi Ruby",
+          },
+        ],
+      },
+      {
+        k: "889754818",
+        h: [
+          {
+            tn: "ggnatsu",
+            p: 1,
+            n: "Seeking the Pearl",
+          },
+          {
+            tn: "Halarp2HP",
+            p: 2,
+            n: "Aston Machan",
+          },
+          {
+            tn: "Frans！",
+            p: 3,
+            n: "Seeking the Pearl",
+          },
+          {
+            tn: "Aqua",
+            p: 4,
+            n: "Taiki Shuttle",
+          },
+          {
+            tn: "Eva Gabunda",
+            p: 5,
+            n: "Air Groove",
+          },
+          {
+            tn: "Teles",
+            p: 6,
+            n: "Aston Machan",
+          },
+          {
+            tn: "Sleeperson",
+            p: 7,
+            n: "King Halo",
+          },
+          {
+            tn: "Kirell",
+            p: 8,
+            n: "Curren Chan",
+          },
+          {
+            tn: "Hugo Souzomeno",
+            p: 9,
+            n: "Sakura Bakushin O",
+          },
+          {
+            tn: "NPC Tutor Support",
+            p: 10,
+            n: "Tutor Support",
+            npc: true,
+          },
+        ],
+      },
+    ],
+  },
 };
