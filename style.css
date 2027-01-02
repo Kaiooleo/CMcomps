@@ -3692,30 +3692,92 @@ button.skill {
   padding-left: 20px;
 }
 
-/* sub-abas de Races (Summary, PvP, torneio): na mesma barra, depois das abas principais;
-   no celular, numa segunda linha */
+/* sub-abas de Races (Summary, PvP, torneio): no PC saem de Races, dentro da barra, numa
+   cápsula; nas outras abas encolhem de volta. No celular, numa segunda linha que abre e fecha */
 .subnav {
-  display: flex;
-  overflow-x: auto;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
   scrollbar-width: none;
-  padding-left: 8px;
-  border-left: 1px solid var(--hline);
+  max-width: 0;
+  opacity: 0;
+  margin-left: -4px;
+  padding: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--hbg) 82%, var(--hfg));
+  white-space: nowrap;
+  transition:
+    max-width 0.38s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.25s ease,
+    padding 0.38s ease;
 }
-.subnav[hidden] {
-  display: none;
+.subnav.open {
+  max-width: 420px;
+  opacity: 1;
+  padding: 0 6px;
+}
+.subnav.noanim {
+  transition: none;
 }
 header .subnav a {
   flex: none;
-  font-size: 14px;
+  margin: 0 6px;
+  padding: 5px 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--hmut);
+  border-bottom: 2px solid transparent;
+}
+header .subnav a[aria-current="page"] {
+  color: var(--hfg);
+  border-bottom-color: var(--hcur);
+}
+header .subnav a:hover {
+  color: var(--hfg);
+}
+/* Races com as sub-abas abertas: uma setinha que liga Races à cápsula */
+header nav a#nav-comp.hasub::after {
+  content: "›";
+  margin-left: 6px;
+  color: var(--hmut);
 }
 @media (max-width: 900px) {
   .subnav {
+    display: flex;
     order: 10;
     flex-basis: 100%;
-    margin: 0 -16px -10px;
+    max-width: none;
+    max-height: 0;
+    margin: 0 -16px;
     padding: 0 8px;
-    border-left: 0;
-    border-top: 1px solid var(--hline);
+    border-radius: 0;
+    background: none;
+    border-top: 1px solid transparent;
+    overflow-x: auto;
+    transition:
+      max-height 0.3s ease,
+      opacity 0.2s ease,
+      margin 0.3s ease;
+  }
+  .subnav.open {
+    max-height: 48px;
+    margin-bottom: -10px;
+    padding: 0 8px;
+    border-top-color: var(--hline);
+  }
+  header nav a#nav-comp.hasub::after {
+    content: none;
+  }
+  header .subnav a {
+    margin: 0 7px;
+    padding: 8px 2px;
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .subnav {
+    transition: none;
   }
 }
 

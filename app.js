@@ -478,6 +478,23 @@
   }
 
   /* ---------- navegação ---------- */
+  /* no PC as sub-abas ficam dentro da barra, logo depois de Races; no celular, numa linha
+     embaixo */
+  {
+    const sub = $("#subnav");
+    const wide = matchMedia("(min-width: 901px)");
+    const place = () => {
+      if (wide.matches) $("#nav-comp").after(sub);
+      else document.querySelector('header nav[aria-label="Main"]').after(sub);
+    };
+    place();
+    wide.addEventListener("change", place);
+    // sem animação ao abrir a página
+    sub.classList.add("noanim");
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => sub.classList.remove("noanim")),
+    );
+  }
   function setNav(tab) {
     $("#back").hidden =
       !/^#(cm|rank|uma|race|opt|vet|tgrp|tres|tour|tedit)-/.test(location.hash);
@@ -489,7 +506,12 @@
     }
     $("#nav-" + top).setAttribute("aria-current", "page");
     if (top === "comp") $("#nav-" + tab).setAttribute("aria-current", "page");
-    $("#subnav").hidden = top !== "comp";
+    // sub-abas de Races: abrem ao lado de Races e encolhem de volta nas outras abas
+    const sub = $("#subnav");
+    const open = top === "comp";
+    sub.classList.toggle("open", open);
+    sub.inert = !open;
+    $("#nav-comp").classList.toggle("hasub", open);
   }
   function route() {
     const h = location.hash.slice(1);
