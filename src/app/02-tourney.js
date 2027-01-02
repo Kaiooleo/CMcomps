@@ -184,6 +184,9 @@ function tourMe(t) {
     ""
   );
 }
+/** Nome da Uma com a versão (pela carta do replay); sem carta conhecida, o nome do replay. */
+const umaName = (c, n) =>
+  (c && (CARD_NAME[c] || BASE_BY_CHAR.get(Math.floor(c / 100)))) || n || "";
 const raceBanner = (r, cls = "rbn") =>
   r.bn
     ? `<img class="${cls}" src="img/races/${r.bn}.webp" alt="" width="64" height="32" loading="lazy">`
@@ -472,7 +475,7 @@ function viewGroup(phId, gName) {
         <table class="tstand troomt tround"><thead><tr><th class="num">Place</th><th>Player</th><th>Uma</th><th class="num">Pts</th></tr></thead><tbody>${rows
           .map(
             (row) =>
-              `<tr class="${row.who === me ? "mine" : ""}"><td class="num ${row.res[sel.id] === 1 ? "win" : ""}">${ordinal(row.res[sel.id])}</td><th>${esc(row.who)}${row.npc[sel.id] ? ` <span class="tnpc" title="An NPC ran in this player's place">NPC</span>` : ""}</th><td><span class="tuma">${charImg(row.uma[sel.id])}<span>${esc(row.uma[sel.id] || "—")}</span></span></td><td class="num">+${row.got[sel.id] || 0}</td></tr>`,
+              `<tr class="${row.who === me ? "mine" : ""}"><td class="num ${row.res[sel.id] === 1 ? "win" : ""}">${ordinal(row.res[sel.id])}</td><th>${esc(row.who)}${row.npc[sel.id] ? ` <span class="tnpc" title="An NPC ran in this player's place">NPC</span>` : ""}</th><td><span class="tuma">${charImg(umaName(row.card[sel.id], row.uma[sel.id]))}<span>${esc(umaName(row.card[sel.id], row.uma[sel.id]) || "—")}</span></span></td><td class="num">+${row.got[sel.id] || 0}</td></tr>`,
           )
           .join("")}</tbody></table>`;
       })()
@@ -483,7 +486,7 @@ function viewGroup(phId, gName) {
         `<div class="tumarow ${row.who === me ? "mine" : ""}"><b>${esc(row.who)}</b><div>${races
           .map((r) =>
             row.uma[r.id]
-              ? `<span class="tumac" title="${esc(shortLabel(r))} · ${esc(row.uma[r.id])}${row.npc[r.id] ? " (NPC)" : ""}">${charImg(row.uma[r.id]) || `<i>${esc(row.uma[r.id].slice(0, 2))}</i>`}<small>${esc(shortLabel(r))}</small></span>`
+              ? `<span class="tumac" title="${esc(shortLabel(r))} · ${esc(umaName(row.card[r.id], row.uma[r.id]))}${row.npc[r.id] ? " (NPC)" : ""}">${charImg(umaName(row.card[r.id], row.uma[r.id]))}<small>${esc(shortLabel(r))}</small></span>`
               : `<span class="tumac none"><i>–</i><small>${esc(shortLabel(r))}</small></span>`,
           )
           .join("")}</div></div>`,
@@ -552,7 +555,7 @@ function raceRoomsHtml(ph) {
         <table class="tstand troomt"><thead><tr><th class="num">Place</th><th>Player</th><th>${done ? "Uma" : ""}</th></tr></thead><tbody>${rows
           .map(
             (x, k) =>
-              `<tr class="${r.adv && k === r.adv - 1 ? "cut" : ""} ${x.adv ? "adv" : ""} ${x.who === me ? "mine" : ""}"><td class="num">${x.rank ? ordinal(x.rank) : "–"}</td><td class="${x.slot ? "muted" : ""}">${esc(x.who)}</td><td class="muted">${esc(x.n || "")}</td></tr>`,
+              `<tr class="${r.adv && k === r.adv - 1 ? "cut" : ""} ${x.adv ? "adv" : ""} ${x.who === me ? "mine" : ""}"><td class="num">${x.rank ? ordinal(x.rank) : "–"}</td><td class="${x.slot ? "muted" : ""}">${esc(x.who)}</td><td class="muted">${esc(umaName(x.c, x.n))}</td></tr>`,
           )
           .join("")}</tbody></table></div>`;
       let body;
@@ -659,7 +662,7 @@ function raceResultRooms(r) {
 
 function raceRunnerHtml(x, me) {
   const d = x.d;
-  const name = d && d.c ? cardName(d.c) : x.n;
+  const name = umaName(d && d.c, x.n);
   const st = d ? L.REPLAY_STYLES[d.y] || "" : "";
   const stats =
     d && d.s.length === 5
@@ -716,7 +719,7 @@ async function viewRaceResult(id) {
   const table = `<table class="tstand troomt tresult"><thead><tr><th class="num">Place</th><th>Player</th><th>Uma</th><th>Style</th><th class="num">Gap</th></tr></thead><tbody>${rows
     .map((x) => {
       const d = x.d;
-      const name = d && d.c ? cardName(d.c) : x.n;
+      const name = umaName(d && d.c, x.n);
       const st = d ? L.REPLAY_STYLES[d.y] || "" : "";
       return `<tr class="${x.adv ? "adv" : ""} ${r.adv && x.p === r.adv ? "cut" : ""} ${x.who === me ? "mine" : ""}"><td class="num ${x.p === 1 ? "win" : ""}">${ordinal(x.p)}</td><th>${esc(x.who)}${x.npc ? ' <span class="tnpc">NPC</span>' : ""}</th><td><span class="tuma">${charImg(name) || charImg(x.n)}<span>${esc(name)}</span></span></td><td class="${stClass(st)}">${esc(st)}</td><td class="num muted">${x.gap ? `+${x.gap.toFixed(2)}s` : x.gap === 0 ? "—" : ""}</td></tr>`;
     })
@@ -1215,7 +1218,7 @@ function roomsHtml(id) {
         room,
         i,
       ) => `<div class="tgroup"><div class="trhead"><b>Room ${i + 1}</b><button type="button" class="btn" data-rm-room="${i}" aria-label="Remove room ${i + 1}">×</button></div>
-      <ol class="troom">${room.h.map((h) => `<li value="${h.p}"><span>${esc(nick(h.tn))}</span>${nick(h.tn) !== h.tn ? ` <small class="muted">${esc(h.tn)}</small>` : ""} <small class="muted">${esc(h.n)}</small></li>`).join("")}</ol></div>`,
+      <ol class="troom">${room.h.map((h) => `<li value="${h.p}"><span>${esc(nick(h.tn))}</span>${nick(h.tn) !== h.tn ? ` <small class="muted">${esc(h.tn)}</small>` : ""} <small class="muted">${esc(umaName(h.d && h.d.c, h.n))}</small></li>`).join("")}</ol></div>`,
     )
     .join("");
   return `<section class="panel"><div class="label">Everyone's results</div>

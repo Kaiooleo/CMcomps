@@ -1024,6 +1024,7 @@
                   who,
                   p: h.p,
                   n: h.n,
+                  c: (h.d && h.d.c) || 0,
                   adv: r.adv ? h.p <= r.adv : h.p === 1,
                 }))
                 .sort((a, b) => a.p - b.p)
@@ -1054,6 +1055,7 @@
             res: {},
             got: {},
             uma: {},
+            card: {},
             npc: {},
           });
         const row = rows.get(who);
@@ -1075,6 +1077,8 @@
         row.sum += h.p;
         row.res[x.race.id] = h.p;
         row.uma[x.race.id] = h.n || "";
+        // carta (versão da Uma), quando o replay foi importado com os detalhes
+        row.card[x.race.id] = (h.d && h.d.c) || 0;
         // correu um NPC no lugar do jogador
         if (h.npc) row.npc[x.race.id] = h.tn.replace(/^NPC /, "");
         else delete row.npc[x.race.id];
