@@ -109,7 +109,7 @@ function viewTourEdit(id) {
   const phaseRow = (p, i) => `<div class="tedrow" data-ph="${i}">
     <label>Name <input data-f="name" value="${esc(p.name)}" maxlength="40"></label>
     <label>Type <select data-f="kind">${opt("points", "Points per place", p.kind === "points")}${opt("races", "Place in each race", p.kind === "races")}</select></label>
-    ${p.kind === "points" ? `<label class="wide">Points (1st, 2nd, …) <input data-f="points" value="${esc(p.points.join(", "))}" inputmode="numeric"></label><label>Advance per group <input data-f="adv" type="number" min="0" max="99" value="${p.adv || ""}"></label>` : ""}
+    ${p.kind === "points" ? `<label class="wide">Points (1st, 2nd, …) <input data-f="points" value="${esc(p.points.join(", "))}" inputmode="numeric"></label><label>Advance per group <input data-f="adv" type="number" min="0" max="99" value="${p.adv || ""}"></label>${t.umas > 1 ? `<label>Player's points <select data-f="score">${opt("best", "Best Uma", p.score !== "sum")}${opt("sum", "Sum of all Umas", p.score === "sum")}</select></label>` : ""}` : ""}
     <label class="chk"><input type="checkbox" data-f="share" ${p.share ? "checked" : ""}> Same Uma can run again in this phase</label>
     <button type="button" class="btn danger" data-del-ph="${i}" ${t.phases.length < 2 ? "disabled" : ""} aria-label="Remove phase">×</button>
   </div>`;
@@ -192,6 +192,7 @@ function bindTourEdit(id) {
     const raceRow = el.closest("[data-race]");
     if (gen) {
       t[f] = f === "size" || f === "umas" ? num(v) : v;
+      if (f === "umas") redraw();
       return;
     }
     if (phRow) {

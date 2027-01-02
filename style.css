@@ -2655,6 +2655,13 @@ header .back {
 .tuma .pick {
   color: var(--accent);
 }
+.tuma .avs {
+  display: flex;
+  gap: 4px;
+}
+.tuma .avs .av {
+  display: block;
+}
 .tname {
   display: grid;
   min-width: 0;

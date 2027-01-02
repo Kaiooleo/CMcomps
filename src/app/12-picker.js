@@ -10,8 +10,13 @@ const glEndOf = (id) => {
 const inPvp = (item) => {
   if (!pickerPvp || (picker && picker.anyPvp)) return true;
   // campeonato: Umas e cartas só se saíram no Global até a véspera da corrida
-  // (pelo menos 1 dia para treinar)
-  if (pickerPvp.tour) return !!item.re && item.re < pickerPvp.date;
+  // (pelo menos 1 dia para treinar); corrida sem data: o que já saiu até hoje
+  if (pickerPvp.tour)
+    return (
+      !!item.re &&
+      item.re <
+        (pickerPvp.date || L.addDays(new Date().toISOString().slice(0, 10), 1))
+    );
   return L.releasedBy(item, pickerPvp, glEndOf(pickerPvp.id));
 };
 let pickerRecs = new Set(); // cartas recomendadas (PvP e estilo da Uma aberta)

@@ -120,11 +120,12 @@ function viewTour() {
   const row = (r) => {
     const d = DATA[r.id];
     const t = d && d.team[0];
+    const picks = L.tourneyPicks(TOUR, d);
     const pos = d && d.pos;
     return `<a class="trace ${L.tourneyPhase(TOUR, r).kind === "points" ? "qual" : "final"} ${next && next.id === r.id ? "next" : ""}" href="#race-${esc(r.id)}">
       <span class="tdate">${r.date ? `<b class="num">${esc(r.date.slice(8))}</b><small>${esc(fmtShort(r.date).split(" ")[0])}</small>` : "<small>—</small>"}</span>
       <span class="tinfo"><small class="label">${esc(r.label)}</small><b>${esc(r.nm)}</b><small>${esc(raceLine(r))}</small><small class="tcond">${esc(raceCond(r))}</small></span>
-      <span class="tuma">${t && t.n ? `<span class="av">${charImg(t.n, true)}</span><span class="tname"><span>${esc(t.n)}</span>${t.st ? `<small class="${stClass(t.st)}">${esc(t.st)}</small>` : '<small class="muted">No style</small>'}${optsMini(d)}</span>` : '<span class="pick">Choose Uma</span>'}</span>
+      <span class="tuma">${NPICK() > 1 ? (picks.length ? `<span class="avs">${picks.map((u) => `<span class="av" title="${esc(u.n)}">${charImg(u.n, true)}</span>`).join("")}</span><span class="tname"><small>${picks.length} / ${NPICK()}</small>${optsMini(d)}</span>` : '<span class="pick">Choose Umas</span>') : t && t.n ? `<span class="av">${charImg(t.n, true)}</span><span class="tname"><span>${esc(t.n)}</span>${t.st ? `<small class="${stClass(t.st)}">${esc(t.st)}</small>` : '<small class="muted">No style</small>'}${optsMini(d)}</span>` : '<span class="pick">Choose Uma</span>'}</span>
       <span class="tres">${pos ? `<b class="num">${ordinal(pos)}</b><small>${esc(raceOutcome(r, pos))}</small>` : '<small class="muted">No result</small>'}</span>
     </a>`;
   };
@@ -239,13 +240,18 @@ function tourClash(a, b) {
 }
 
 /* ---------- Campeonato: opções por corrida ---------- */
-// opções = Umas guardadas depois da escolhida (team[1..]); só a escolhida (team[0]) conta como usada
+// as `umas` primeiras do time são as escolhidas (contam como usadas); as de depois, opções
+const NPICK = () => (TOUR && TOUR.umas) || 1;
 const raceOpts = (d) =>
-  d ? d.team.map((o, k) => ({ o, k })).filter(({ o, k }) => k > 0 && o.n) : [];
+  d
+    ? d.team.map((o, k) => ({ o, k })).filter(({ o, k }) => k >= NPICK() && o.n)
+    : [];
 // opções vazias no meio não ficam: as de depois sobem (o time tem sempre 3 posições)
 function compactOpts(d) {
-  const rest = d.team.slice(1).filter((x) => !L.isEmptyUma(x));
-  d.team = [d.team[0], ...rest];
+  const n = NPICK();
+  while (d.team.length < n) d.team.push(L.blankUma());
+  const rest2 = d.team.slice(n).filter((x) => !L.isEmptyUma(x));
+  d.team = [...d.team.slice(0, n), ...rest2];
   while (d.team.length < L.TEAM_SIZE) d.team.push(L.blankUma());
 }
 function optsMini(d) {
@@ -269,7 +275,7 @@ function plannerHtml() {
       const b = tourKey(o.n);
       if (!rows.has(b)) rows.set(b, { n: o.n, cells: [] });
       const row = rows.get(b);
-      row.cells[ri] = k === 0 ? "pick" : row.cells[ri] || "opt";
+      row.cells[ri] = k < NPICK() ? "pick" : row.cells[ri] || "opt";
     });
   });
   if (![...rows.values()].some((r) => r.cells.includes("opt"))) return "";
@@ -389,7 +395,7 @@ function miniBuildHtml(t, course) {
 function tourCardHtml(id, t, k, clashes) {
   const href = `#opt-${esc(id)}-${k}`;
   if (!t.n)
-    return `<a class="panel umacard empty" href="${href}"><span class="plus">+</span><span>Choose Uma</span></a>`;
+    return `<a class="panel umacard empty" href="${href}"><span class="plus">+</span><span>${k < NPICK() ? "Choose Uma" : "New option"}</span></a>`;
   const mini = (items, img, borrowedAt = -1) =>
     items
       .map(
@@ -399,11 +405,12 @@ function tourCardHtml(id, t, k, clashes) {
       .join("");
   const clash = clashes.get(tourKey(t.n));
   const rb = deckRb(t);
-  return `<a class="panel umacard tcard ${k === 0 ? "chosen" : ""}" href="${href}" title="Open ${esc(t.n)}">
+  const chosen = k < NPICK();
+  return `<a class="panel umacard tcard ${chosen ? "chosen" : ""}" href="${href}" title="Open ${esc(t.n)}">
   <span class="art">${charImg(t.n, true)}</span>
   <span class="info">
     <b class="nm">${esc(t.n)}</b>
-    <span class="tags"><span class="chip ${k === 0 ? "tpick" : "topt"}">${k === 0 ? "Chosen" : "Option"}</span>${t.st ? `<span class="chip ${stClass(t.st)}">${esc(t.st)}</span>` : ""}${clash ? `<span class="chip tclash">${esc(clash)}</span>` : ""}</span>
+    <span class="tags"><span class="chip ${chosen ? "tpick" : "topt"}">${chosen ? "Chosen" : "Option"}</span>${t.st ? `<span class="chip ${stClass(t.st)}">${esc(t.st)}</span>` : ""}${clash ? `<span class="chip tclash">${esc(clash)}</span>` : ""}</span>
     <span class="wrbox"><span class="label">Race Bonus</span><b class="num">${rb ? rb.total + "%" : "–"}</b></span>
     ${cardRatingHtml(t)}
   </span>
@@ -422,7 +429,7 @@ function viewOpt(id, k) {
   const t = d.team[k];
   if (
     !t ||
-    (k > 0 && !raceOpts(d).some((x) => x.k === k) && !L.isEmptyUma(t))
+    (k >= NPICK() && !raceOpts(d).some((x) => x.k === k) && !L.isEmptyUma(t))
   ) {
     location.replace("#race-" + id);
     return;
@@ -430,33 +437,56 @@ function viewOpt(id, k) {
   pickerPvpId = null;
   pickerPvp = r;
   runnerBlocked = L.tourneyBlocked(TOUR, DATA, id);
-  const clash = t.n && chosenElsewhere(id).get(tourKey(t.n));
+  // as outras escolhidas desta corrida também não entram de novo no time
+  d.team.slice(0, NPICK()).forEach((u, j) => {
+    if (j !== k && u.n && !runnerBlocked.has(tourKey(u.n)))
+      runnerBlocked.set(tourKey(u.n), "Already in this team");
+  });
+  const clash =
+    t.n &&
+    (chosenElsewhere(id).get(tourKey(t.n)) ||
+      (k >= NPICK() &&
+        d.team
+          .slice(0, NPICK())
+          .some((u) => u.n && tourKey(u.n) === tourKey(t.n)) &&
+        "Already in this team"));
   const tabs = d.team
     .map((u, j) => ({ u, j }))
-    .filter(({ u, j }) => j === 0 || u.n || j === k)
+    .filter(({ u, j }) => j < NPICK() || u.n || j === k)
     .map(
       ({ u, j }) =>
-        `<a class="tog ${j ? "" : "tpicktab"}" href="#opt-${esc(id)}-${j}" aria-pressed="${j === k}">${j ? "" : "★ "}${u.n ? esc(u.n) : j ? "New option" : "Choose Uma"}</a>`,
+        `<a class="tog ${j < NPICK() ? "tpicktab" : ""}" href="#opt-${esc(id)}-${j}" aria-pressed="${j === k}">${j < NPICK() ? "★ " : ""}${u.n ? esc(u.n) : j < NPICK() ? "Choose Uma" : "New option"}</a>`,
     )
     .join("");
   $("#app").innerHTML = `
-${raceHead(r, ` <span class="sub">· ${k ? "Option" : "Chosen"}</span>`)}
+${raceHead(r, ` <span class="sub">· ${k >= NPICK() ? "Option" : "Chosen"}</span>`)}
 <nav class="seg umatabs" aria-label="Options for this race">${tabs}</nav>
 ${
-  k
-    ? `<div class="toptbar"><button type="button" class="btn primary" id="use-opt" ${t.n && !clash ? "" : "disabled"}>Use this one</button><button type="button" class="btn danger" id="rm-opt">Remove option</button>${clash ? `<span class="chip tclash">${esc(clash)}</span>` : "<small>Makes this Uma the one for this race. The current one becomes an option.</small>"}</div>`
+  k >= NPICK()
+    ? `<div class="toptbar">${
+        NPICK() > 1
+          ? d.team
+              .slice(0, NPICK())
+              .map(
+                (u, j) =>
+                  `<button type="button" class="btn ${u.n ? "" : "primary"}" data-use="${j}" ${t.n && !clash ? "" : "disabled"}>${u.n ? `Use instead of ${esc(u.n)}` : `Use in slot ${j + 1}`}</button>`,
+              )
+              .join("")
+          : `<button type="button" class="btn primary" data-use="0" ${t.n && !clash ? "" : "disabled"}>Use this one</button>`
+      }<button type="button" class="btn danger" id="rm-opt">Remove option</button>${clash ? `<span class="chip tclash">${esc(clash)}</span>` : "<small>Makes this Uma the one for this race. The current one becomes an option.</small>"}</div>`
     : ""
 }
 <section class="tourrun">${runnerHtml(t, k, true, 0)}</section>`;
   bindRunner(document.querySelector(".runner"), t, k, () => viewOpt(id, k), 0);
-  const use = $("#use-opt");
-  if (use)
+  document.querySelectorAll("[data-use]").forEach((use) =>
     use.addEventListener("click", () => {
-      [d.team[0], d.team[k]] = [d.team[k], d.team[0]];
+      const j = +use.dataset.use;
+      [d.team[j], d.team[k]] = [d.team[k], d.team[j]];
       compactOpts(d);
       save();
-      location.replace("#opt-" + id + "-0");
-    });
+      location.replace("#opt-" + id + "-" + j);
+    }),
+  );
   const rm = $("#rm-opt");
   if (rm)
     rm.addEventListener("click", () => {
@@ -490,9 +520,9 @@ function viewRace(id) {
   $("#app").innerHTML = `
 ${raceHead(r)}
 ${
-  opts.length
-    ? `<section class="umacards tcards">${[{ o: t, k: 0 }, ...opts].map(({ o, k }) => tourCardHtml(id, o, k, clashes)).join("")}</section>
-<div class="toptbar"><button type="button" class="btn" id="add-opt" ${d.team.length >= L.MAX_TEAM ? "disabled" : ""}>+ Add option</button><small>Click an Uma to edit its build. Only the chosen one counts as used.</small></div>`
+  opts.length || NPICK() > 1
+    ? `<section class="umacards tcards">${[...d.team.slice(0, NPICK()).map((o, k) => ({ o, k })), ...opts].map(({ o, k }) => tourCardHtml(id, o, k, clashes)).join("")}</section>
+<div class="toptbar"><button type="button" class="btn" id="add-opt" ${d.team.length >= L.MAX_TEAM ? "disabled" : ""}>+ Add option</button><small>Click an Uma to edit its build. Only the chosen ${NPICK() > 1 ? "ones count" : "one counts"} as used.</small></div>`
     : `<section class="tourrun">${runnerHtml(t, 0, true, 0)}</section>
 <div class="toptbar"><button type="button" class="btn" id="add-opt">+ Add option</button><small>Undecided? Add other Umas you are considering for this race, each with its own build.</small></div>`
 }
@@ -513,7 +543,7 @@ ${roomsHtml(id)}`;
   if (one) bindRunner(one, t, 0, () => viewRace(id), 0);
 
   $("#add-opt").addEventListener("click", () => {
-    let k = d.team.findIndex((o, i) => i > 0 && L.isEmptyUma(o));
+    let k = d.team.findIndex((o, i) => i >= NPICK() && L.isEmptyUma(o));
     if (k < 0) {
       d.team.push(L.blankUma());
       k = d.team.length - 1;
@@ -612,7 +642,7 @@ function tourCmpHtml(id) {
   const picks = cands
     .map(
       ({ o, k }) =>
-        `<label class="tcpick"><input type="checkbox" data-tcmp="${k}" ${tourCmp.sel.has(k) ? "checked" : ""} ${!tourCmp.sel.has(k) && sel.length >= CMP_MAX ? "disabled" : ""}><span class="av">${charImg(o.n, true)}</span>${esc(o.n)}${k === 0 ? " <small>★</small>" : ""}</label>`,
+        `<label class="tcpick"><input type="checkbox" data-tcmp="${k}" ${tourCmp.sel.has(k) ? "checked" : ""} ${!tourCmp.sel.has(k) && sel.length >= CMP_MAX ? "disabled" : ""}><span class="av">${charImg(o.n, true)}</span>${esc(o.n)}${k < NPICK() ? " <small>★</small>" : ""}</label>`,
     )
     .join("");
   let body = `<p class="muted">Pick 2 to ${CMP_MAX} to compare.</p>`;

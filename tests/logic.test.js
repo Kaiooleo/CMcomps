@@ -1090,3 +1090,50 @@ test("campeonato: sala de um replay (NPC fora, colocação do jogo)", () => {
     ],
   );
 });
+
+test("campeonato com 3 Umas por jogador: as 3 escolhidas contam e a soma de pontos", () => {
+  const T = L.normalizeTourney({
+    umas: 3,
+    phases: [
+      { id: "q", kind: "points", points: [5, 4, 3, 2, 1], score: "sum" },
+    ],
+    races: [
+      { id: "A", ph: "q", label: "A" },
+      { id: "B", ph: "q", label: "B" },
+    ],
+    results: {
+      A: [
+        {
+          h: [
+            { tn: "X", p: 1 },
+            { tn: "Y", p: 2 },
+            { tn: "X", p: 3 },
+            { tn: "Y", p: 4 },
+          ],
+        },
+      ],
+    },
+  });
+  const data = {
+    A: L.normalizeRecord({
+      team: [
+        { n: "Gold Ship" },
+        { n: "Vodka" },
+        { n: "Oguri Cap" },
+        { n: "Seiun Sky" },
+      ],
+    }),
+  };
+  const b = L.tourneyBlocked(T, data, "B");
+  assert.ok(b.has("Gold Ship") && b.has("Vodka") && b.has("Oguri Cap"));
+  assert.ok(!b.has("Seiun Sky"), "a 4ª é só opção");
+  const g = L.tourneyStandings(T, "q").groups[0];
+  assert.deepEqual(
+    g.map((r) => [r.who, r.pts, r.res.A]),
+    [
+      ["X", 8, 1],
+      ["Y", 6, 2],
+    ],
+    "soma: X = 5 + 3, Y = 4 + 2; a coluna mostra a melhor colocação",
+  );
+});

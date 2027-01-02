@@ -695,6 +695,8 @@
           .map((x) => (Number.isFinite(x) && x >= 0 ? Math.round(x) : 0)),
         adv: int(p.adv, 1, 99),
         share: !!p.share,
+        // com mais de uma Uma por jogador: conta a melhor ("best") ou soma as de todas ("sum")
+        score: p.score === "sum" ? "sum" : "best",
       }));
     if (!phases.length)
       phases = [
@@ -775,6 +777,10 @@
   /** Nome que conta para ban e repetição (sem a roupa, se versões contam como a mesma). */
   const tourneyKey = (t, n) => (t.versions === false ? String(n) : baseName(n));
 
+  /** Umas escolhidas numa corrida (as `umas` primeiras do time; as outras são opções). */
+  const tourneyPicks = (t, d) =>
+    d ? d.team.slice(0, t.umas || 1).filter((u) => u && u.n) : [];
+
   /**
    * Personagens que não podem correr numa corrida do campeonato: as banidas e as já
    * escolhidas em corridas que não deixam repetir (pela regra `repeat` e pelo `share` da fase).
@@ -790,9 +796,9 @@
       const same = race && r.ph === race.ph;
       if (t.repeat === "phase" && !same) continue;
       if (same && ph.share) continue;
-      const n = data[r.id] && data[r.id].team[0] && data[r.id].team[0].n;
-      if (n && !out.has(tourneyKey(t, n)))
-        out.set(tourneyKey(t, n), "Used in " + (r.label || r.nm || r.id));
+      for (const u of tourneyPicks(t, data[r.id]))
+        if (!out.has(tourneyKey(t, u.n)))
+          out.set(tourneyKey(t, u.n), "Used in " + (r.label || r.nm || r.id));
     }
     return out;
   }
@@ -818,8 +824,8 @@
     const used = [];
     for (const r of t.races) {
       const d = data[r.id];
-      const n = d && d.team[0] && d.team[0].n;
-      if (n && !used.includes(tourneyKey(t, n))) used.push(tourneyKey(t, n));
+      for (const u of tourneyPicks(t, d))
+        if (!used.includes(tourneyKey(t, u.n))) used.push(tourneyKey(t, u.n));
       const ph = tourneyPhase(t, r);
       if (ph.kind !== "points") continue;
       max += ph.points[0] || 0;
@@ -866,11 +872,14 @@
     for (const r of races)
       for (const room of t.results[r.id] || []) {
         const best = new Map();
+        const all = new Map();
         for (const x of room.h) {
           const who = nick(x.tn);
           if (!best.has(who) || x.p < best.get(who).p) best.set(who, x);
+          if (!all.has(who)) all.set(who, []);
+          all.get(who).push(x.p);
         }
-        rooms.push({ race: r, best });
+        rooms.push({ race: r, best, all });
       }
     if (ph.kind !== "points")
       return {
@@ -906,17 +915,22 @@
     for (const x of rooms)
       for (const [who, h] of x.best) {
         if (!rows.has(who))
-          rows.set(who, { who, pts: 0, races: 0, sum: 0, res: {} });
+          rows.set(who, { who, pts: 0, races: 0, sum: 0, res: {}, got: {} });
         const row = rows.get(who);
         // a mesma corrida conta uma vez (a melhor colocação, se aparecer em duas salas)
         const prev = row.res[x.race.id];
         if (prev && prev <= h.p) continue;
         if (prev) {
-          row.pts -= ph.points[prev - 1] || 0;
+          row.pts -= row.got[x.race.id];
           row.races--;
           row.sum -= prev;
         }
-        row.pts += (h.p && ph.points[h.p - 1]) || 0;
+        const got =
+          ph.score === "sum"
+            ? x.all.get(who).reduce((a, p) => a + (ph.points[p - 1] || 0), 0)
+            : (h.p && ph.points[h.p - 1]) || 0;
+        row.got[x.race.id] = got;
+        row.pts += got;
         row.races++;
         row.sum += h.p;
         row.res[x.race.id] = h.p;
@@ -2497,6 +2511,7 @@
     baseName,
     normalizeTourney,
     tourneyPhase,
+    tourneyPicks,
     tourneyBlocked,
     tourneyPoints,
     tourneySummary,
