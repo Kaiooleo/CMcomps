@@ -1239,7 +1239,7 @@ test("campeonato com 3 Umas: colocação de cada Uma (tp) nos seus pontos", () =
   assert.equal(L.tourneySummary(mk("sum"), data).max, 15);
 });
 
-test("campeonato: NPC ligado a quem faltou, nomes dos grupos e desempate na roleta", () => {
+test("campeonato: quem faltou fica em último (WO), nomes dos grupos e desempate na roleta", () => {
   const room = (...h) => ({
     h: h.map(([tn, p, npc]) => ({ tn, p, ...(npc ? { npc: true } : {}) })),
   });
@@ -1253,7 +1253,6 @@ test("campeonato: NPC ligado a quem faltou, nomes dos grupos e desempate na role
     ],
     groups: { X: ["Ana", "Bia", "Cai"] },
     order: { q: [["Bia", "Ana"]] },
-    nicks: { "Q2:NPC Foo": "Cai" },
     results: {
       Q1: [room(["Ana", 1], ["Bia", 2], ["Cai", 3])],
       Q2: [room(["Bia", 1], ["Ana", 2], ["NPC Foo", 3, 1], ["NPC Bar", 4, 1])],
@@ -1266,9 +1265,10 @@ test("campeonato: NPC ligado a quem faltou, nomes dos grupos e desempate na role
     [
       ["Bia", 5, true, "roulette"],
       ["Ana", 5, false, "roulette"],
-      ["Cai", 2, false, ""],
+      ["Cai", 1, false, ""],
     ],
-    "o NPC da Q2 conta para a Cai; o NPC sem dono fica de fora",
+    "a Cai faltou na Q2: fica em último da sala (4º, 0 pontos); os NPCs não contam",
   );
+  assert.deepEqual([g[2].res.Q2, g[2].wo.Q2], [4, true]);
   assert.equal(L.tourneyNick(T, "Q1", { tn: "NPC Foo", npc: true }), null);
 });

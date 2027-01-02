@@ -984,7 +984,7 @@
         const v = m.get(row.who);
         const r = races[k];
         const place = row.res[r.id];
-        return `${row.who} · ${shortLabel(r)}: ${place ? ordinal(place) : "—"} (+${row.got[r.id] || 0}) · ${v.pts} pts, ${ordinal(v.rank)} in the group`;
+        return `${row.who} · ${shortLabel(r)}: ${place ? ordinal(place) : "—"}${row.wo[r.id] ? " (WO)" : ""} (+${row.got[r.id] || 0}) · ${v.pts} pts, ${ordinal(v.rank)} in the group`;
       }),
     }));
     return bumpChart(
@@ -1038,7 +1038,7 @@
           <table class="tstand troomt tround"><thead><tr><th class="num">Place</th><th>Player</th><th>Uma</th><th class="num">Pts</th></tr></thead><tbody>${rows
             .map(
               (row) =>
-                `<tr class="${row.who === me ? "mine" : ""}"><td class="num ${row.res[sel.id] === 1 ? "win" : ""}">${ordinal(row.res[sel.id])}</td><th>${esc(row.who)}${row.npc[sel.id] ? ` <span class="tnpc" title="An NPC ran in this player's place">NPC</span>` : ""}</th><td><span class="tuma">${charImg(umaName(row.card[sel.id], row.uma[sel.id]))}<span>${esc(umaName(row.card[sel.id], row.uma[sel.id]) || "—")}</span></span></td><td class="num">+${row.got[sel.id] || 0}</td></tr>`,
+                `<tr class="${row.who === me ? "mine" : ""}"><td class="num ${row.res[sel.id] === 1 ? "win" : ""}">${ordinal(row.res[sel.id])}</td><th>${esc(row.who)}${row.wo[sel.id] ? ` <span class="tnpc" title="Didn't race: counted as last">WO</span>` : ""}</th><td><span class="tuma">${charImg(umaName(row.card[sel.id], row.uma[sel.id]))}<span>${esc(umaName(row.card[sel.id], row.uma[sel.id]) || "—")}</span></span></td><td class="num">+${row.got[sel.id] || 0}</td></tr>`,
             )
             .join("")}</tbody></table>`;
         })()
@@ -1049,8 +1049,8 @@
           `<div class="tumarow ${row.who === me ? "mine" : ""}"><b>${esc(row.who)}</b><div>${races
             .map((r) =>
               row.uma[r.id]
-                ? `<span class="tumac" title="${esc(shortLabel(r))} · ${esc(umaName(row.card[r.id], row.uma[r.id]))}${row.npc[r.id] ? " (NPC)" : ""}">${charImg(umaName(row.card[r.id], row.uma[r.id]))}<small>${esc(shortLabel(r))}</small></span>`
-                : `<span class="tumac none"><i>–</i><small>${esc(shortLabel(r))}</small></span>`,
+                ? `<span class="tumac" title="${esc(shortLabel(r))} · ${esc(umaName(row.card[r.id], row.uma[r.id]))}">${charImg(umaName(row.card[r.id], row.uma[r.id]))}<small>${esc(shortLabel(r))}</small></span>`
+                : `<span class="tumac none" ${row.wo[r.id] ? 'title="Didn\'t race: counted as last"' : ""}><i>${row.wo[r.id] ? "WO" : "–"}</i><small>${esc(shortLabel(r))}</small></span>`,
             )
             .join("")}</div></div>`,
       )
@@ -1119,7 +1119,7 @@
           <table class="tstand troomt"><thead><tr><th class="num">Place</th><th>Player</th><th>${done ? "Uma" : ""}</th></tr></thead><tbody>${rows
             .map(
               (x, k) =>
-                `<tr class="${r.adv && k === r.adv - 1 ? "cut" : ""} ${x.adv ? "adv" : ""} ${x.who === me ? "mine" : ""}"><td class="num">${x.rank ? ordinal(x.rank) : "–"}</td><td class="${x.slot ? "muted" : ""}">${esc(x.who)}</td><td class="muted">${esc(umaName(x.c, x.n))}</td></tr>`,
+                `<tr class="${r.adv && k === r.adv - 1 ? "cut" : ""} ${x.adv ? "adv" : ""} ${x.who === me ? "mine" : ""}"><td class="num">${x.rank ? ordinal(x.rank) : "–"}</td><td class="${x.slot ? "muted" : ""}">${esc(x.who)}${x.wo ? ' <span class="tnpc" title="Didn\'t race: counted as last">WO</span>' : ""}</td><td class="muted">${esc(umaName(x.c, x.n))}</td></tr>`,
             )
             .join("")}</tbody></table></div>`;
         let body;
@@ -1208,13 +1208,33 @@
   function raceResultRooms(r) {
     const preset = TOUR.rooms[r.id] || [];
     const ph = TOUR.phases.find((p) => p.id === r.ph);
+    const st = ph ? L.tourneyStandings(TOUR, ph.id) : null;
     const rooms = (TOUR.results[r.id] || []).map((room) => {
       const rows = room.h
-        .map((x) => ({ ...x, who: L.tourneyNick(TOUR, r.id, x) || x.tn }))
+        .map((x) => ({
+          ...x,
+          // NPC aparece como NPC: quem faltou entra embaixo, como WO
+          who: x.npc ? x.tn : L.tourneyNick(TOUR, r.id, x) || x.tn,
+        }))
         .sort((a, b) => a.p - b.p);
+      // quem faltou nessa sala (WO): do grupo (fase de pontos) ou da sala montada
+      const here = new Set(rows.map((x) => x.who));
+      let wo = [];
+      if (st && st.kind === "points") {
+        const g = st.groups.find((gr) => gr.some((row) => here.has(row.who)));
+        wo = g ? g.filter((row) => row.wo[r.id]).map((row) => row.who) : [];
+      } else if (st) {
+        const rr = st.races.find((x) => x.race.id === r.id);
+        const mine =
+          rr && rr.rooms.find((rm) => rm.some((x) => here.has(x.who)));
+        wo = mine ? mine.filter((x) => x.wo).map((x) => x.who) : [];
+      }
+      for (const who of wo)
+        rows.push({ who, p: room.h.length, n: "", wo: true });
       const t1 = rows[0] && rows[0].d ? rows[0].d.t : 0;
       rows.forEach((x) => {
         x.adv = r.adv ? x.p <= r.adv : ph && ph.kind === "races" && x.p === 1;
+        if (x.wo) x.adv = false;
         x.gap = x.d && t1 && x.d.t ? x.d.t - t1 : null;
       });
       rows.k = room.k;
@@ -1295,7 +1315,7 @@
         const d = x.d;
         const name = umaName(d && d.c, x.n);
         const st = d ? L.REPLAY_STYLES[d.y] || "" : "";
-        return `<tr class="${x.adv ? "adv" : ""} ${r.adv && x.p === r.adv ? "cut" : ""} ${x.who === me ? "mine" : ""}"><td class="num ${x.p === 1 ? "win" : ""}">${ordinal(x.p)}</td><th>${esc(x.who)}${x.npc ? ' <span class="tnpc">NPC</span>' : ""}</th><td><span class="tuma">${charImg(name) || charImg(x.n)}<span>${esc(name)}</span></span></td><td class="${stClass(st)}">${esc(st)}</td><td class="num muted">${x.gap ? `+${x.gap.toFixed(2)}s` : x.gap === 0 ? "—" : ""}</td></tr>`;
+        return `<tr class="${x.adv ? "adv" : ""} ${r.adv && x.p === r.adv ? "cut" : ""} ${x.who === me ? "mine" : ""}"><td class="num ${x.p === 1 && !x.wo ? "win" : ""}">${x.wo ? "WO" : ordinal(x.p)}</td><th>${esc(x.who)}${x.npc ? ' <span class="tnpc">NPC</span>' : ""}${x.wo ? ' <span class="tnpc" title="Didn\'t race: counted as last">WO</span>' : ""}</th><td><span class="tuma">${charImg(name) || charImg(x.n)}<span>${esc(name)}</span></span></td><td class="${stClass(st)}">${esc(st)}</td><td class="num muted">${x.gap ? `+${x.gap.toFixed(2)}s` : x.gap === 0 ? "—" : ""}</td></tr>`;
       })
       .join("")}</tbody></table>`;
     const chart = hasQ
@@ -1333,7 +1353,19 @@
   ${podium}
   ${panel("t", "Result", going.length && r.adv ? `Going on: ${esc(going.join(", "))}` : `Winner: ${esc(rows[0].who)}`, `<div class="sfrace">${raceBanner(r, "rbn sm")}<small class="muted">${esc(r.nm)} · ${esc(raceLine(r))}</small></div><div class="tplanwrap">${table}</div><p class="note">Gap: seconds behind the winner${r.adv ? " · ▍ goes on · - - - cut line" : ""}</p>`)}
   ${chart ? panel("p", "Race positions", "Place at each part of the race", `<div class="gwrap">${chart}</div><p class="note">Tap a player to highlight.${r.adv ? " Dashed line: the cut." : ""}</p>`) : ""}
-  ${rows.some((x) => x.d) ? panel("b", "Builds", "Stats and skills of each Uma", `<div class="rruns">${rows.map((x) => raceRunnerHtml(x, me)).join("")}</div>`) : ""}`;
+  ${
+    rows.some((x) => x.d)
+      ? panel(
+          "b",
+          "Builds",
+          "Stats and skills of each Uma",
+          `<div class="rruns">${rows
+            .filter((x) => !x.wo)
+            .map((x) => raceRunnerHtml(x, me))
+            .join("")}</div>`,
+        )
+      : ""
+  }`;
     document.querySelectorAll("[data-rroom]").forEach((b) =>
       b.addEventListener("click", () => {
         resRoomK[id] = rooms[+b.dataset.rroom].k;
@@ -1804,6 +1836,13 @@
   }
   function roomsHtml(id) {
     const rooms = TOUR.results[id] || [];
+    // quem faltou em cada sala (WO), pela semente do replay
+    const woOf = new Map(
+      raceResultRooms(RACE_BY_ID.get(id)).map((rows) => [
+        rows.k,
+        rows.filter((x) => x.wo).map((x) => x.who),
+      ]),
+    );
     const nick = (tn) => TOUR.nicks[tn] || tn;
     const list = rooms
       .map(
@@ -1811,7 +1850,7 @@
           room,
           i,
         ) => `<div class="tgroup"><div class="trhead"><b>Room ${i + 1}</b>${hasDetails(room) ? `<button type="button" class="btn tall rdet" data-rdet="${esc(id)}" data-k="${esc(room.k)}">Details ›</button>` : ""}<button type="button" class="btn" data-rm-room="${i}" aria-label="Remove room ${i + 1}">×</button></div>
-        <ol class="troom">${room.h.map((h) => `<li value="${h.p}"><span>${esc(nick(h.tn))}</span>${nick(h.tn) !== h.tn ? ` <small class="muted">${esc(h.tn)}</small>` : ""} <small class="muted">${esc(umaName(h.d && h.d.c, h.n))}</small></li>`).join("")}</ol></div>`,
+        <ol class="troom">${room.h.map((h) => `<li value="${h.p}"><span>${esc(nick(h.tn))}</span>${nick(h.tn) !== h.tn ? ` <small class="muted">${esc(h.tn)}</small>` : ""} <small class="muted">${esc(umaName(h.d && h.d.c, h.n))}</small></li>`).join("")}</ol>${(woOf.get(room.k) || []).length ? `<small class="muted">WO (didn't race, counted as last): ${esc(woOf.get(room.k).join(", "))}</small>` : ""}</div>`,
       )
       .join("");
     return `<section class="panel"><div class="label">Everyone's results</div>

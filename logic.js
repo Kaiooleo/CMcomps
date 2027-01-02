@@ -1003,13 +1003,15 @@
         const best = new Map();
         const all = new Map();
         for (const x of room.h) {
+          // NPC no lugar de quem faltou não conta: quem faltou fica em último (WO)
+          if (x.npc) continue;
           const who = tourneyNick(t, r.id, x);
           if (!who) continue;
           if (!best.has(who) || x.p < best.get(who).p) best.set(who, x);
           if (!all.has(who)) all.set(who, []);
           all.get(who).push(x.p);
         }
-        rooms.push({ race: r, best, all });
+        rooms.push({ race: r, best, all, size: room.h.length });
       }
     if (ph.kind !== "points")
       return {
@@ -1018,18 +1020,34 @@
           race: r,
           rooms: rooms
             .filter((x) => x.race === r)
-            .map((x) =>
-              [...x.best.entries()]
-                .map(([who, h]) => ({
-                  who,
-                  p: h.p,
-                  n: h.n,
-                  c: (h.d && h.d.c) || 0,
-                  adv: r.adv ? h.p <= r.adv : h.p === 1,
-                }))
-                .sort((a, b) => a.p - b.p)
-                .map((x, i) => ({ ...x, rank: i + 1 })),
-            ),
+            .map((x) => {
+              const list = [...x.best.entries()].map(([who, h]) => ({
+                who,
+                p: h.p,
+                n: h.n,
+                c: (h.d && h.d.c) || 0,
+                adv: r.adv ? h.p <= r.adv : h.p === 1,
+              }));
+              // quem estava na sala montada e não correu: WO, em último
+              const pre = (t.rooms[r.id] || [])
+                .map((ns) => ns.filter((n) => x.best.has(n)).length)
+                .reduce((b, n, i, a) => (n > a[b] ? i : b), 0);
+              const ns = (t.rooms[r.id] || [])[pre] || [];
+              if (ns.some((n) => x.best.has(n)))
+                for (const n of ns)
+                  if (!x.best.has(n))
+                    list.push({
+                      who: n,
+                      p: x.size,
+                      n: "",
+                      c: 0,
+                      adv: false,
+                      wo: true,
+                    });
+              return list
+                .sort((a, b) => a.p - b.p || a.who.localeCompare(b.who))
+                .map((y, i) => ({ ...y, rank: i + 1 }));
+            }),
         })),
       };
     // grupos: quem correu junto (união das salas)
@@ -1056,7 +1074,7 @@
             got: {},
             uma: {},
             card: {},
-            npc: {},
+            wo: {},
           });
         const row = rows.get(who);
         // a mesma corrida conta uma vez (a melhor colocação, se aparecer em duas salas)
@@ -1079,9 +1097,6 @@
         row.uma[x.race.id] = h.n || "";
         // carta (versão da Uma), quando o replay foi importado com os detalhes
         row.card[x.race.id] = (h.d && h.d.c) || 0;
-        // correu um NPC no lugar do jogador
-        if (h.npc) row.npc[x.race.id] = h.tn.replace(/^NPC /, "");
-        else delete row.npc[x.race.id];
       }
     const groups = new Map();
     for (const row of rows.values()) {
@@ -1089,6 +1104,26 @@
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(row);
     }
+    // WO: quem é do grupo e não correu uma corrida que o grupo já correu fica em último da
+    // sala (com os pontos do último lugar)
+    for (const g of groups.values())
+      for (const r of races) {
+        const mine = rooms.filter(
+          (x) => x.race === r && g.some((row) => x.best.has(row.who)),
+        );
+        if (!mine.length) continue;
+        const size = Math.max(...mine.map((x) => x.size));
+        for (const row of g) {
+          if (row.res[r.id]) continue;
+          const got = ph.points[size - 1] || 0;
+          row.res[r.id] = size;
+          row.got[r.id] = got;
+          row.wo[r.id] = true;
+          row.pts += got;
+          row.races++;
+          row.sum += size;
+        }
+      }
     // desempate pela roleta: posição de cada um na lista do empate decidido
     const manual = (a, b) => {
       if (ph.tb !== "manual") return 0;
