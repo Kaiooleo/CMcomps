@@ -1268,6 +1268,9 @@
     rows.group ? `Group ${rows.group}` : `Room ${i + 1}`;
 
   function raceRunnerHtml(x, me) {
+    // quem faltou: só a posição, o nome e W.O (nada do NPC que correu no lugar)
+    if (x.wo)
+      return `<div class="rrun wo ${x.who === me ? "mine" : ""}"><div class="rrh"><b class="rrp num">${ordinal(x.p)}</b><span class="rrn"><b>${esc(x.who)}</b><small>W.O</small></span></div></div>`;
     const d = x.d;
     const name = umaName(d && d.c, x.n);
     const st = d ? L.REPLAY_STYLES[d.y] || "" : "";
@@ -1375,7 +1378,6 @@
           "Builds",
           "Stats and skills of each Uma",
           `<div class="rruns">${rows
-            .filter((x) => !x.wo)
             .map((x) => raceRunnerHtml(x, me))
             .join("")}</div>`,
         )
